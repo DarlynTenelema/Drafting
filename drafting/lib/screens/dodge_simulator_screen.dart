@@ -93,6 +93,21 @@ class DodgeGameEngine extends ChangeNotifier {
 
   Offset _prevJoystickDir = Offset.zero;
 
+  /// Notificador separado para la UI del HUD (~10 Hz y eventos discretos),
+  /// evitando reconstruir widgets 60 veces por segundo mientras el Canvas corre fluido.
+  final ValueNotifier<int> hudNotifier = ValueNotifier<int>(0);
+  double _hudSyncAccum = 0.0;
+
+  void _notifyHud() {
+    hudNotifier.value++;
+  }
+
+  @override
+  void dispose() {
+    hudNotifier.dispose();
+    super.dispose();
+  }
+
   /// Intervalo entre apariciones de ataques (emocionante y constante):
   double get spawnInterval {
     switch (difficulty) {
@@ -132,6 +147,7 @@ class DodgeGameEngine extends ChangeNotifier {
       recordDodgedCount = prefs.getInt('dodge_best_dodges_$_diffKey') ?? 0;
       recordBestStreak = prefs.getInt('dodge_best_streak_$_diffKey') ?? 0;
       recordBestReactionMs = prefs.getInt('dodge_best_ms_$_diffKey') ?? 0;
+      _notifyHud();
       notifyListeners();
     } catch (_) {}
   }
@@ -162,6 +178,7 @@ class DodgeGameEngine extends ChangeNotifier {
       }
       if (isNew) {
         achievedNewRecord = true;
+        _notifyHud();
         notifyListeners();
       }
     } catch (_) {}
@@ -170,6 +187,7 @@ class DodgeGameEngine extends ChangeNotifier {
   void togglePause() {
     if (isGameOver) return;
     isPaused = !isPaused;
+    _notifyHud();
     notifyListeners();
   }
 
@@ -181,6 +199,7 @@ class DodgeGameEngine extends ChangeNotifier {
     } else {
       enabledChampions.add(champ);
     }
+    _notifyHud();
     notifyListeners();
   }
 
@@ -216,9 +235,11 @@ class DodgeGameEngine extends ChangeNotifier {
     _comboQueue.clear();
     floatingTexts.clear();
     spawnTimer = 0.45;
+    _hudSyncAccum = 0.0;
     isGameOver = false;
     isPaused = false;
     isRunning = true;
+    _notifyHud();
     notifyListeners();
   }
 
@@ -228,11 +249,13 @@ class DodgeGameEngine extends ChangeNotifier {
       (deltaNormalized.dy * joystickSensitivity).clamp(-1.0, 1.0),
     );
     final double mag = scaled.distance;
-    final Offset finalVec = mag > 1.0 ? (scaled / mag) : scaled;
 
-    if (finalVec.distance > 0.25) {
-      final dir = finalVec / finalVec.distance;
-      final dot = dir.dx * _prevJoystickDir.dx + dir.dy * _prevJoystickDir.dy;
+    // Velocidad 100% constante: superada una pequeña zona muerta (0.12),
+    // siempre normalizamos el vector a magnitud 1.0 para que el personaje nunca
+    // pierda velocidad al girar o cambiar de dirección cerca de un bot.
+    if (mag > 0.12) {
+      final Offset dir = scaled / mag;
+      final double dot = dir.dx * _prevJoystickDir.dx + dir.dy * _prevJoystickDir.dy;
       if (_prevJoystickDir == Offset.zero || dot < 0.7) {
         for (final s in skillshots) {
           if (!s.isApproaching &&
@@ -249,10 +272,11 @@ class DodgeGameEngine extends ChangeNotifier {
         _prevJoystickDir = dir;
       }
       lastFacingDir = dir;
+      joystickVector = dir;
     } else {
       _prevJoystickDir = Offset.zero;
+      joystickVector = Offset.zero;
     }
-    joystickVector = finalVec;
   }
 
   /// Hechizo Principal: FLASH (Destello) - Enfriamiento de 10 segundos o 5 habilidades esquivadas.
@@ -291,6 +315,7 @@ class DodgeGameEngine extends ChangeNotifier {
         color: const Color(0xFFFDE047),
       ),
     );
+    _notifyHud();
     notifyListeners();
     return true;
   }
@@ -310,6 +335,7 @@ class DodgeGameEngine extends ChangeNotifier {
         color: const Color(0xFF38BDF8),
       ),
     );
+    _notifyHud();
     notifyListeners();
     return true;
   }
@@ -322,19 +348,18 @@ class DodgeGameEngine extends ChangeNotifier {
 
     // 1. Actualizar temporizadores de estado y cooldowns
     if (knockupTimer > 0) knockupTimer = math.max(0.0, knockupTimer - safeDt);
-    if (slowTimer > 0) slowTimer = math.max(0.0, slowTimer - safeDt);
+    slowTimer = 0.0;
     if (sprintTimer > 0) sprintTimer = math.max(0.0, sprintTimer - safeDt);
     if (hitFlashTimer > 0) hitFlashTimer = math.max(0.0, hitFlashTimer - safeDt);
     if (flashVfxTimer > 0) flashVfxTimer = math.max(0.0, flashVfxTimer - safeDt);
     if (flashCooldown > 0) flashCooldown = math.max(0.0, flashCooldown - safeDt);
     if (sprintCooldown > 0) sprintCooldown = math.max(0.0, sprintCooldown - safeDt);
 
-    // 2. Movimiento del jugador
+    // 2. Movimiento del jugador a velocidad base constante (sin ralentizaciones ocultas cerca de bots)
     double currentMoveSpeed = baseMoveSpeed;
     if (sprintTimer > 0) currentMoveSpeed *= 1.35;
-    if (slowTimer > 0) currentMoveSpeed *= 0.70;
 
-    if (knockupTimer <= 0 && joystickVector.distance > 0.05) {
+    if (knockupTimer <= 0 && joystickVector != Offset.zero) {
       final Offset velocity = joystickVector * currentMoveSpeed;
       final Offset nextPos = playerPos + velocity * safeDt;
       playerPos = Offset(
@@ -414,6 +439,7 @@ class DodgeGameEngine extends ChangeNotifier {
               color: const Color(0xFF10B981),
             ),
           );
+          _notifyHud();
         }
         skillshots.removeAt(i);
       }
@@ -435,6 +461,13 @@ class DodgeGameEngine extends ChangeNotifier {
           ? 8.0
           : (difficulty == DodgeDifficulty.medium ? 4.5 : 2.0);
       currentHp = math.min(maxHp, currentHp + regenPerSec * safeDt);
+    }
+
+    // Sincronizar el HUD a ~10 Hz (el tiempo y cooldowns se muestran con 1 decimal)
+    _hudSyncAccum += safeDt;
+    if (_hudSyncAccum >= 0.1) {
+      _hudSyncAccum = 0.0;
+      _notifyHud();
     }
 
     notifyListeners();
@@ -596,7 +629,8 @@ class DodgeGameEngine extends ChangeNotifier {
       playerPos: playerPos,
       playerHitboxRadius: playerHitboxRadius,
       onApplyDamage: _applyDamageToPlayer,
-      onApplySlow: (duration) => slowTimer = math.max(slowTimer, duration),
+      // Velocidad constante: no aplicamos ralentizaciones silenciosas cerca de bots o zonas
+      onApplySlow: (_) {},
       distancePointToSegment: _distancePointToSegment,
     );
   }
@@ -619,9 +653,6 @@ class DodgeGameEngine extends ChangeNotifier {
     if (s.appliesKnockup) {
       knockupTimer = 0.38;
     }
-    if (s.appliesSlow) {
-      slowTimer = 1.3;
-    }
 
     floatingTexts.add(
       FloatingCombatText(
@@ -636,6 +667,7 @@ class DodgeGameEngine extends ChangeNotifier {
       isRunning = false;
       _saveRecordsIfNeeded();
     }
+    _notifyHud();
   }
 
   Offset _clampToWorld(Offset p) {
@@ -667,12 +699,14 @@ class DodgeSimulatorScreen extends StatefulWidget {
   final String userName;
   final String? userPhotoUrl;
   final VoidCallback? onExit;
+  final bool isActive;
 
   const DodgeSimulatorScreen({
     super.key,
     required this.userName,
     this.userPhotoUrl,
     this.onExit,
+    this.isActive = true,
   });
 
   @override
@@ -691,6 +725,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
   Offset? _joystickOrigin;
   Offset _joystickKnob = Offset.zero;
   static const double _joystickMaxRadius = 56.0;
+  final ValueNotifier<int> _joystickTick = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -703,14 +738,16 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      SystemChrome.setPreferredOrientations([
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      if (widget.isActive) {
+        _applyLandscapeOrientation();
+      }
     });
 
     _ticker = createTicker((Duration elapsed) {
+      if (!widget.isActive) {
+        _lastElapsed = elapsed;
+        return;
+      }
       final double dt =
           (elapsed - _lastElapsed).inMicroseconds / Duration.microsecondsPerSecond;
       _lastElapsed = elapsed;
@@ -719,6 +756,52 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
       }
     });
     _ticker.start();
+  }
+
+  @override
+  void didUpdateWidget(covariant DodgeSimulatorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      _lastElapsed = Duration.zero;
+      _applyLandscapeOrientation();
+    } else if (oldWidget.isActive && !widget.isActive) {
+      _joystickOrigin = null;
+      _joystickKnob = Offset.zero;
+      _engine.setJoystick(Offset.zero);
+      _joystickTick.value++;
+      _restorePortraitOrientation();
+    }
+  }
+
+  Future<void> _applyLandscapeOrientation() async {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  Future<void> _restorePortraitOrientation() async {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
+
+  Future<void> _handleExit() async {
+    _joystickOrigin = null;
+    _joystickKnob = Offset.zero;
+    _engine.setJoystick(Offset.zero);
+    _joystickTick.value++;
+
+    await _restorePortraitOrientation();
+    if (!mounted) return;
+    if (widget.onExit != null) {
+      widget.onExit!();
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   Future<void> _loadAllChampionAssets() async {
@@ -766,16 +849,13 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
   @override
   void dispose() {
     _ticker.dispose();
+    _joystickTick.dispose();
     _engine.dispose();
     _avatarImage?.dispose();
     for (final img in _championImages.values) {
       img.dispose();
     }
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
+    _restorePortraitOrientation();
     super.dispose();
   }
 
@@ -783,6 +863,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
     _joystickOrigin = details.localPosition;
     _joystickKnob = details.localPosition;
     _engine.setJoystick(Offset.zero);
+    _joystickTick.value++;
   }
 
   void _onJoystickPanUpdate(DragUpdateDetails details) {
@@ -793,16 +874,21 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
       _joystickKnob = details.localPosition;
       _engine.setJoystick(delta / _joystickMaxRadius);
     } else {
-      final Offset clamped = (delta / dist) * _joystickMaxRadius;
-      _joystickKnob = _joystickOrigin! + clamped;
-      _engine.setJoystick(delta / dist);
+      final Offset dir = delta / dist;
+      final Offset clamped = dir * _joystickMaxRadius;
+      // Base flotante dinámica: sigue suavemente al pulgar para cambiar de dirección al instante
+      _joystickOrigin = details.localPosition - clamped;
+      _joystickKnob = details.localPosition;
+      _engine.setJoystick(dir);
     }
+    _joystickTick.value++;
   }
 
   void _onJoystickPanEnd(DragEndDetails details) {
     _joystickOrigin = null;
     _joystickKnob = Offset.zero;
     _engine.setJoystick(Offset.zero);
+    _joystickTick.value++;
   }
 
   @override
@@ -844,9 +930,10 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                     _joystickOrigin = null;
                     _joystickKnob = Offset.zero;
                     _engine.setJoystick(Offset.zero);
+                    _joystickTick.value++;
                   },
                   child: AnimatedBuilder(
-                    animation: _engine,
+                    animation: _joystickTick,
                     builder: (context, _) {
                       return CustomPaint(
                         painter: _JoystickOverlayPainter(
@@ -880,13 +967,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           InkWell(
-                            onTap: () {
-                              if (widget.onExit != null) {
-                                widget.onExit!();
-                              } else {
-                                Navigator.of(context).maybePop();
-                              }
-                            },
+                            onTap: _handleExit,
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -921,7 +1002,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                             },
                             borderRadius: BorderRadius.circular(12),
                             child: AnimatedBuilder(
-                              animation: _engine,
+                              animation: _engine.hudNotifier,
                               builder: (context, _) {
                                 return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
@@ -965,7 +1046,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       ),
 
                       AnimatedBuilder(
-                        animation: _engine,
+                        animation: _engine.hudNotifier,
                         builder: (context, _) {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1025,7 +1106,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                 child: SafeArea(
                   top: false,
                   child: AnimatedBuilder(
-                    animation: _engine,
+                    animation: _engine.hudNotifier,
                     builder: (context, _) {
                       return Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1058,7 +1139,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
 
               // 5. MODAL DE PAUSA Y CONFIGURACIÓN
               AnimatedBuilder(
-                animation: _engine,
+                animation: _engine.hudNotifier,
                 builder: (context, _) {
                   if (!_engine.isPaused || _engine.isGameOver) {
                     return const SizedBox.shrink();
@@ -1069,7 +1150,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
 
               // 6. MODAL DE FIN DE PARTIDA
               AnimatedBuilder(
-                animation: _engine,
+                animation: _engine.hudNotifier,
                 builder: (context, _) {
                   if (!_engine.isGameOver) return const SizedBox.shrink();
                   return _buildGameOverOverlay();
@@ -1084,7 +1165,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
 
   Widget _buildDifficultySelector() {
     return AnimatedBuilder(
-      animation: _engine,
+      animation: _engine.hudNotifier,
       builder: (context, _) {
         return Container(
           padding: const EdgeInsets.all(2.5),
@@ -1585,7 +1666,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: _handleExit,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white70,
                         side: const BorderSide(color: Colors.white24),

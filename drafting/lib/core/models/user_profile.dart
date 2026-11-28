@@ -190,6 +190,7 @@ class QueryBalance {
 
 /// Modelo POO que encapsula el perfil completo del jugador, suscripción y referidos.
 class UserProfile {
+  String? userId;
   String? userName;
   String? userEmail;
   String? userPhotoUrl;
@@ -199,9 +200,15 @@ class UserProfile {
   bool hasRedeemedReferral;
   String subscriptionPlan;
   bool isSubscribed;
+  bool hasActivePass;
+  String passStatus;
+  String passPlan;
+  int passDaysRemaining;
+  bool hasUsedFreeTrial;
   final QueryBalance queries;
 
   UserProfile({
+    this.userId,
     this.userName,
     this.userEmail,
     this.userPhotoUrl,
@@ -211,6 +218,11 @@ class UserProfile {
     this.hasRedeemedReferral = false,
     this.subscriptionPlan = 'none',
     this.isSubscribed = false,
+    this.hasActivePass = false,
+    this.passStatus = 'none',
+    this.passPlan = 'none',
+    this.passDaysRemaining = 0,
+    this.hasUsedFreeTrial = false,
     QueryBalance? queries,
   }) : queries = queries ?? QueryBalance();
 
@@ -218,6 +230,12 @@ class UserProfile {
     queries.loadFromPrefs(prefs);
     subscriptionPlan = prefs.getString('subscription_plan') ?? 'none';
     isSubscribed = prefs.getBool('is_subscribed') ?? false;
+    hasActivePass = prefs.getBool('has_active_pass') ?? isSubscribed;
+    passStatus = prefs.getString('pass_status') ?? 'none';
+    passPlan = prefs.getString('pass_plan') ?? 'none';
+    passDaysRemaining = prefs.getInt('pass_days_remaining') ?? 0;
+    hasUsedFreeTrial = prefs.getBool('has_used_free_trial') ?? false;
+    userId = prefs.getString('user_id');
     userEmail = prefs.getString('user_email');
   }
 
@@ -225,9 +243,13 @@ class UserProfile {
     Map<String, dynamic> data,
     SharedPreferences prefs,
   ) async {
+    userId = data['id']?.toString();
     userName = (data['username'] ?? 'Jugador').toString();
     userEmail = data['email']?.toString();
     userPhotoUrl = data['profile_pic']?.toString();
+    if (userId != null && userId!.isNotEmpty) {
+      await prefs.setString('user_id', userId!);
+    }
     if (userEmail != null) {
       await prefs.setString('user_email', userEmail!);
     }
@@ -244,8 +266,19 @@ class UserProfile {
       subscriptionPlan = data['subscription_plan'] as String;
       await prefs.setString('subscription_plan', subscriptionPlan);
     }
-    isSubscribed = data['is_premium'] == true || data['is_subscribed'] == true;
+    isSubscribed = data['is_premium'] == true || data['is_subscribed'] == true || data['has_active_pass'] == true;
+    hasActivePass = data['has_active_pass'] == true || isSubscribed;
+    passStatus = (data['pass_status'] ?? 'none').toString();
+    passPlan = (data['pass_plan'] ?? 'none').toString();
+    passDaysRemaining = (data['pass_days_remaining'] as num?)?.toInt() ?? 0;
+    hasUsedFreeTrial = data['has_used_free_trial'] == true;
+
     await prefs.setBool('is_subscribed', isSubscribed);
+    await prefs.setBool('has_active_pass', hasActivePass);
+    await prefs.setString('pass_status', passStatus);
+    await prefs.setString('pass_plan', passPlan);
+    await prefs.setInt('pass_days_remaining', passDaysRemaining);
+    await prefs.setBool('has_used_free_trial', hasUsedFreeTrial);
     await queries.saveToPrefs(prefs);
   }
 }

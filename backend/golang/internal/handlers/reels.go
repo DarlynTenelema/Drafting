@@ -19,6 +19,7 @@ import (
 	"backend/internal/database"
 	"backend/internal/middleware"
 	"backend/internal/models"
+	"backend/internal/moderation"
 	"backend/internal/storage"
 
 	"github.com/go-chi/chi/v5"
@@ -171,13 +172,13 @@ func StartReelsTrendWorker() {
 			if database.DB == nil {
 				return
 			}
-			// Fórmula de tendencia: pondera likes (x3), vistas verificadas (x2) y vistas totales (x1) con decaimiento temporal
+			// Fórmula de tendencia: pondera likes (x3), vistas verificadas (x2), vistas totales (x1) + prioridad a Reels con Boost activo
 			sql := `
 				UPDATE reels
 				SET trend_score = (
 					(COALESCE(likes_count, 0) * 3.0 + COALESCE(verified_views_count, 0) * 2.0 + COALESCE(views_count, 0) + 10.0)
 					/ POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - created_at)) / 3600.0, 0.0) + 2.0, 1.4)
-				)
+				) + CASE WHEN boosted_until IS NOT NULL AND boosted_until > NOW() THEN 10000.0 ELSE 0.0 END
 				WHERE active = TRUE
 				  AND deleted_at IS NULL
 				  AND created_at >= NOW() - INTERVAL '30 days'
@@ -297,8 +298,10 @@ func GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 				followersMap[fc.FollowingID] = fc.Cnt
 			}
 
+			nowUTC := time.Now().UTC()
 			for i := range reels {
 				resolveReelMediaURLs(&reels[i])
+				reels[i].IsBoosted = reels[i].BoostedUntil != nil && nowUTC.Before(reels[i].BoostedUntil.UTC())
 				reels[i].CreatorUsername = reels[i].Creator.Username
 				reels[i].CreatorAvatar = reels[i].Creator.ProfilePic
 				reels[i].CreatorFollowersCount = followersMap[reels[i].CreatorID]
@@ -646,6 +649,12 @@ func CreateReel(w http.ResponseWriter, r *http.Request) {
 		desc = strings.Join(cleanTags, " ")
 	}
 	orientation := detectVideoOrientation(req.Width, req.Height, req.Orientation)
+
+	// Filtro rápido de texto (0 ms, $0): rechaza títulos/etiquetas con odio, discriminación, +18 o amenazas
+	if textCheck := moderation.CheckTextSafety(req.Title + " " + desc); textCheck.Blocked {
+		http.Error(w, fmt.Sprintf(`{"error":%q}`, textCheck.Reason), http.StatusBadRequest)
+		return
+	}
 
 	isAdmin := isReelAdmin(user)
 	initialActive := isAdmin
@@ -1358,7 +1367,7 @@ func GetReelComments(w http.ResponseWriter, r *http.Request) {
 	if err := commentsQuery.
 		Preload("User").
 		Order("created_at ASC").
-		Limit(100).
+		Limit(200).
 		Find(&comments).Error; err != nil {
 		http.Error(w, `{"error":"Error al consultar comentarios"}`, http.StatusInternalServerError)
 		return
@@ -1375,12 +1384,13 @@ func GetReelComments(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// CreateCommentRequest estructura de creación de comentario
+// CreateCommentRequest estructura de creación de comentario o respuesta
 type CreateCommentRequest struct {
-	Content string `json:"content"`
+	Content  string `json:"content"`
+	ParentID string `json:"parent_id,omitempty"`
 }
 
-// CreateReelComment añade un comentario a un reel
+// CreateReelComment añade un comentario o una respuesta a otro comentario en un reel
 func CreateReelComment(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
@@ -1407,10 +1417,41 @@ func CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Moderación instantánea de comentarios (bloquea discriminación, odio, contenido +18, gore y palabras ofensivas)
+	if textCheck := moderation.CheckTextSafety(req.Content); textCheck.Blocked {
+		http.Error(w, fmt.Sprintf(`{"error":%q}`, textCheck.Reason), http.StatusBadRequest)
+		return
+	}
+
+	var resolvedParentID *uuid.UUID
+	replyToUsername := ""
+	if trimmedParent := strings.TrimSpace(req.ParentID); trimmedParent != "" {
+		parsedParentID, errParse := uuid.Parse(trimmedParent)
+		if errParse != nil {
+			http.Error(w, `{"error":"ID de comentario padre inválido"}`, http.StatusBadRequest)
+			return
+		}
+		var targetComment models.ReelComment
+		if errFind := database.DB.Preload("User").First(&targetComment, "id = ? AND reel_id = ?", parsedParentID, reelID).Error; errFind != nil {
+			http.Error(w, `{"error":"El comentario al que intentas responder no existe"}`, http.StatusNotFound)
+			return
+		}
+		// Aplanar a 1 nivel de hilo (estilo TikTok/Reels): si responden a una respuesta, cuelga del padre raíz
+		if targetComment.ParentID != nil && *targetComment.ParentID != uuid.Nil {
+			rootID := *targetComment.ParentID
+			resolvedParentID = &rootID
+		} else {
+			resolvedParentID = &targetComment.ID
+		}
+		replyToUsername = strings.TrimSpace(targetComment.User.Username)
+	}
+
 	comment := models.ReelComment{
-		ReelID:  reelID,
-		UserID:  user.ID,
-		Content: req.Content,
+		ReelID:          reelID,
+		UserID:          user.ID,
+		ParentID:        resolvedParentID,
+		ReplyToUsername: replyToUsername,
+		Content:         req.Content,
 	}
 
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
@@ -1454,7 +1495,7 @@ func DeleteReelComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if comment.UserID != user.ID {
+	if comment.UserID != user.ID && !isReelAdmin(user) {
 		http.Error(w, `{"error":"No puedes eliminar comentarios de otros usuarios"}`, http.StatusForbidden)
 		return
 	}
@@ -1463,8 +1504,17 @@ func DeleteReelComment(w http.ResponseWriter, r *http.Request) {
 		if err := tx.Delete(&comment).Error; err != nil {
 			return err
 		}
+		deletedCount := int64(1)
+		// Si es un comentario raíz, eliminar también sus respuestas para no dejar hilos huérfanos
+		if comment.ParentID == nil {
+			resChildren := tx.Where("parent_id = ?", comment.ID).Delete(&models.ReelComment{})
+			if resChildren.Error != nil {
+				return resChildren.Error
+			}
+			deletedCount += resChildren.RowsAffected
+		}
 		return tx.Model(&models.Reel{}).Where("id = ?", comment.ReelID).
-			Update("comments_count", gorm.Expr("GREATEST(0, comments_count - 1)")).Error
+			Update("comments_count", gorm.Expr("GREATEST(0, comments_count - ?)", deletedCount)).Error
 	})
 
 	if err != nil {
@@ -1473,6 +1523,114 @@ func DeleteReelComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "deleted"})
+}
+
+type ReportCommentRequest struct {
+	Reason string `json:"reason"`
+}
+
+// ReportReelComment permite reportar comentarios ofensivos o discriminatorios.
+// Al alcanzar 3 reportes únicos (o 2 por odio/discriminación/+18), oculta el comentario automáticamente.
+func ReportReelComment(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
+	if !ok || user == nil {
+		http.Error(w, `{"error":"No autorizado"}`, http.StatusUnauthorized)
+		return
+	}
+
+	commentID, err := uuid.Parse(chi.URLParam(r, "comment_id"))
+	if err != nil {
+		http.Error(w, `{"error":"ID de comentario inválido"}`, http.StatusBadRequest)
+		return
+	}
+
+	var req ReportCommentRequest
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&req)
+	}
+	reason := normalizeReportReason(req.Reason)
+
+	var comment models.ReelComment
+	if err := database.DB.First(&comment, "id = ?", commentID).Error; err != nil {
+		http.Error(w, `{"error":"Comentario no encontrado"}`, http.StatusNotFound)
+		return
+	}
+	if comment.UserID == user.ID {
+		http.Error(w, `{"error":"No puedes reportar tu propio comentario"}`, http.StatusBadRequest)
+		return
+	}
+
+	alreadyReported := false
+	removedNow := false
+
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		report := models.ReelCommentReport{
+			CommentID: commentID,
+			ReelID:    comment.ReelID,
+			UserID:    user.ID,
+			Reason:    reason,
+		}
+		res := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "comment_id"}, {Name: "user_id"}},
+			DoNothing: true,
+		}).Create(&report)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			alreadyReported = true
+			return nil
+		}
+
+		var totalReports int64
+		if err := tx.Model(&models.ReelCommentReport{}).
+			Where("comment_id = ?", commentID).
+			Count(&totalReports).Error; err != nil {
+			return err
+		}
+
+		threshold := int64(3)
+		if reason == "nsfw_gore" || reason == "harassment_hate" {
+			threshold = 2
+		}
+
+		if totalReports >= threshold {
+			if err := tx.Delete(&comment).Error; err != nil {
+				return err
+			}
+			if err := tx.Model(&models.Reel{}).Where("id = ?", comment.ReelID).
+				Update("comments_count", gorm.Expr("GREATEST(0, comments_count - 1)")).Error; err != nil {
+				return err
+			}
+			removedNow = true
+		}
+		return nil
+	})
+
+	if err != nil {
+		http.Error(w, `{"error":"Error al reportar el comentario"}`, http.StatusInternalServerError)
+		return
+	}
+
+	if alreadyReported {
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"status":  "already_reported",
+			"removed": false,
+			"message": "Ya habías reportado este comentario.",
+		})
+		return
+	}
+
+	msg := "Gracias por reportar. Revisaremos este comentario."
+	if removedNow {
+		msg = "Comentario ocultado automáticamente por múltiples reportes."
+	}
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":  "reported",
+		"removed": removedNow,
+		"message": msg,
+	})
 }
 
 // ==============================================================================

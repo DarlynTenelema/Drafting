@@ -31,6 +31,14 @@ class ReelModel {
   final String creatorAvatar;
   final int creatorFollowersCount;
   final String moderationStatus;
+  final String moderationReason;
+  final int reportsCount;
+  final double weightedReportsScore;
+  final bool active;
+  final bool silencedByReports;
+  final bool isBoosted;
+  final String ctaPlatform;
+  final String ctaUrl;
   bool hasLiked;
   bool hasSaved;
   bool isFollowing;
@@ -64,6 +72,14 @@ class ReelModel {
     required this.creatorAvatar,
     this.creatorFollowersCount = 0,
     this.moderationStatus = 'approved',
+    this.moderationReason = '',
+    this.reportsCount = 0,
+    this.weightedReportsScore = 0.0,
+    this.active = true,
+    this.silencedByReports = false,
+    this.isBoosted = false,
+    this.ctaPlatform = '',
+    this.ctaUrl = '',
     this.hasLiked = false,
     this.hasSaved = false,
     this.isFollowing = false,
@@ -98,6 +114,14 @@ class ReelModel {
       creatorAvatar: json['creator_avatar']?.toString() ?? '',
       creatorFollowersCount: (json['creator_followers_count'] as num?)?.toInt() ?? 0,
       moderationStatus: json['moderation_status']?.toString() ?? 'approved',
+      moderationReason: json['moderation_reason']?.toString() ?? '',
+      reportsCount: (json['reports_count'] as num?)?.toInt() ?? 0,
+      weightedReportsScore: (json['weighted_reports_score'] as num?)?.toDouble() ?? 0.0,
+      active: json['active'] != false,
+      silencedByReports: json['silenced_by_reports'] == true,
+      isBoosted: json['is_boosted'] == true,
+      ctaPlatform: json['cta_platform']?.toString() ?? '',
+      ctaUrl: json['cta_url']?.toString() ?? '',
       hasLiked: json['has_liked'] == true,
       hasSaved: json['has_saved'] == true,
       isFollowing: json['is_following'] == true,
@@ -110,12 +134,66 @@ class ReelModel {
     }
     return orientation.toLowerCase() == 'landscape';
   }
+
+  bool get hasSocialCta => ctaUrl.trim().isNotEmpty;
+
+  String get ctaButtonLabel {
+    switch (ctaPlatform.toLowerCase()) {
+      case 'tiktok':
+        return 'Seguir en TikTok';
+      case 'twitch':
+        return 'Seguir en Twitch';
+      case 'kick':
+        return 'Seguir en Kick';
+      case 'youtube':
+        return 'Seguir en YouTube';
+      default:
+        return 'Visitar canal';
+    }
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'creator_id': creatorId,
+      'title': title,
+      'description': description,
+      'video_url': videoUrl,
+      'thumbnail_url': thumbnailUrl,
+      'duration_seconds': durationSeconds,
+      'width': width,
+      'height': height,
+      'orientation': orientation,
+      'game_mode': gameMode,
+      'category': category,
+      'language': language,
+      'champion_name': championName,
+      'likes_count': currentLikes,
+      'comments_count': currentComments,
+      'saves_count': currentSaves,
+      'views_count': viewsCount,
+      'verified_views_count': verifiedViewsCount,
+      'trend_score': trendScore,
+      'creator_username': creatorUsername,
+      'creator_avatar': creatorAvatar,
+      'creator_followers_count': currentFollowers,
+      'moderation_status': moderationStatus,
+      'is_boosted': isBoosted,
+      'cta_platform': ctaPlatform,
+      'cta_url': ctaUrl,
+      'has_liked': hasLiked,
+      'has_saved': hasSaved,
+      'is_following': isFollowing,
+    };
+  }
 }
 
 class ReelCommentModel {
   final String id;
   final String reelId;
   final String userId;
+  final String? parentId;
+  final String replyToUsername;
   final String username;
   final String profilePic;
   final String content;
@@ -125,6 +203,8 @@ class ReelCommentModel {
     required this.id,
     required this.reelId,
     required this.userId,
+    this.parentId,
+    this.replyToUsername = '',
     required this.username,
     required this.profilePic,
     required this.content,
@@ -139,10 +219,13 @@ class ReelCommentModel {
       parsedDate = DateTime.now();
     }
 
+    final rawParent = json['parent_id']?.toString().trim();
     return ReelCommentModel(
       id: json['id']?.toString() ?? '',
       reelId: json['reel_id']?.toString() ?? '',
       userId: json['user_id']?.toString() ?? '',
+      parentId: (rawParent != null && rawParent.isNotEmpty) ? rawParent : null,
+      replyToUsername: json['reply_to_username']?.toString() ?? '',
       username: json['username']?.toString() ?? 'Invocador',
       profilePic: json['profile_pic']?.toString() ?? '',
       content: json['content']?.toString() ?? '',
@@ -288,6 +371,86 @@ class CreatorPayoutModel {
     }
     return CreatorPayoutModel(
       id: json['id']?.toString() ?? '',
+      amountUsd: (json['amount_usd'] as num?)?.toDouble() ?? 0.0,
+      verifiedViewsSnapshot: (json['verified_views_snapshot'] as num?)?.toInt() ?? 0,
+      payoutMethod: json['payout_method']?.toString() ?? 'paypal',
+      payoutDestination: json['payout_destination']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'pending',
+      adminNotes: json['admin_notes']?.toString() ?? '',
+      createdAt: created,
+    );
+  }
+}
+
+class BlockedUserModel {
+  final String id;
+  final String username;
+  final String profilePic;
+  final DateTime? blockedAt;
+
+  const BlockedUserModel({
+    required this.id,
+    required this.username,
+    required this.profilePic,
+    this.blockedAt,
+  });
+
+  factory BlockedUserModel.fromJson(Map<String, dynamic> json) {
+    DateTime? parsed;
+    if (json['blocked_at'] != null) {
+      parsed = DateTime.tryParse(json['blocked_at'].toString());
+    }
+    return BlockedUserModel(
+      id: json['id']?.toString() ?? '',
+      username: json['username']?.toString() ?? 'Invocador',
+      profilePic: json['profile_pic']?.toString() ?? '',
+      blockedAt: parsed,
+    );
+  }
+}
+
+class AdminPayoutModel {
+  final String id;
+  final String userId;
+  final String username;
+  final String userEmail;
+  final double amountUsd;
+  final int verifiedViewsSnapshot;
+  final String payoutMethod;
+  final String payoutDestination;
+  final String status;
+  final String adminNotes;
+  final DateTime createdAt;
+
+  const AdminPayoutModel({
+    required this.id,
+    required this.userId,
+    required this.username,
+    required this.userEmail,
+    required this.amountUsd,
+    required this.verifiedViewsSnapshot,
+    required this.payoutMethod,
+    required this.payoutDestination,
+    required this.status,
+    required this.adminNotes,
+    required this.createdAt,
+  });
+
+  factory AdminPayoutModel.fromJson(Map<String, dynamic> json) {
+    final userMap = json['user'] is Map<String, dynamic>
+        ? json['user'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    DateTime created;
+    try {
+      created = DateTime.parse(json['created_at'].toString());
+    } catch (_) {
+      created = DateTime.now();
+    }
+    return AdminPayoutModel(
+      id: json['id']?.toString() ?? '',
+      userId: json['user_id']?.toString() ?? '',
+      username: userMap['username']?.toString() ?? 'Invocador',
+      userEmail: userMap['email']?.toString() ?? '',
       amountUsd: (json['amount_usd'] as num?)?.toDouble() ?? 0.0,
       verifiedViewsSnapshot: (json['verified_views_snapshot'] as num?)?.toInt() ?? 0,
       payoutMethod: json['payout_method']?.toString() ?? 'paypal',
@@ -577,11 +740,19 @@ class ReelsService {
     return [];
   }
 
-  static Future<ReelCommentModel> addComment(String reelId, String content) async {
+  static Future<ReelCommentModel> addComment(
+    String reelId,
+    String content, {
+    String? parentId,
+  }) async {
+    final body = <String, dynamic>{'content': content};
+    if (parentId != null && parentId.trim().isNotEmpty) {
+      body['parent_id'] = parentId.trim();
+    }
     final resp = await ApiClient.post(
       '/reels/$reelId/comments',
       authenticated: true,
-      body: {'content': content},
+      body: body,
     );
     if (resp.statusCode == 201) {
       return ReelCommentModel.fromJson(jsonDecode(resp.body));
@@ -594,6 +765,21 @@ class ReelsService {
     if (resp.statusCode != 200) {
       throw ApiException(_extractError(resp, 'No se pudo eliminar el comentario'));
     }
+  }
+
+  static Future<Map<String, dynamic>> reportComment(
+    String commentId, {
+    String reason = 'harassment_hate',
+  }) async {
+    final resp = await ApiClient.post(
+      '/reels/comments/$commentId/report',
+      authenticated: true,
+      body: {'reason': reason},
+    );
+    if (resp.statusCode == 200) {
+      return jsonDecode(resp.body) as Map<String, dynamic>;
+    }
+    throw ApiException(_extractError(resp, 'No se pudo reportar el comentario'));
   }
 
   /// Sube el video comprimido a 720p usando URL prefirmada directa a R2/S3 (cero RAM en el servidor Go)
@@ -743,6 +929,79 @@ class ReelsService {
     final resp = await ApiClient.delete('/reels/$reelId', authenticated: true);
     if (resp.statusCode != 200) {
       throw ApiException(_extractError(resp, 'Error al eliminar el video'));
+    }
+  }
+
+  /// Lista los usuarios bloqueados por el usuario autenticado.
+  static Future<List<BlockedUserModel>> getBlockedUsers() async {
+    final resp = await ApiClient.get('/reels/me/blocked', authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final list = (data['blocked_users'] as List?) ?? [];
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(BlockedUserModel.fromJson)
+          .toList();
+    }
+    throw ApiException(_extractError(resp, 'No se pudo cargar la lista de bloqueados'));
+  }
+
+  // ============================================================================
+  // ENDPOINTS EXCLUSIVOS DE ADMINISTRADOR (protegidos en backend con 403)
+  // ============================================================================
+
+  static Future<List<ReelModel>> adminGetReportedReels() async {
+    final resp = await ApiClient.get('/reels/admin/reported', authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final list = (data['reels'] as List?) ?? [];
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(ReelModel.fromJson)
+          .toList();
+    }
+    throw ApiException(_extractError(resp, 'Acceso denegado o error cargando moderación'));
+  }
+
+  static Future<void> adminModerateReel(String reelId, String action) async {
+    final resp = await ApiClient.post(
+      '/reels/admin/$reelId/moderate',
+      authenticated: true,
+      body: {'action': action},
+    );
+    if (resp.statusCode != 200) {
+      throw ApiException(_extractError(resp, 'No se pudo aplicar la acción de moderación'));
+    }
+  }
+
+  static Future<List<AdminPayoutModel>> adminGetPayouts() async {
+    final resp = await ApiClient.get('/reels/admin/payouts', authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final list = (data['payouts'] as List?) ?? [];
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(AdminPayoutModel.fromJson)
+          .toList();
+    }
+    throw ApiException(_extractError(resp, 'Acceso denegado o error cargando retiros'));
+  }
+
+  static Future<void> adminReviewPayout(
+    String payoutId,
+    String status, {
+    String adminNotes = '',
+  }) async {
+    final resp = await ApiClient.post(
+      '/reels/admin/payouts/$payoutId/review',
+      authenticated: true,
+      body: {
+        'status': status,
+        'admin_notes': adminNotes,
+      },
+    );
+    if (resp.statusCode != 200) {
+      throw ApiException(_extractError(resp, 'No se pudo actualizar la solicitud de retiro'));
     }
   }
 }

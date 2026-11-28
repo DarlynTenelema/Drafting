@@ -233,11 +233,17 @@ func GetTriviaStatus(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	now := time.Now().UTC()
+	hasPass := user.HasActivePass(now)
+	rechargeHours := int(user.TriviaRechargeDuration(now).Hours())
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"trivia_lives":          user.TriviaLives,
 		"max_daily_lives":       models.TriviaDailyMaxLives,
 		"next_recharge_seconds": nextRechargeSecs,
+		"recharge_hours":        rechargeHours,
+		"has_active_pass":       hasPass,
 		"categories":            progressList,
 	})
 }
@@ -303,6 +309,10 @@ func GetTriviaQuestion(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		now := time.Now().UTC()
+		hasPass := user.HasActivePass(now)
+		rechargeHours := int(user.TriviaRechargeDuration(now).Hours())
+
 		if len(eligible) == 0 {
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]interface{}{
@@ -312,6 +322,8 @@ func GetTriviaQuestion(w http.ResponseWriter, r *http.Request) {
 				"trivia_lives":          user.TriviaLives,
 				"max_daily_lives":       models.TriviaDailyMaxLives,
 				"next_recharge_seconds": nextRechargeSecs,
+				"recharge_hours":        rechargeHours,
+				"has_active_pass":       hasPass,
 			})
 			return
 		}
@@ -339,6 +351,8 @@ func GetTriviaQuestion(w http.ResponseWriter, r *http.Request) {
 			"trivia_lives":          user.TriviaLives,
 			"max_daily_lives":       models.TriviaDailyMaxLives,
 			"next_recharge_seconds": nextRechargeSecs,
+			"recharge_hours":        rechargeHours,
+			"has_active_pass":       hasPass,
 			"completed_all":         false,
 		})
 		return
@@ -408,16 +422,25 @@ func SubmitTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 1. Aplicar recarga diaria y verificar si el usuario tiene vidas disponibles
+	now := time.Now().UTC()
+	hasPass := user.HasActivePass(now)
+	rechargeHours := int(user.TriviaRechargeDuration(now).Hours())
 	nextRechargeSecs := ensureDailyTriviaRecharge(user)
 	if user.TriviaLives <= 0 {
+		noLivesMsg := "Te quedaste sin tus 3 vidas. Debes esperar 24 horas para recargarlas, o activar Drafting Pass ($0.99/mes o $9.99/año) para reducir la espera a solo 3 horas."
+		if hasPass {
+			noLivesMsg = "Te quedaste sin tus 3 vidas. Gracias a tu Drafting Pass, se recargarán en solo 3 horas."
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"error":                 "no_lives",
-			"message":               "Te quedaste sin vidas por hoy. Tus vidas se recargan gratis cada 24 horas.",
+			"message":               noLivesMsg,
 			"trivia_lives":          0,
 			"max_daily_lives":       models.TriviaDailyMaxLives,
 			"next_recharge_seconds": nextRechargeSecs,
+			"recharge_hours":        rechargeHours,
+			"has_active_pass":       hasPass,
 		})
 		return
 	}
@@ -522,40 +545,8 @@ func SubmitTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 		"trivia_lives":          user.TriviaLives,
 		"max_daily_lives":       models.TriviaDailyMaxLives,
 		"next_recharge_seconds": nextRechargeSecs,
-	})
-}
-
-var lastTriviaAdRewardMap sync.Map // map[uuid.UUID]time.Time
-
-// RewardAdLives otorga +3 vidas al usuario tras visualizar un anuncio de video recompensado
-func RewardAdLives(w http.ResponseWriter, r *http.Request) {
-	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
-	if !ok || user == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Antifraude: Cooldown de 15 segundos entre recargas de vidas por anuncio
-	if lastTime, exists := lastTriviaAdRewardMap.Load(user.ID); exists {
-		if t, ok := lastTime.(time.Time); ok && time.Since(t) < 15*time.Second {
-			http.Error(w, "Por favor espera 15 segundos antes de solicitar otra recarga de vidas.", http.StatusTooManyRequests)
-			return
-		}
-	}
-	lastTriviaAdRewardMap.Store(user.ID, time.Now())
-
-	user.AddTriviaLives(3)
-	if err := database.DB.Model(user).Update("trivia_lives", user.TriviaLives).Error; err != nil {
-		http.Error(w, "Error actualizando vidas: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":      true,
-		"message":      "¡Has recibido +3 vidas de Trivia!",
-		"lives_added":  3,
-		"trivia_lives": user.TriviaLives,
+		"recharge_hours":        rechargeHours,
+		"has_active_pass":       hasPass,
 	})
 }
 

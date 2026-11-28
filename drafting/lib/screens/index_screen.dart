@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
 import '../core/models/user_profile.dart';
-import '../core/services/ad_service.dart';
 import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
@@ -21,7 +20,7 @@ import '../shared/widgets/hextech_orb.dart';
 import '../shared/widgets/home_modals.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tutorial_dialog.dart';
-import 'achievements_screen.dart';
+import 'coach_chat_screen.dart';
 import 'dodge_simulator_screen.dart';
 import 'donations_screen.dart';
 import 'events_screen.dart';
@@ -52,11 +51,10 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   bool _isActive = false;
   final UserProfile _user = UserProfile();
   String _selectedGameMode = 'wild_rift'; // 'wild_rift' o 'lol_pc'
-  String _selectedModelTier = 'local'; // Motor unificado: IA Local Híbrida + Voz Local
+  final String _selectedModelTier = 'local'; // Motor unificado: IA Local Híbrida + Voz Local
   String _selectedMainRole = 'Mid';
   String _selectedOtpChampion = '';
 
-  bool _isLoadingQueries = false;
   bool _localModelDownloaded = false;
   bool _localModelDownloading = false;
   int _localModelProgress = 0;
@@ -77,35 +75,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   final Set<int> _visitedTabs = {1};
   bool _isHighPriorityGameRunning = false;
 
-  bool get _isLocalModelSelected => _selectedModelTier == 'local';
+  bool get _isLocalModelSelected => true;
 
-  int get _availableQueries =>
-      _isLocalModelSelected ? 9999 : _user.queries.queriesForModel(_selectedModelTier);
+  int get _availableQueries => 9999;
 
-  bool get _isSelectedModelAdOnCooldown =>
-      _isLocalModelSelected ? false : _user.queries.isAdOnCooldown(_selectedModelTier);
-
-  String get _selectedModelDisplayName {
-    switch (_selectedModelTier) {
-      case 'local':
-        return 'Local ∞';
-      case 'flake':
-        return 'Flake 1.0';
-      case 'aureon':
-        return 'Aureon 1.0';
-      default:
-        return 'Classic';
-    }
-  }
-
-  Future<void> _selectModelTier(String tier) async {
-    if (_selectedModelTier == tier) return;
-    HapticFeedback.selectionClick();
-    setState(() => _selectedModelTier = tier);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('model_tier', tier);
-    await NativeService.setNativeModelTier(tier);
-  }
+  String get _selectedModelDisplayName => 'Local ∞';
 
   @override
   void initState() {
@@ -116,7 +90,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     _fetchUserData();
     _listenToNativeEvents();
     _refreshLocalModelStatus();
-    AdService.loadRewardedAd();
+    LanguageService.instance.languageNotifier.addListener(_onLanguageChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -137,9 +111,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    LanguageService.instance.languageNotifier.removeListener(_onLanguageChanged);
     WidgetsBinding.instance.removeObserver(this);
     _eventSubscription?.cancel();
     super.dispose();
+  }
+
+  void _onLanguageChanged() {
+    _refreshLocalModelStatus();
   }
 
   Future<void> _loadCachedState() async {
@@ -150,7 +129,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         _selectedMainRole = prefs.getString('selected_main_role') ?? 'Mid';
         _selectedOtpChampion = prefs.getString('selected_otp_champion') ?? '';
         _selectedGameMode = prefs.getString('game_mode') ?? 'wild_rift';
-        _selectedModelTier = 'local';
       });
     }
   }
@@ -183,13 +161,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         });
         _handleLogout();
       } else if (code == 402) {
-        // Sin consultas disponibles: detener inmediatamente el servicio nativo
+        // Servicio pausado por cuota legacy de servidor
         NativeService.stopCaptureService();
         setState(() {
           _isActive = false;
-          _user.queries.available = 0;
         });
-        _showNoQueriesDialog();
       } else if (code == 204 || code == 205) {
         // Eventos de Google Play In-App Update en segundo plano (descargando / descargado)
         UpdateService.instance.handleNativeUpdateEvent(
@@ -278,23 +254,8 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _decrementQuery() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _user.queries.decrementForModel(_selectedModelTier);
-    });
-    await _user.queries.saveToPrefs(prefs);
-
-    // Sincronizar en segundo plano con el backend
+    // En modo IA Local las consultas son ilimitadas; solo sincronizamos en segundo plano.
     _fetchUserData();
-
-    // Si se agotaron las consultas, detener asistente y avisar al usuario
-    if (_availableQueries == 0 && mounted) {
-      NativeService.stopCaptureService();
-      setState(() {
-        _isActive = false;
-      });
-      _showNoQueriesDialog();
-    }
   }
 
   Future<void> _fetchUserData() async {
@@ -376,6 +337,18 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _openPromoteChannelScreen() {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DonationsScreen(
+          onDataChanged: _fetchUserData,
+          isTab: false,
+        ),
+      ),
+    );
+  }
+
   void _openEventsScreen() {
     HapticFeedback.selectionClick();
     Navigator.of(context).push(
@@ -394,22 +367,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _openAchievementsScreen() {
-    HapticFeedback.selectionClick();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AchievementsScreen(
-          referralCode: _user.referralCode ?? '',
-          referralCount: _user.referralCount,
-          referralRewardsClaimed: _user.referralRewardsClaimed,
-          hasRedeemedReferral: _user.hasRedeemedReferral,
-          onDataChanged: _fetchUserData,
-          isTab: false,
-        ),
-      ),
-    );
-  }
-
   void _openTriviaScreen() {
     HapticFeedback.selectionClick();
     Navigator.of(context).push(
@@ -419,15 +376,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
           isTab: false,
         ),
       ),
-    );
-  }
-
-  void _showQueriesBreakdownDialog() {
-    HomeModals.showQueriesBreakdown(
-      context: context,
-      user: _user,
-      onObtainFreeQueries: _obtainQueries,
-      onOpenStore: _openStoreScreen,
     );
   }
 
@@ -831,7 +779,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
 
               Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
 
-              // Opciones del Menú (Eventos, Logros, Trivia, Tienda, Ajustes)
+              // Opciones del Menú (Eventos, Trivia, Drafting Pass, Ajustes)
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -841,7 +789,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       icon: Icons.podcasts_rounded,
                       iconColor: AppTheme.hextechCrimson,
                       title: 'Eventos & En Vivo',
-                      subtitle: 'Torneos y directos de la comunidad',
+                      subtitle: 'Directos y novedades de la comunidad',
                       badge: _liveEvent != null ? 'EN VIVO' : null,
                       badgeColor: AppTheme.hextechCrimson,
                       onTap: () {
@@ -851,25 +799,12 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 6),
 
-                    // 2. Logros
-                    _buildDrawerItem(
-                      icon: Icons.emoji_events_rounded,
-                      iconColor: AppTheme.hextechEmerald,
-                      title: 'Logros & Referidos',
-                      subtitle: 'Recompensas y metas alcanzadas',
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        _openAchievementsScreen();
-                      },
-                    ),
-                    const SizedBox(height: 6),
-
-                    // 3. Trivia
+                    // 2. Trivia
                     _buildDrawerItem(
                       icon: Icons.quiz_rounded,
                       iconColor: const Color(0xFFA855F7),
                       title: 'Trivia Invocador',
-                      subtitle: 'Demuestra cuánto sabes de LoL',
+                      subtitle: 'Vidas gratis cada día • Demuestra cuánto sabes',
                       onTap: () {
                         Navigator.of(context).pop();
                         _openTriviaScreen();
@@ -877,15 +812,28 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 6),
 
-                    // 4. Tienda
+                    // 3. Drafting Pass
                     _buildDrawerItem(
-                      icon: Icons.storefront_rounded,
+                      icon: Icons.workspace_premium_rounded,
                       iconColor: AppTheme.hextechGold,
-                      title: 'Tienda de Consultas',
-                      subtitle: 'Packs, ofertas y recarga rápida',
+                      title: 'Drafting Pass',
+                      subtitle: 'Suscripción PRO • 7 días gratis',
                       onTap: () {
                         Navigator.of(context).pop();
                         _openStoreScreen();
+                      },
+                    ),
+                    const SizedBox(height: 6),
+
+                    // 4. Impulsa tu Canal (ex Donaciones)
+                    _buildDrawerItem(
+                      icon: Icons.rocket_launch_rounded,
+                      iconColor: AppTheme.hextechPink,
+                      title: 'Impulsa tu Canal',
+                      subtitle: 'Destaca tu TikTok, Twitch o Kick (\$0.99)',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        _openPromoteChannelScreen();
                       },
                     ),
                     const SizedBox(height: 12),
@@ -1110,133 +1058,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     );
   }
 
-  // ==============================================================
-  // OBTENER CONSULTAS (MÉTODO PRINCIPAL RECOMPENSADO)
-  // ==============================================================
-  Future<void> _obtainQueries() async {
-    if (_isLoadingQueries) return;
-
-    setState(() {
-      _isLoadingQueries = true;
-    });
-
-    if (_isSelectedModelAdOnCooldown) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppTheme.hextechCrimson,
-            behavior: SnackBarBehavior.floating,
-            content: Text('$_selectedModelDisplayName está en enfriamiento. Vuelve mañana.'),
-          ),
-        );
-      }
-      return;
-    }
-
-    HapticFeedback.mediumImpact();
-
-    final String targetTier = _selectedModelTier;
-    AdService.showRewardedAd(
-      onUserEarnedReward: () async {
-        try {
-          final response = await ApiClient.post(
-            '/api/v1/user/obtain-queries',
-            authenticated: true,
-            body: {'model_tier': targetTier},
-          );
-          int added = targetTier == 'classic' ? 2 : 1;
-
-          if (response.statusCode == 200) {
-            final data = jsonDecode(response.body) as Map<String, dynamic>;
-            if (data['added'] is int) added = data['added'] as int;
-            _user.queries.updateFromServerMap(data, fallbackAddedAdQueries: added);
-          } else if (response.statusCode == 429) {
-            String errMsg = LanguageService.instance.tr('home_wait_15s');
-            try {
-              final data = jsonDecode(response.body) as Map<String, dynamic>;
-              _user.queries.updateFromServerMap(data);
-              if (data['message'] != null) errMsg = data['message'].toString();
-            } catch (_) {}
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: AppTheme.hextechCrimson,
-                  behavior: SnackBarBehavior.floating,
-                  content: Text(errMsg),
-                ),
-              );
-            }
-            return;
-          }
-
-          final prefs = await SharedPreferences.getInstance();
-          await _user.queries.saveToPrefs(prefs);
-
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                backgroundColor: AppTheme.hextechEmerald,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                content: Row(
-                  children: [
-                    const Icon(Icons.bolt_rounded, color: Colors.white, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        LanguageService.instance.tr(
-                          'home_queries_added_snack',
-                          {'added': '$added', 'total': '$_availableQueries'},
-                        ),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-                duration: const Duration(seconds: 3),
-              ),
-            );
-          }
-        } catch (e) {
-          debugPrint('Error al registrar recompensa: $e');
-        } finally {
-          if (mounted) {
-            setState(() {
-              _isLoadingQueries = false;
-            });
-          }
-        }
-      },
-      onAdFailed: (error) {
-        if (mounted) {
-          setState(() {
-            _isLoadingQueries = false;
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: const Color(0xFF334155),
-              behavior: SnackBarBehavior.floating,
-              content: Text(error),
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      },
-    );
-  }
-
-  void _showNoQueriesDialog() {
-    HomeModals.showNoQueriesDialog(
-      context: context,
-      onObtainQueries: _obtainQueries,
-    );
-  }
-
   Future<void> _openLolPcScanner() async {
-    if (_availableQueries <= 0) {
-      _showNoQueriesDialog();
-      return;
-    }
     HapticFeedback.selectionClick();
 
     // Flujo en 2 pasos: abre directamente la cámara para capturar la pantalla del monitor
@@ -1257,7 +1079,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
             initialImage: File(photo.path),
             availableQueries: _availableQueries,
             onDataChanged: _fetchUserData,
-            onNoQueries: _showNoQueriesDialog,
+            onNoQueries: () {},
             mainRole: _selectedMainRole,
           ),
         ),
@@ -1289,11 +1111,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         ),
       );
     } else {
-      if (!_isLocalModelSelected && _availableQueries <= 0) {
-        _showNoQueriesDialog();
-        return;
-      }
-
       final hasPermission = await HomeModals.checkAndShowDisclosure(context);
       if (!hasPermission) return;
 
@@ -1358,7 +1175,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         builder: (_) => ManualDraftScreen(
           availableQueries: _availableQueries,
           onDataChanged: _fetchUserData,
-          onNoQueries: _showNoQueriesDialog,
+          onNoQueries: () {},
           initialRole: _selectedMainRole,
           initialMyChampion: _selectedOtpChampion.isNotEmpty ? _selectedOtpChampion : null,
           modelTier: _selectedModelTier,
@@ -1366,6 +1183,15 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
       ),
     );
     _fetchUserData();
+  }
+
+  /// Restaura la orientación vertical y barra del sistema al salir del Simulador 2D.
+  Future<void> _restorePortraitOrientation() async {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
   }
 
   /// Abre el Simulador 2D de Esquivo de Habilidades cambiando a la pestaña Game 2D
@@ -1437,6 +1263,8 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                   isTab: true,
                   isActive: _currentTab == 0,
                   userPhotoUrl: _user.userPhotoUrl,
+                  userEmail: _user.userEmail,
+                  currentUserId: _user.userId,
                 ),
               ),
               _buildPrioritizedTab(
@@ -1446,15 +1274,25 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
               _buildPrioritizedTab(
                 2,
                 () => DodgeSimulatorScreen(
+                  isActive: _currentTab == 2,
                   userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
                       ? _user.userName!
                       : 'Invocador',
                   userPhotoUrl: _user.userPhotoUrl,
-                  onExit: () {
+                  onExit: () async {
+                    await _restorePortraitOrientation();
                     if (mounted) {
                       setState(() => _currentTab = 1);
                     }
                   },
+                ),
+              ),
+              _buildPrioritizedTab(
+                3,
+                () => CoachChatScreen(
+                  userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                      ? _user.userName!
+                      : 'Invocador',
                 ),
               ),
             ],
@@ -2197,6 +2035,12 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                 activeColor: AppTheme.hextechEmerald,
                 tooltip: 'Game 2D',
               ),
+              _buildNavItem(
+                index: 3,
+                icon: Icons.auto_awesome,
+                activeColor: AppTheme.hextechPurple,
+                tooltip: 'Aureon',
+              ),
             ],
           ),
         ),
@@ -2216,8 +2060,12 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
       child: Tooltip(
         message: tooltip,
         child: InkWell(
-          onTap: () {
+          onTap: () async {
             HapticFeedback.selectionClick();
+            if (_currentTab == 2 && index != 2) {
+              await _restorePortraitOrientation();
+            }
+            if (!mounted) return;
             setState(() {
               _visitedTabs.add(index);
               _currentTab = index;

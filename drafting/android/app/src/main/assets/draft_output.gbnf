@@ -1,13 +1,16 @@
-# Gramática GBNF para llama.cpp (Fase 3 en Android)
-# Enmascara los logits en cada token para garantizar 100% cumplimiento del formato
-# compatible con CaptureService.kt y DraftAnalyzerStateMixin, sin saludos ni asteriscos (**).
+# Gramática GBNF V2 para llama.cpp (Android Local)
+# Garantiza 100% cumplimiento del formato táctico directo en 2.ª persona,
+# sin etiquetas robóticas entre corchetes ni asteriscos (**).
 
-root ::= plan-line "\n" why-line "\n" runes-line "\n" alt-line "\n" alt-line
+root ::= analysis-line "\n" plan-line "\n" tactic-line "\n" runes-line "\n" items-line "\n" alt-line "\n" alt-line
 
-plan-line  ::= "PLAN A: " champ-name
-why-line   ::= "• Por qué: " sentence
-runes-line ::= "• Runas: " sentence
-alt-line   ::= "• " champ-name ": " sentence
+analysis-line ::= "Análisis: " long-sentence
+plan-line     ::= "PLAN A: " champ-name
+tactic-line   ::= "• Táctica: " long-sentence
+runes-line    ::= "• Runas: " sentence
+items-line    ::= "• Objetos: " sentence
+alt-line      ::= "• " champ-name ": " long-sentence
 
-champ-name ::= [A-Za-zÁÉÍÓÚáéíóúñÑ' .\-]{2,24}
-sentence   ::= [^\n*#]{10,320}
+champ-name    ::= [A-Za-zÁÉÍÓÚáéíóúñÑ' .\-]{2,24}
+sentence      ::= [^\n*#\[\]]{10,320}
+long-sentence ::= [^\n*#\[\]]{20,480}

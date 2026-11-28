@@ -72,6 +72,23 @@ func Connect() {
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS gift_queries integer DEFAULT 0`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_plan varchar(50) DEFAULT 'none'`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_ends_at timestamp with time zone`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_status varchar(24) DEFAULT 'none'`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_plan varchar(40) DEFAULT 'none'`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_expires_at timestamp with time zone`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS has_used_free_trial boolean DEFAULT false`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS trivia_last_recharge_at timestamp with time zone`)
+	db.Exec(`CREATE TABLE IF NOT EXISTS trial_devices (
+		device_id varchar(255) PRIMARY KEY,
+		user_id uuid NOT NULL,
+		created_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_trial_devices_user_id ON trial_devices(user_id)`)
+
+	// Boost de Reels ($0.99) + Botón directo a redes sociales (TikTok/Twitch/Kick/YouTube)
+	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS boosted_until timestamp with time zone`)
+	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS cta_platform varchar(24) DEFAULT ''`)
+	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS cta_url varchar(255) DEFAULT ''`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reels_boosted_until ON reels(boosted_until)`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS has_purchased_starter boolean DEFAULT false`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_transferred_today integer DEFAULT 0`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_transfer_date varchar(10) DEFAULT ''`)
@@ -274,6 +291,20 @@ func Connect() {
 	)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at ASC)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_comments_user ON reel_comments(user_id)`)
+	db.Exec(`ALTER TABLE reel_comments ADD COLUMN IF NOT EXISTS parent_id uuid`)
+	db.Exec(`ALTER TABLE reel_comments ADD COLUMN IF NOT EXISTS reply_to_username varchar(64) DEFAULT ''`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_comments_parent ON reel_comments(parent_id) WHERE parent_id IS NOT NULL`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS reel_comment_reports (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		comment_id uuid NOT NULL,
+		reel_id uuid NOT NULL,
+		user_id uuid NOT NULL,
+		reason varchar(64) NOT NULL DEFAULT 'harassment_hate',
+		created_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_reel_comment_user_report ON reel_comment_reports(comment_id, user_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_comment_reports_comment ON reel_comment_reports(comment_id)`)
 
 	db.Exec(`CREATE TABLE IF NOT EXISTS reel_views (
 		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -414,6 +445,7 @@ func Connect() {
 		&models.ReelLike{},
 		&models.ReelSave{},
 		&models.ReelComment{},
+		&models.ReelCommentReport{},
 		&models.ReelView{},
 		&models.ReelReport{},
 		&models.BannedContentHash{},

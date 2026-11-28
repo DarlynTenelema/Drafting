@@ -176,11 +176,13 @@ func main() {
 			r.Post("/draft/manual", handlers.AnalyzeManualDraft)
 			r.Post("/draft/extract-vision", handlers.ExtractDraftVision)
 
-			// Store, Packs, Subscriptions & Query Transfers
+			// Store, Packs, Subscriptions & Drafting Pass
 			r.Get("/store/catalog", handlers.GetStoreCatalog)
 			r.Post("/store/purchase-pack", handlers.PurchasePack)
 			r.Post("/store/subscribe", handlers.Subscribe)
 			r.Post("/store/transfer-queries", handlers.TransferQueries)
+			r.Get("/pass/status", handlers.GetPassStatus)
+			r.Post("/pass/start-trial", handlers.StartFreeTrial)
 
 			// Donations & Streamer Supporters Ranking ($0.10 - $0.99)
 			r.Get("/donations/ranking", handlers.GetDonationsRanking)
@@ -190,11 +192,10 @@ func main() {
 			// Exclusive Admin Control Panel for Events & Live Alerts (0805409802d@gmail.com only)
 			r.Post("/events/manage", handlers.ManageEventsHub)
 
-			// Minijuego Trivia: Preguntas Aleatorias, Respuestas y Vidas
+			// Minijuego Trivia: Preguntas Aleatorias, Respuestas y Vidas (recarga 24h gratis / 3h con Drafting Pass)
 			r.Get("/trivia/status", handlers.GetTriviaStatus)
 			r.Get("/trivia/question", handlers.GetTriviaQuestion)
 			r.Post("/trivia/answer", handlers.SubmitTriviaAnswer)
-			r.Post("/trivia/reward-ad", handlers.RewardAdLives)
 			r.Delete("/trivia/progress/reset", handlers.ResetCategoryProgress)
 
 			// Panel de Administración de Trivia (Carga mensual por lote y edición)
@@ -211,7 +212,9 @@ func main() {
 				r.Post("/reels/{id}/like", handlers.ToggleLikeReel)
 				r.Post("/reels/{id}/save", handlers.ToggleSaveReel)
 				r.Post("/reels/{id}/report", handlers.ReportReel)
+				r.Post("/reels/{id}/boost", handlers.BoostReel)
 				r.Post("/reels/{id}/comments", handlers.CreateReelComment)
+				r.Post("/reels/comments/{comment_id}/report", handlers.ReportReelComment)
 				r.Post("/reels/users/{user_id}/follow", handlers.ToggleFollowCreator)
 				r.Post("/reels/users/{user_id}/block", handlers.ToggleBlockUser)
 				r.Post("/reels/me/payouts", handlers.RequestCreatorPayout)

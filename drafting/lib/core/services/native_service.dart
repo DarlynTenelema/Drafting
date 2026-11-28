@@ -305,4 +305,77 @@ class NativeService {
       return false;
     }
   }
+
+  // ==================== CHAT COACH LOCAL (SEPARADO DEL DRAFT V3) ====================
+
+  static Future<Map<String, dynamic>> getCoachModelStatus() async {
+    try {
+      final Map<dynamic, dynamic>? res = await _channel.invokeMethod('getCoachModelStatus');
+      if (res != null) return Map<String, dynamic>.from(res);
+    } catch (e) {
+      debugPrint("Failed to get coach model status: $e");
+    }
+    return {'isDownloaded': false, 'isDownloading': false, 'sizeMb': 0.0};
+  }
+
+  static Future<bool> downloadCoachModel({String? url, String? sha256}) async {
+    try {
+      final bool? ok = await _channel.invokeMethod<bool>('downloadCoachModel', {
+        'url': url,
+        'sha256': sha256,
+      });
+      return ok ?? false;
+    } catch (e) {
+      debugPrint("Failed to download coach model: $e");
+      return false;
+    }
+  }
+
+  static Future<bool> deleteCoachModel() async {
+    try {
+      final bool? ok = await _channel.invokeMethod<bool>('deleteCoachModel');
+      return ok ?? false;
+    } catch (e) {
+      debugPrint("Failed to delete coach model: $e");
+      return false;
+    }
+  }
+
+  static Future<void> releaseCoachModel() async {
+    try {
+      await _channel.invokeMethod('releaseCoachModel');
+    } catch (e) {
+      debugPrint("Failed to release coach model: $e");
+    }
+  }
+
+  static Future<Map<String, dynamic>> parseCoachScreenshot(String imagePath) async {
+    final Map<dynamic, dynamic>? res = await _channel.invokeMethod('parseCoachScreenshot', {
+      'imagePath': imagePath,
+    });
+    if (res == null) {
+      throw Exception('No se pudo analizar la captura.');
+    }
+    return Map<String, dynamic>.from(res);
+  }
+
+  static Future<Map<String, dynamic>> sendCoachMessage({
+    required String message,
+    List<Map<String, String>> history = const [],
+    String? screenshotJson,
+    String language = 'es',
+    String requestId = '',
+  }) async {
+    final Map<dynamic, dynamic>? res = await _channel.invokeMethod('sendCoachMessage', {
+      'message': message,
+      'history': history,
+      'screenshotJson': screenshotJson,
+      'language': language,
+      'requestId': requestId,
+    });
+    if (res == null) {
+      throw Exception('Sin respuesta del Coach Local.');
+    }
+    return Map<String, dynamic>.from(res);
+  }
 }

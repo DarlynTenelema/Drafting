@@ -1,0 +1,203 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"backend/internal/database"
+	"backend/internal/middleware"
+	"backend/internal/models"
+
+	"gorm.io/gorm/clause"
+)
+
+type StartTrialRequest struct {
+	DeviceID string `json:"device_id"`
+}
+
+// DraftingPassPlanDTO describe los planes oficiales de Drafting Pass para la tienda estilo Google One.
+type DraftingPassPlanDTO struct {
+	ID            string  `json:"id"`
+	Name          string  `json:"name"`
+	BillingPeriod string  `json:"billing_period"` // "monthly" | "annual"
+	PriceUSD      float64 `json:"price_usd"`
+	SavingsBadge  string  `json:"savings_badge,omitempty"`
+	Description   string  `json:"description"`
+}
+
+func defaultDraftingPassPlans() []DraftingPassPlanDTO {
+	return []DraftingPassPlanDTO{
+		{
+			ID:            models.PlanPassMonthly,
+			Name:          "Drafting Pass Mensual",
+			BillingPeriod: "monthly",
+			PriceUSD:      0.99,
+			Description:   "Coach IA Local ilimitado, Reels offline (hasta 100 videos), insignia PRO y mejoras futuras.",
+		},
+		{
+			ID:            models.PlanPassAnnual,
+			Name:          "Drafting Pass Anual",
+			BillingPeriod: "annual",
+			PriceUSD:      9.99,
+			SavingsBadge:  "Ahorra 16%",
+			Description:   "Todos los beneficios de Drafting Pass durante 12 meses al mejor precio.",
+		},
+	}
+}
+
+func buildPassStatusPayload(user *models.User, now time.Time) map[string]interface{} {
+	active := user.HasActivePass(now)
+	daysLeft := user.PassDaysRemaining(now)
+	canStartTrial := !active && !user.HasUsedFreeTrial
+
+	return map[string]interface{}{
+		"has_active_pass":     active,
+		"pass_status":         user.PassStatus,
+		"pass_plan":           user.PassPlan,
+		"pass_expires_at":     user.PassExpiresAt,
+		"days_remaining":      daysLeft,
+		"has_used_free_trial": user.HasUsedFreeTrial,
+		"can_start_trial":     canStartTrial,
+		"trial_days":          models.DraftingPassTrialDays,
+		"plans":               defaultDraftingPassPlans(),
+	}
+}
+
+// GetPassStatus devuelve el estado actual de Drafting Pass y los planes disponibles.
+func GetPassStatus(w http.ResponseWriter, r *http.Request) {
+	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
+	if !ok || user == nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	now := time.Now().UTC()
+	if user.SyncPassStatus(now) {
+		database.DB.Model(user).Update("pass_status", user.PassStatus)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(buildPassStatusPayload(user, now))
+}
+
+// StartFreeTrial activa la prueba gratuita de 7 días de Drafting Pass SIN tarjeta de crédito.
+// Aplica control anti-abuso por cuenta y por device_id (tabla trial_devices).
+func StartFreeTrial(w http.ResponseWriter, r *http.Request) {
+	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
+	if !ok || user == nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req StartTrialRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	deviceID := strings.TrimSpace(req.DeviceID)
+	if deviceID == "" {
+		deviceID = strings.TrimSpace(user.DeviceID)
+	}
+
+	tx := database.DB.Begin()
+	if tx.Error != nil {
+		http.Error(w, "Error iniciando transacción", http.StatusInternalServerError)
+		return
+	}
+
+	var lockedUser models.User
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", user.ID).First(&lockedUser).Error; err != nil {
+		tx.Rollback()
+		http.Error(w, "Usuario no encontrado", http.StatusNotFound)
+		return
+	}
+
+	now := time.Now().UTC()
+	if lockedUser.HasActivePass(now) {
+		tx.Rollback()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error":   "already_active",
+			"message": "Ya tienes Drafting Pass activo en tu cuenta.",
+		})
+		return
+	}
+
+	if lockedUser.HasUsedFreeTrial {
+		tx.Rollback()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error":   "trial_already_used",
+			"message": "Tu cuenta ya utilizó la prueba gratuita de 7 días.",
+		})
+		return
+	}
+
+	if deviceID != "" {
+		var existingDevice models.TrialDevice
+		if err := tx.Where("device_id = ?", deviceID).First(&existingDevice).Error; err == nil {
+			tx.Rollback()
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"error":   "device_trial_used",
+				"message": "Este dispositivo ya utilizó la prueba gratuita de 7 días.",
+			})
+			return
+		}
+	}
+
+	expiresAt := now.AddDate(0, 0, models.DraftingPassTrialDays)
+	lockedUser.PassStatus = models.PlanPassTrial
+	lockedUser.PassPlan = models.PlanPassTrial
+	lockedUser.PassExpiresAt = &expiresAt
+	lockedUser.HasUsedFreeTrial = true
+
+	if err := tx.Model(&lockedUser).Updates(map[string]interface{}{
+		"pass_status":         lockedUser.PassStatus,
+		"pass_plan":           lockedUser.PassPlan,
+		"pass_expires_at":     lockedUser.PassExpiresAt,
+		"has_used_free_trial": true,
+	}).Error; err != nil {
+		tx.Rollback()
+		http.Error(w, "Error activando prueba gratuita", http.StatusInternalServerError)
+		return
+	}
+
+	if deviceID != "" {
+		trialDev := models.TrialDevice{
+			DeviceID:  deviceID,
+			UserID:    lockedUser.ID,
+			CreatedAt: now,
+		}
+		if err := tx.Create(&trialDev).Error; err != nil {
+			tx.Rollback()
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"error":   "device_trial_used",
+				"message": "Este dispositivo ya utilizó la prueba gratuita de 7 días.",
+			})
+			return
+		}
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		http.Error(w, "Error confirmando prueba gratuita", http.StatusInternalServerError)
+		return
+	}
+
+	*user = lockedUser
+
+	resp := buildPassStatusPayload(&lockedUser, now)
+	resp["success"] = true
+	resp["message"] = "¡Prueba de 7 días de Drafting Pass activada! Disfruta todos los beneficios sin tarjeta."
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}

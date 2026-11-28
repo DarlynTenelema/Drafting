@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'theme/app_theme.dart';
+import 'screens/dodge_simulator_screen.dart';
 import 'screens/splash_screen.dart';
-import 'core/services/ad_service.dart';
 import 'core/services/api_client.dart';
 import 'core/services/iap_service.dart';
 import 'core/services/language_service.dart';
@@ -52,6 +52,9 @@ void main() async {
 }
 
 Future<void> _initializeBackgroundServices() async {
+  // En Web omitimos servicios nativos/login para ir directo al simulador de esquivos
+  if (kIsWeb) return;
+
   // 1. Inicializar Google Sign-In de forma segura
   try {
     await GoogleSignIn.instance.initialize(
@@ -72,12 +75,7 @@ Future<void> _initializeBackgroundServices() async {
     ApiClient.get('/').then((_) {}, onError: (_) {});
   } catch (_) {}
 
-  // 4. Inicializar Google AdMob para anuncios bonificados
-  try {
-    await AdService.initialize();
-  } catch (_) {}
-
-  // 5. Inicializar Notificaciones Push en Tiempo Real (Firebase Cloud Messaging)
+  // 4. Inicializar Notificaciones Push en Tiempo Real (Firebase Cloud Messaging)
   try {
     await PushNotificationService.instance.initialize();
   } catch (_) {}
@@ -92,7 +90,12 @@ class DraftingApp extends StatelessWidget {
       title: 'Draft',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const SplashScreen(),
+      home: kIsWeb
+          ? const DodgeSimulatorScreen(
+              userName: 'Invocador',
+              isActive: true,
+            )
+          : const SplashScreen(),
     );
   }
 }

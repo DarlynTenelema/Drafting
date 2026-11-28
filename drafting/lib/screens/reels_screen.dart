@@ -4,27 +4,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_compress/video_compress.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
+import '../core/services/reels_offline_cache_service.dart';
 import '../core/services/reels_service.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/utils/app_snackbar.dart';
 import '../theme/app_theme.dart';
+import 'store_screen.dart';
 
 class ReelsScreen extends StatefulWidget {
   final bool isTab;
   final bool isActive;
   final String? userPhotoUrl;
+  final String? userEmail;
+  final String? currentUserId;
 
   const ReelsScreen({
     super.key,
     this.isTab = true,
     this.isActive = true,
     this.userPhotoUrl,
+    this.userEmail,
+    this.currentUserId,
   });
 
   @override
@@ -33,6 +40,11 @@ class ReelsScreen extends StatefulWidget {
 
 class _ReelsScreenState extends State<ReelsScreen>
     with WidgetsBindingObserver, LocalizedStateMixin<ReelsScreen> {
+  static const String _authorizedAdminEmail = '0805409802d@gmail.com';
+
+  bool get _isAuthorizedAdmin =>
+      (widget.userEmail ?? '').trim().toLowerCase() == _authorizedAdminEmail;
+
   late PageController _pageController;
   final List<ReelModel> _reels = [];
   final Map<int, VideoPlayerController> _controllers = {};
@@ -47,6 +59,7 @@ class _ReelsScreenState extends State<ReelsScreen>
   bool _hasError = false;
   bool _isLoadingMore = false;
   bool _isOpeningLandscape = false;
+  bool _isOfflineMode = false;
   String? _nextCursor;
 
   @override
@@ -217,6 +230,7 @@ class _ReelsScreenState extends State<ReelsScreen>
     setState(() {
       _isLoading = true;
       _hasError = false;
+      _isOfflineMode = false;
       _nextCursor = null;
     });
     _disposeAllControllers();
@@ -232,8 +246,12 @@ class _ReelsScreenState extends State<ReelsScreen>
           _nextCursor = page.nextCursor;
           _isLoading = false;
           _hasError = false;
+          _isOfflineMode = false;
           _currentIndex = 0;
         });
+
+        // Precargar en caché offline FIFO (solo si tiene Drafting Pass activo)
+        ReelsOfflineCacheService.instance.enqueueBatch(page.reels, maxBatch: 8);
 
         if (_reels.isNotEmpty) {
           _initControllerAtIndex(0);
@@ -243,18 +261,42 @@ class _ReelsScreenState extends State<ReelsScreen>
         }
       }
     } catch (_) {
+      // Fallback automático a Reels Offline para suscriptores de Drafting Pass
+      final hasPass = await ReelsOfflineCacheService.instance.hasActivePass();
+      if (hasPass) {
+        final offlineReels = await ReelsOfflineCacheService.instance.loadOfflineFeed();
+        if (offlineReels.isNotEmpty && mounted) {
+          setState(() {
+            _reels
+              ..clear()
+              ..addAll(offlineReels);
+            _nextCursor = null;
+            _isLoading = false;
+            _hasError = false;
+            _isOfflineMode = true;
+            _currentIndex = 0;
+          });
+          _initControllerAtIndex(0);
+          if (_reels.length > 1) {
+            _initControllerAtIndex(1);
+          }
+          return;
+        }
+      }
+
       if (mounted) {
         setState(() {
           _reels.clear();
           _isLoading = false;
           _hasError = true;
+          _isOfflineMode = false;
         });
       }
     }
   }
 
   Future<void> _loadMoreReels() async {
-    if (_isLoadingMore || _nextCursor == null || _nextCursor!.isEmpty) return;
+    if (_isOfflineMode || _isLoadingMore || _nextCursor == null || _nextCursor!.isEmpty) return;
     _isLoadingMore = true;
 
     try {
@@ -268,6 +310,10 @@ class _ReelsScreenState extends State<ReelsScreen>
         _reels.addAll(fresh);
         _nextCursor = fresh.isNotEmpty ? page.nextCursor : null;
       });
+
+      if (fresh.isNotEmpty) {
+        ReelsOfflineCacheService.instance.enqueueBatch(fresh, maxBatch: 6);
+      }
     } catch (_) {
       // Silencioso en paginación secundaria para no interrumpir la reproducción actual
     } finally {
@@ -275,14 +321,25 @@ class _ReelsScreenState extends State<ReelsScreen>
     }
   }
 
-  void _initControllerAtIndex(int index) {
+  Future<void> _initControllerAtIndex(int index) async {
     if (index < 0 || index >= _reels.length) return;
     if (_controllers.containsKey(index)) return;
 
     final reel = _reels[index];
     if (reel.videoUrl.isEmpty) return;
 
-    final controller = VideoPlayerController.networkUrl(Uri.parse(reel.videoUrl));
+    // Si existe en caché local, reproducir desde disco (0 ms de carga y funciona sin internet)
+    final localFile = await ReelsOfflineCacheService.instance.getLocalVideoFile(reel.id);
+    if (!mounted || _controllers.containsKey(index)) return;
+
+    final controller = localFile != null
+        ? VideoPlayerController.file(localFile)
+        : VideoPlayerController.networkUrl(Uri.parse(reel.videoUrl));
+
+    // Si no estaba en caché aún, encolar en segundo plano para usuarios Drafting Pass
+    if (localFile == null && !_isOfflineMode) {
+      ReelsOfflineCacheService.instance.enqueueReelForCache(reel);
+    }
 
     _controllers[index] = controller;
     controller.initialize().then((_) {
@@ -291,7 +348,9 @@ class _ReelsScreenState extends State<ReelsScreen>
       controller.setVolume(1.0);
       if (index == _currentIndex && widget.isActive) {
         controller.play();
-        _startVerifiedViewTracking(index, controller);
+        if (!_isOfflineMode) {
+          _startVerifiedViewTracking(index, controller);
+        }
         _syncAllowedOrientationsForIndex(index);
       }
       setState(() {});
@@ -409,10 +468,19 @@ class _ReelsScreenState extends State<ReelsScreen>
       backgroundColor: Colors.transparent,
       builder: (context) => _CommentsBottomSheet(
         reel: reel,
+        currentUserId: widget.currentUserId,
+        isAdmin: _isAuthorizedAdmin,
         onCommentAdded: () {
           if (mounted) {
             setState(() {
               reel.currentComments += 1;
+            });
+          }
+        },
+        onCommentDeleted: () {
+          if (mounted) {
+            setState(() {
+              reel.currentComments = (reel.currentComments - 1).clamp(0, 999999999);
             });
           }
         },
@@ -614,7 +682,83 @@ class _ReelsScreenState extends State<ReelsScreen>
     );
   }
 
-  void _openUploadReel() {
+  static const String _ugcGuidelinesAcceptedKey = 'breif_ugc_guidelines_accepted_v1';
+
+  Future<void> _openUploadReel() async {
+    final prefs = await SharedPreferences.getInstance();
+    final accepted = prefs.getBool(_ugcGuidelinesAcceptedKey) == true;
+    if (!accepted && mounted) {
+      final agreed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogCtx) => AlertDialog(
+          backgroundColor: AppTheme.cardDark,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(
+            children: [
+              const Icon(Icons.verified_user_rounded, color: AppTheme.hextechCyan, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Normas de la Comunidad',
+                  style: GoogleFonts.outfit(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Para mantener Drafting seguro para todos los invocadores, está estrictamente prohibido:',
+                style: GoogleFonts.inter(color: Colors.white70, fontSize: 13, height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '• Contenido sexual explícito (+18) o desnudez.\n'
+                '• Gore real, violencia extrema o autolesiones.\n'
+                '• Discriminación, racismo, acoso o lenguaje de odio.\n'
+                '• Todos los videos pasan verificación automática antes de publicarse.',
+                style: GoogleFonts.inter(color: Colors.white, fontSize: 12.5, height: 1.5),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Incumplir estas reglas conlleva la eliminación inmediata del contenido y el baneo permanente de la cuenta y dispositivo.',
+                style: GoogleFonts.inter(
+                  color: Colors.orangeAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: Text(tr('cancel'), style: const TextStyle(color: Colors.white60)),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.hextechCyan,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Aceptar y continuar', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+      if (agreed != true) return;
+      await prefs.setBool(_ugcGuidelinesAcceptedKey, true);
+    }
+
+    if (!mounted) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -622,6 +766,157 @@ class _ReelsScreenState extends State<ReelsScreen>
       builder: (context) => _UploadReelBottomSheet(
         onSuccess: () => _fetchReels(),
       ),
+    );
+  }
+
+  Future<void> _openOfflineSettingsSheet() async {
+    HapticFeedback.selectionClick();
+    final hasPass = await ReelsOfflineCacheService.instance.hasActivePass();
+    final stats = await ReelsOfflineCacheService.instance.getStats();
+    bool enabled = await ReelsOfflineCacheService.instance.isOfflineCachingEnabled();
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.offline_pin_rounded, color: AppTheme.hextechEmerald, size: 24),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Reels Sin Conexión',
+                            style: GoogleFonts.outfit(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: Colors.white54),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (!hasPass) ...[
+                      Text(
+                        'Guarda automáticamente hasta 100 videos recientes (máx. 400 MB) para ver Reels incluso sin internet. Exclusivo de Drafting Pass.',
+                        style: GoogleFonts.inter(fontSize: 13.5, color: Colors.white70, height: 1.4),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => StoreScreen(onDataChanged: () {}),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.hextechCyan,
+                            foregroundColor: Colors.black,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                          label: Text(
+                            'Probar 7 días gratis (sin tarjeta)',
+                            style: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 14.5),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${stats.cachedCount} / ${stats.maxVideos} videos guardados',
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Espacio usado: ${stats.totalMb.toStringAsFixed(1)} MB / ${stats.maxMb.toStringAsFixed(0)} MB (rotación automática)',
+                                  style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: AppTheme.hextechEmerald,
+                        title: Text(
+                          'Guardar Reels automáticamente',
+                          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          'Reemplaza el video más viejo al llegar al límite',
+                          style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+                        ),
+                        value: enabled,
+                        onChanged: (val) async {
+                          await ReelsOfflineCacheService.instance.setOfflineCachingEnabled(val);
+                          setModalState(() => enabled = val);
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await ReelsOfflineCacheService.instance.clearCache();
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            AppSnackBar.showSuccess(context, 'Caché offline limpiado correctamente.');
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          side: const BorderSide(color: Colors.redAccent),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        label: const Text('Limpiar caché offline'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -633,6 +928,19 @@ class _ReelsScreenState extends State<ReelsScreen>
       builder: (context) => _ReelsProfileBottomSheet(
         userPhotoUrl: widget.userPhotoUrl,
         onReelDeleted: () => _fetchReels(),
+      ),
+    );
+  }
+
+  void _openAdminPanel() {
+    if (!_isAuthorizedAdmin) return;
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _ReelsAdminBottomSheet(
+        onFeedChanged: () => _fetchReels(),
       ),
     );
   }
@@ -714,10 +1022,50 @@ class _ReelsScreenState extends State<ReelsScreen>
                               letterSpacing: 0.5,
                             ),
                           ),
+                          if (_isOfflineMode) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppTheme.hextechEmerald.withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppTheme.hextechEmerald.withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: Text(
+                                'OFFLINE',
+                                style: GoogleFonts.outfit(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.hextechEmerald,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       Row(
                         children: [
+                          if (_isAuthorizedAdmin)
+                            IconButton(
+                              icon: const Icon(
+                                Icons.admin_panel_settings_rounded,
+                                color: AppTheme.hextechGold,
+                                size: 22,
+                              ),
+                              tooltip: 'Panel Admin',
+                              onPressed: _openAdminPanel,
+                            ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.offline_pin_rounded,
+                              color: _isOfflineMode ? AppTheme.hextechEmerald : Colors.white70,
+                              size: 22,
+                            ),
+                            tooltip: 'Reels sin conexión',
+                            onPressed: _openOfflineSettingsSheet,
+                          ),
                           // Botón Subir Breif
                           IconButton(
                             onPressed: _openUploadReel,
@@ -897,6 +1245,20 @@ class _ReelPlayerItem extends StatefulWidget {
 }
 
 class _ReelPlayerItemState extends State<_ReelPlayerItem> {
+  List<Color> _ctaGradientForPlatform(String platform) {
+    switch (platform.toLowerCase()) {
+      case 'tiktok':
+        return const [Color(0xFFEE1D52), Color(0xFF25F4EE)];
+      case 'twitch':
+        return const [Color(0xFF9146FF), Color(0xFF6441A5)];
+      case 'kick':
+        return const [Color(0xFF22C55E), Color(0xFF15803D)];
+      case 'youtube':
+        return const [Color(0xFFEF4444), Color(0xFFB91C1C)];
+      default:
+        return const [AppTheme.hextechPink, AppTheme.hextechPurple];
+    }
+  }
   bool _showHeartAnimation = false;
   bool _isPausedManually = false;
   bool _isActionsExpanded = false;
@@ -951,34 +1313,29 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Video Player adaptado automáticamente a vertical (cover) u horizontal (contain sin recorte)
+          // Video Player en su proporción real exacta (sin recortar ni deformar ningún borde)
           if (isInitialized)
-            isLandscapeVideo
-                ? Container(
-                    color: Colors.black,
-                    alignment: Alignment.center,
-                    child: AspectRatio(
-                      aspectRatio: videoAspect,
-                      child: VideoPlayer(c),
-                    ),
-                  )
-                : FittedBox(
-                    fit: BoxFit.cover,
-                    child: SizedBox(
-                      width: c.value.size.width,
-                      height: c.value.size.height,
-                      child: VideoPlayer(c),
-                    ),
-                  )
+            Container(
+              color: Colors.black,
+              alignment: Alignment.center,
+              child: AspectRatio(
+                aspectRatio: videoAspect,
+                child: VideoPlayer(c),
+              ),
+            )
           else
             Stack(
               fit: StackFit.expand,
               children: [
                 if (widget.reel.thumbnailUrl.isNotEmpty)
-                  Image.network(
-                    widget.reel.thumbnailUrl,
-                    fit: isLandscapeVideo ? BoxFit.contain : BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(color: Colors.black),
+                  Container(
+                    color: Colors.black,
+                    alignment: Alignment.center,
+                    child: Image.network(
+                      widget.reel.thumbnailUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Container(color: Colors.black),
+                    ),
                   )
                 else
                   Container(color: Colors.black),
@@ -1338,6 +1695,55 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (widget.reel.hasSocialCta) ...[
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      NativeService.openExternalUrl(widget.reel.ctaUrl);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: _ctaGradientForPlatform(widget.reel.ctaPlatform),
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _ctaGradientForPlatform(widget.reel.ctaPlatform)
+                                .first
+                                .withValues(alpha: 0.45),
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            widget.reel.isBoosted
+                                ? Icons.rocket_launch_rounded
+                                : Icons.open_in_new_rounded,
+                            color: Colors.white,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            widget.reel.ctaButtonLabel,
+                            style: GoogleFonts.outfit(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 11),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
 
                 // Estadísticas: Likes y Seguidores
@@ -1471,11 +1877,17 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
 // Modal de Comentarios
 class _CommentsBottomSheet extends StatefulWidget {
   final ReelModel reel;
+  final String? currentUserId;
+  final bool isAdmin;
   final VoidCallback? onCommentAdded;
+  final VoidCallback? onCommentDeleted;
 
   const _CommentsBottomSheet({
     required this.reel,
+    this.currentUserId,
+    this.isAdmin = false,
     this.onCommentAdded,
+    this.onCommentDeleted,
   });
 
   @override
@@ -1484,7 +1896,10 @@ class _CommentsBottomSheet extends StatefulWidget {
 
 class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
   final List<ReelCommentModel> _comments = [];
+  final Set<String> _expandedThreads = {};
   final TextEditingController _textCtrl = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
+  ReelCommentModel? _replyingTo;
   bool _isLoading = true;
   bool _isPosting = false;
 
@@ -1499,7 +1914,18 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
   @override
   void dispose() {
     _textCtrl.dispose();
+    _inputFocusNode.dispose();
     super.dispose();
+  }
+
+  void _startReply(ReelCommentModel target) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _replyingTo = target;
+      final rootId = (target.parentId != null && target.parentId!.isNotEmpty) ? target.parentId! : target.id;
+      _expandedThreads.add(rootId);
+    });
+    _inputFocusNode.requestFocus();
   }
 
   Future<void> _loadComments() async {
@@ -1522,22 +1948,36 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
     final text = _textCtrl.text.trim();
     if (text.isEmpty) return;
 
-    setState(() => _isPosting = true);
+    final replyTarget = _replyingTo;
+    setState(() {
+      _isPosting = true;
+      _replyingTo = null;
+    });
     _textCtrl.clear();
     FocusScope.of(context).unfocus();
 
     try {
-      final newComment = await ReelsService.addComment(widget.reel.id, text);
+      final newComment = await ReelsService.addComment(
+        widget.reel.id,
+        text,
+        parentId: replyTarget?.id,
+      );
       if (mounted) {
         setState(() {
-          _comments.insert(0, newComment);
+          _comments.add(newComment);
+          if (newComment.parentId != null && newComment.parentId!.isNotEmpty) {
+            _expandedThreads.add(newComment.parentId!);
+          }
           _isPosting = false;
         });
         widget.onCommentAdded?.call();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isPosting = false);
+        setState(() {
+          _isPosting = false;
+          _replyingTo = replyTarget;
+        });
         AppSnackBar.showError(
           context,
           e is ApiException ? e.message : _tr('breif_comments_error'),
@@ -1546,13 +1986,275 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
     }
   }
 
+  Future<void> _deleteComment(ReelCommentModel comment) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Eliminar comentario',
+          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          widget.isAdmin && comment.userId != widget.currentUserId
+              ? '¿Seguro que deseas eliminar este comentario de @${comment.username} como administrador?'
+              : '¿Seguro que deseas eliminar tu comentario?',
+          style: GoogleFonts.inter(color: Colors.white70, fontSize: 13.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(_tr('cancel'), style: const TextStyle(color: Colors.white70)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.hextechCrimson,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ReelsService.deleteComment(comment.id);
+      if (mounted) {
+        setState(() {
+          _comments.removeWhere((c) => c.id == comment.id || c.parentId == comment.id);
+          if (_replyingTo != null && (_replyingTo!.id == comment.id || _replyingTo!.parentId == comment.id)) {
+            _replyingTo = null;
+          }
+        });
+        widget.onCommentDeleted?.call();
+        AppSnackBar.showSuccess(context, 'Comentario eliminado');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'No se pudo eliminar el comentario',
+        );
+      }
+    }
+  }
+
+  Future<void> _reportComment(ReelCommentModel comment) async {
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Reportar comentario de @${comment.username}',
+                style: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.warning_amber_rounded, color: AppTheme.hextechCrimson, size: 20),
+                title: const Text('Odio, discriminación o insultos', style: TextStyle(color: Colors.white, fontSize: 13.5)),
+                onTap: () => Navigator.pop(sheetCtx, 'harassment_hate'),
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.no_adult_content_rounded, color: AppTheme.hextechCrimson, size: 20),
+                title: const Text('Contenido sexual (+18) o gore', style: TextStyle(color: Colors.white, fontSize: 13.5)),
+                onTap: () => Navigator.pop(sheetCtx, 'nsfw_gore'),
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.flag_outlined, color: Colors.orangeAccent, size: 20),
+                title: const Text('Spam o acoso', style: TextStyle(color: Colors.white, fontSize: 13.5)),
+                onTap: () => Navigator.pop(sheetCtx, 'spam'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (reason == null) return;
+
+    try {
+      final res = await ReelsService.reportComment(comment.id, reason: reason);
+      if (!mounted) return;
+      final removed = res['removed'] == true;
+      final msg = res['message']?.toString() ?? 'Reporte enviado';
+      if (removed) {
+        setState(() {
+          _comments.removeWhere((c) => c.id == comment.id || c.parentId == comment.id);
+        });
+        widget.onCommentDeleted?.call();
+      }
+      AppSnackBar.showSuccess(context, msg);
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'No se pudo reportar el comentario',
+        );
+      }
+    }
+  }
+
+  Widget _buildCommentRow(ReelCommentModel item, {bool isReply = false}) {
+    final avatarSize = isReply ? 24.0 : 32.0;
+    final canDelete = widget.isAdmin ||
+        (widget.currentUserId != null &&
+            widget.currentUserId!.isNotEmpty &&
+            item.userId == widget.currentUserId);
+    final canReport = widget.currentUserId != null &&
+        widget.currentUserId!.isNotEmpty &&
+        item.userId != widget.currentUserId;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: isReply ? 6 : 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipOval(
+            child: SizedBox(
+              width: avatarSize,
+              height: avatarSize,
+              child: item.profilePic.isNotEmpty
+                  ? Image.network(
+                      item.profilePic,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: Colors.white12,
+                        alignment: Alignment.center,
+                        child: Icon(Icons.person, size: avatarSize * 0.56, color: Colors.white70),
+                      ),
+                    )
+                  : Container(
+                      color: Colors.white12,
+                      alignment: Alignment.center,
+                      child: Icon(Icons.person, size: avatarSize * 0.56, color: Colors.white70),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      '@${item.username}',
+                      style: GoogleFonts.outfit(
+                        color: Colors.white70,
+                        fontWeight: FontWeight.bold,
+                        fontSize: isReply ? 12 : 13,
+                      ),
+                    ),
+                    if (isReply && item.replyToUsername.isNotEmpty) ...[
+                      const Icon(Icons.arrow_right_rounded, size: 14, color: Colors.white38),
+                      Text(
+                        '@${item.replyToUsername}',
+                        style: GoogleFonts.outfit(
+                          color: AppTheme.hextechCyan.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.content,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: isReply ? 12.5 : 13,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                GestureDetector(
+                  onTap: () => _startReply(item),
+                  child: Text(
+                    'Responder',
+                    style: GoogleFonts.inter(
+                      color: Colors.white54,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (canDelete)
+            IconButton(
+              onPressed: () => _deleteComment(item),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: widget.isAdmin && item.userId != widget.currentUserId
+                    ? AppTheme.hextechCrimson
+                    : Colors.white54,
+              ),
+              tooltip: 'Eliminar comentario',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            ),
+          if (canReport)
+            IconButton(
+              onPressed: () => _reportComment(item),
+              icon: const Icon(
+                Icons.flag_outlined,
+                size: 17,
+                color: Colors.white38,
+              ),
+              tooltip: 'Reportar comentario',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    // Agrupar comentarios padre e hijos (1 nivel de hilo estilo TikTok/Reels)
+    final rootIds = _comments
+        .where((c) => c.parentId == null || c.parentId!.isEmpty)
+        .map((c) => c.id)
+        .toSet();
+    final List<ReelCommentModel> topLevel = [];
+    final Map<String, List<ReelCommentModel>> repliesByParent = {};
+    for (final c in _comments) {
+      if (c.parentId != null && c.parentId!.isNotEmpty && rootIds.contains(c.parentId)) {
+        repliesByParent.putIfAbsent(c.parentId!, () => []).add(c);
+      } else {
+        topLevel.add(c);
+      }
+    }
+
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
-        height: MediaQuery.of(context).size.height * 0.65,
+        height: MediaQuery.of(context).size.height * 0.68,
         decoration: const BoxDecoration(
           color: AppTheme.cardDark,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1586,11 +2288,11 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
             ),
             const Divider(height: 1, color: Colors.white12),
 
-            // Lista de comentarios
+            // Lista de comentarios con hilos de respuesta
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator(color: AppTheme.hextechCyan))
-                  : _comments.isEmpty
+                  : topLevel.isEmpty
                       ? Center(
                           child: Text(
                             _tr('breif_comments_empty'),
@@ -1599,67 +2301,99 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          itemCount: _comments.length,
+                          itemCount: topLevel.length,
                           itemBuilder: (context, index) {
-                            final item = _comments[index];
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ClipOval(
-                                    child: SizedBox(
-                                      width: 32,
-                                      height: 32,
-                                      child: item.profilePic.isNotEmpty
-                                          ? Image.network(
-                                              item.profilePic,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, _, _) => Container(
-                                                color: Colors.white12,
-                                                alignment: Alignment.center,
-                                                child: const Icon(Icons.person, size: 18, color: Colors.white70),
+                            final parent = topLevel[index];
+                            final replies = repliesByParent[parent.id] ?? const [];
+                            final isExpanded = _expandedThreads.contains(parent.id) || replies.length <= 2;
+                            final visibleReplies = isExpanded ? replies : replies.take(1).toList();
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildCommentRow(parent),
+                                if (replies.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 34),
+                                    child: Container(
+                                      padding: const EdgeInsets.only(left: 10),
+                                      decoration: const BoxDecoration(
+                                        border: Border(
+                                          left: BorderSide(color: Colors.white12, width: 1.5),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          ...visibleReplies.map((r) => _buildCommentRow(r, isReply: true)),
+                                          if (replies.length > 2)
+                                            Padding(
+                                              padding: const EdgeInsets.only(top: 2, bottom: 6),
+                                              child: GestureDetector(
+                                                onTap: () {
+                                                  setState(() {
+                                                    if (_expandedThreads.contains(parent.id)) {
+                                                      _expandedThreads.remove(parent.id);
+                                                    } else {
+                                                      _expandedThreads.add(parent.id);
+                                                    }
+                                                  });
+                                                },
+                                                child: Text(
+                                                  isExpanded
+                                                      ? 'Ocultar respuestas'
+                                                      : 'Ver ${replies.length - 1} respuestas más',
+                                                  style: GoogleFonts.inter(
+                                                    color: AppTheme.hextechCyan,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
                                               ),
-                                            )
-                                          : Container(
-                                              color: Colors.white12,
-                                              alignment: Alignment.center,
-                                              child: const Icon(Icons.person, size: 18, color: Colors.white70),
                                             ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '@${item.username}',
-                                          style: GoogleFonts.outfit(
-                                            color: Colors.white70,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          item.content,
-                                          style: GoogleFonts.inter(
-                                            color: Colors.white,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              ],
                             );
                           },
                         ),
             ),
 
-            // Input de Comentario
+            // Barra contextual cuando se está respondiendo a un usuario
+            if (_replyingTo != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                color: Colors.white.withValues(alpha: 0.05),
+                child: Row(
+                  children: [
+                    const Icon(Icons.reply_rounded, size: 16, color: AppTheme.hextechCyan),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Respondiendo a @${_replyingTo!.username}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => setState(() => _replyingTo = null),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.close_rounded, size: 16, color: Colors.white54),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // Input de Comentario / Respuesta
             SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -1671,11 +2405,14 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
                     Expanded(
                       child: TextField(
                         controller: _textCtrl,
+                        focusNode: _inputFocusNode,
                         style: const TextStyle(color: Colors.white, fontSize: 13),
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => _isPosting ? null : _submitComment(),
                         decoration: InputDecoration(
-                          hintText: _tr('breif_comments_hint'),
+                          hintText: _replyingTo != null
+                              ? 'Responder a @${_replyingTo!.username}...'
+                              : _tr('breif_comments_hint'),
                           hintStyle: const TextStyle(color: Colors.white38),
                           filled: true,
                           fillColor: Colors.white.withValues(alpha: 0.05),
@@ -1844,11 +2581,15 @@ class _UploadReelBottomSheetState extends State<_UploadReelBottomSheet> {
       }
 
       if (mounted) {
+        final rawW = info.width ?? 0;
+        final rawH = info.height ?? 0;
+        final rot = (info.orientation ?? 0).abs() % 360;
+        final isRotated90 = rot == 90 || rot == 270;
         setState(() {
           _videoFile = File(picked.path);
           _videoDurationSeconds = durationSec;
-          _videoWidth = info.width ?? 0;
-          _videoHeight = info.height ?? 0;
+          _videoWidth = isRotated90 ? rawH : rawW;
+          _videoHeight = isRotated90 ? rawW : rawH;
         });
       }
     } catch (_) {
@@ -1928,11 +2669,15 @@ class _UploadReelBottomSheetState extends State<_UploadReelBottomSheet> {
         setState(() => _uploadStageText = _tr('breif_upload_stage_publish'));
       }
 
-      // 4. Registrar Breif en el backend (idioma detectado por región, orientación y etiquetas SEO)
+      // 4. Registrar Breif en el backend (idioma detectado por región, orientación real y etiquetas SEO)
       final detectedLang = _detectLanguageByRegion();
       final tagsText = _selectedTags.map((t) => '#$t').join(' ');
-      final finalWidth = compressedInfo?.width ?? _videoWidth;
-      final finalHeight = compressedInfo?.height ?? _videoHeight;
+      final compW = compressedInfo?.width ?? 0;
+      final compH = compressedInfo?.height ?? 0;
+      final compRot = (compressedInfo?.orientation ?? 0).abs() % 360;
+      final compRotated90 = compRot == 90 || compRot == 270;
+      final finalWidth = compW > 0 ? (compRotated90 ? compH : compW) : _videoWidth;
+      final finalHeight = compH > 0 ? (compRotated90 ? compW : compH) : _videoHeight;
       final detectedOrientation =
           (finalWidth > 0 && finalHeight > 0 && finalWidth > finalHeight * 1.05)
               ? 'landscape'
@@ -2317,6 +3062,31 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
     }
   }
 
+  void _openCreatorAnalytics() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CreatorAnalyticsBottomSheet(
+        stats: _stats,
+        reels: _myReels,
+        onOpenPayouts: _openPayoutDialog,
+      ),
+    );
+  }
+
+  Future<void> _openBlockedUsers() async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _BlockedUsersBottomSheet(),
+    );
+    if (changed == true && mounted) {
+      widget.onReelDeleted?.call();
+    }
+  }
+
   void _playGridReel(ReelModel reel) {
     showModalBottomSheet(
       context: context,
@@ -2396,13 +3166,26 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
           ? const Center(child: CircularProgressIndicator(color: AppTheme.hextechCyan))
           : Column(
               children: [
-                // Header Handle + Botón Editar Perfil
+                // Header Handle + Botones Bloqueados y Editar Perfil
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const SizedBox(width: 72),
+                      TextButton.icon(
+                        onPressed: _openBlockedUsers,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white70,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.block_rounded, size: 15, color: Colors.orangeAccent),
+                        label: Text(
+                          'Bloqueados',
+                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                       Container(
                         width: 40,
                         height: 4,
@@ -2539,43 +3322,69 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Saldo disponible: \$${availableUsd.toStringAsFixed(4)} USD',
+                                    style: GoogleFonts.outfit(
+                                      color: Colors.white,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '\$0.01 por cada 1,000 vistas verificadas (90% único)',
+                                    style: GoogleFonts.inter(color: Colors.white54, fontSize: 10.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  'Saldo disponible: \$${availableUsd.toStringAsFixed(4)} USD',
-                                  style: GoogleFonts.outfit(
-                                    color: Colors.white,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
+                                OutlinedButton(
+                                  onPressed: _openCreatorAnalytics,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppTheme.hextechCyan,
+                                    side: BorderSide(color: AppTheme.hextechCyan.withValues(alpha: 0.6)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Métricas',
+                                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700),
                                   ),
                                 ),
-                                Text(
-                                  '\$0.01 por cada 1,000 vistas verificadas (90% único)',
-                                  style: GoogleFonts.inter(color: Colors.white54, fontSize: 10.5),
+                                const SizedBox(width: 6),
+                                ElevatedButton(
+                                  onPressed: _openPayoutDialog,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: (stats?.canWithdraw == true)
+                                        ? AppTheme.hextechGold
+                                        : Colors.white12,
+                                    foregroundColor: (stats?.canWithdraw == true)
+                                        ? Colors.black
+                                        : Colors.white70,
+                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Retirar',
+                                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700),
+                                  ),
                                 ),
                               ],
-                            ),
-                            ElevatedButton(
-                              onPressed: _openPayoutDialog,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: (stats?.canWithdraw == true)
-                                    ? AppTheme.hextechGold
-                                    : Colors.white12,
-                                foregroundColor: (stats?.canWithdraw == true)
-                                    ? Colors.black
-                                    : Colors.white70,
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              child: Text(
-                                'Retirar',
-                                style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
                             ),
                           ],
                         ),
@@ -2718,6 +3527,12 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
                     ),
                   ),
                 ),
+                if (allowDelete && _moderationBadgeFor(reel) != null)
+                  Positioned(
+                    top: 5,
+                    left: 5,
+                    child: _moderationBadgeFor(reel)!,
+                  ),
                 if (allowDelete)
                   Positioned(
                     top: 4,
@@ -3272,16 +4087,11 @@ class _SingleReelPlayerSheetState extends State<_SingleReelPlayerSheet> {
                   }
                 });
               },
-              child: isLandscape
-                  ? Center(child: AspectRatio(aspectRatio: aspect, child: VideoPlayer(c)))
-                  : FittedBox(
-                      fit: BoxFit.cover,
-                      child: SizedBox(
-                        width: c.value.size.width,
-                        height: c.value.size.height,
-                        child: VideoPlayer(c),
-                      ),
-                    ),
+              child: Container(
+                color: Colors.black,
+                alignment: Alignment.center,
+                child: AspectRatio(aspectRatio: aspect, child: VideoPlayer(c)),
+              ),
             )
           else
             const Center(child: CircularProgressIndicator(color: AppTheme.hextechCyan)),
@@ -3837,6 +4647,1110 @@ class _PayoutRequestDialogState extends State<_PayoutRequestDialog> {
                         ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+// ==============================================================================
+// BADGE DE ESTADO DE MODERACIÓN PARA MIS VIDEOS
+// ==============================================================================
+
+Widget? _moderationBadgeFor(ReelModel reel) {
+  String? label;
+  Color bg;
+  Color fg;
+
+  switch (reel.moderationStatus.toLowerCase()) {
+    case 'pending_scan':
+      label = 'En revisión';
+      bg = const Color(0xCC1E293B);
+      fg = AppTheme.hextechCyan;
+      break;
+    case 'quarantined':
+      label = 'Cuarentena';
+      bg = const Color(0xCC422006);
+      fg = AppTheme.hextechGold;
+      break;
+    case 'rejected':
+      label = 'Rechazado';
+      bg = const Color(0xCC450A0A);
+      fg = AppTheme.hextechCrimson;
+      break;
+    default:
+      if (!reel.active) {
+        label = 'Oculto';
+        bg = const Color(0xCC1E293B);
+        fg = Colors.white70;
+      } else {
+        return null;
+      }
+  }
+
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: fg.withValues(alpha: 0.7), width: 0.8),
+    ),
+    child: Text(
+      label,
+      style: GoogleFonts.inter(
+        color: fg,
+        fontSize: 9,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+}
+
+// ==============================================================================
+// DASHBOARD DE MÉTRICAS DEL CREADOR (DESGLOSE POR VIDEO + GANANCIAS)
+// ==============================================================================
+
+class _CreatorAnalyticsBottomSheet extends StatelessWidget {
+  final UserReelsStats? stats;
+  final List<ReelModel> reels;
+  final VoidCallback onOpenPayouts;
+
+  const _CreatorAnalyticsBottomSheet({
+    required this.stats,
+    required this.reels,
+    required this.onOpenPayouts,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final totalViews = stats?.totalViews ?? 0;
+    final verifiedViews = stats?.lifetimeVerifiedViews ?? 0;
+    final verifyRate = totalViews > 0 ? ((verifiedViews / totalViews) * 100).clamp(0.0, 100.0) : 0.0;
+    final availableUsd = stats?.availableBalanceUsd ?? 0.0;
+    final totalEarnedUsd = stats?.estimatedEarningsUsd ?? 0.0;
+    final minPayout = stats?.minPayoutUsd ?? 100.0;
+    final progress = (availableUsd / (minPayout > 0 ? minPayout : 100.0)).clamp(0.0, 1.0);
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.84,
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+      decoration: const BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.insights_rounded, color: AppTheme.hextechCyan, size: 22),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Métricas de mi Canal',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white70),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Tarjeta Resumen de Ingresos y Meta
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Saldo disponible',
+                          style: GoogleFonts.inter(color: Colors.white60, fontSize: 11.5),
+                        ),
+                        Text(
+                          '\$${availableUsd.toStringAsFixed(4)} USD',
+                          style: GoogleFonts.outfit(
+                            color: AppTheme.hextechGold,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        onOpenPayouts();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: (stats?.canWithdraw == true)
+                            ? AppTheme.hextechGold
+                            : Colors.white12,
+                        foregroundColor: (stats?.canWithdraw == true) ? Colors.black : Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.account_balance_wallet_rounded, size: 16),
+                      label: const Text('Retiros', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      (stats?.canWithdraw == true) ? AppTheme.hextechGold : AppTheme.hextechCyan,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Total histórico generado: \$${totalEarnedUsd.toStringAsFixed(4)} USD',
+                      style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
+                    ),
+                    Text(
+                      'Meta: \$${minPayout.toStringAsFixed(0)}',
+                      style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // KPIs rápidos
+          Row(
+            children: [
+              Expanded(
+                child: _buildKpiTile('Vistas totales', _formatCompactCount(totalViews), Icons.visibility_outlined),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildKpiTile('Verificadas (90%)', _formatCompactCount(verifiedViews), Icons.verified_outlined),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildKpiTile('Tasa verificada', '${verifyRate.toStringAsFixed(1)}%', Icons.trending_up_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          Text(
+            'Rendimiento por video (${reels.length})',
+            style: GoogleFonts.outfit(
+              color: Colors.white,
+              fontSize: 14.5,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          Expanded(
+            child: reels.isEmpty
+                ? Center(
+                    child: Text(
+                      'Sube tu primer Brief para comenzar a ver métricas por video.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(color: Colors.white54, fontSize: 13),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: reels.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final reel = reels[index];
+                      final videoEarned = reel.verifiedViewsCount * 0.00001;
+                      final badge = _moderationBadgeFor(reel);
+                      return Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.04),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: SizedBox(
+                                width: 52,
+                                height: 70,
+                                child: reel.thumbnailUrl.isNotEmpty
+                                    ? Image.network(
+                                        reel.thumbnailUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          color: Colors.black38,
+                                          child: const Icon(Icons.movie_outlined, color: Colors.white38),
+                                        ),
+                                      )
+                                    : Container(
+                                        color: Colors.black38,
+                                        child: const Icon(Icons.movie_outlined, color: Colors.white38),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          reel.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.outfit(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                      ),
+                                      if (badge != null) ...[
+                                        const SizedBox(width: 6),
+                                        badge,
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Generado: \$${videoEarned.toStringAsFixed(4)} USD • ${_formatCompactCount(reel.verifiedViewsCount)} verificadas',
+                                    style: GoogleFonts.inter(
+                                      color: AppTheme.hextechGold,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 4,
+                                    children: [
+                                      _miniMetric(Icons.visibility_outlined, _formatCompactCount(reel.viewsCount)),
+                                      _miniMetric(Icons.favorite_border_rounded, _formatCompactCount(reel.likesCount)),
+                                      _miniMetric(Icons.chat_bubble_outline_rounded, _formatCompactCount(reel.commentsCount)),
+                                      _miniMetric(Icons.bookmark_border_rounded, _formatCompactCount(reel.savesCount)),
+                                    ],
+                                  ),
+                                  if (reel.moderationReason.isNotEmpty &&
+                                      reel.moderationStatus != 'approved' &&
+                                      reel.moderationStatus != 'verified_safe') ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Estado: ${reel.moderationReason}',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(color: Colors.orangeAccent, fontSize: 10.5),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiTile(String label, String value, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppTheme.hextechCyan, size: 16),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: GoogleFonts.outfit(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(color: Colors.white54, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniMetric(IconData icon, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: Colors.white54),
+        const SizedBox(width: 3),
+        Text(
+          value,
+          style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
+        ),
+      ],
+    );
+  }
+}
+
+// ==============================================================================
+// MODAL LISTA DE USUARIOS BLOQUEADOS (VER Y DESBLOQUEAR — REQUISITO UGC)
+// ==============================================================================
+
+class _BlockedUsersBottomSheet extends StatefulWidget {
+  const _BlockedUsersBottomSheet();
+
+  @override
+  State<_BlockedUsersBottomSheet> createState() => _BlockedUsersBottomSheetState();
+}
+
+class _BlockedUsersBottomSheetState extends State<_BlockedUsersBottomSheet> {
+  List<BlockedUserModel> _blocked = [];
+  bool _isLoading = true;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final list = await ReelsService.getBlockedUsers();
+      if (mounted) {
+        setState(() {
+          _blocked = list;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'No se pudo cargar la lista de bloqueados',
+        );
+      }
+    }
+  }
+
+  Future<void> _unblock(BlockedUserModel user) async {
+    try {
+      await ReelsService.toggleBlockUser(user.id);
+      if (mounted) {
+        setState(() {
+          _blocked.removeWhere((u) => u.id == user.id);
+          _changed = true;
+        });
+        AppSnackBar.showSuccess(context, '@${user.username} fue desbloqueado');
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'No se pudo desbloquear al usuario',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: Container(
+        height: MediaQuery.of(context).size.height * 0.68,
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+        decoration: const BoxDecoration(
+          color: AppTheme.cardDark,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.block_rounded, color: Colors.orangeAccent, size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Usuarios bloqueados',
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(_changed),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                ),
+              ],
+            ),
+            Text(
+              'Los videos y comentarios de estos usuarios permanecen ocultos en tu feed.',
+              style: GoogleFonts.inter(color: Colors.white54, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator(color: AppTheme.hextechCyan))
+                  : _blocked.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No tienes usuarios bloqueados.',
+                            style: GoogleFonts.inter(color: Colors.white54, fontSize: 13.5),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: _blocked.length,
+                          separatorBuilder: (_, _) => const Divider(color: Colors.white12, height: 1),
+                          itemBuilder: (_, idx) {
+                            final u = _blocked[idx];
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                              leading: CircleAvatar(
+                                backgroundColor: Colors.white12,
+                                backgroundImage: u.profilePic.isNotEmpty
+                                    ? NetworkImage(u.profilePic)
+                                    : null,
+                                child: u.profilePic.isEmpty
+                                    ? const Icon(Icons.person_rounded, color: Colors.white70)
+                                    : null,
+                              ),
+                              title: Text(
+                                '@${u.username}',
+                                style: GoogleFonts.outfit(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              trailing: OutlinedButton(
+                                onPressed: () => _unblock(u),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppTheme.hextechCyan,
+                                  side: const BorderSide(color: AppTheme.hextechCyan),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                child: const Text('Desbloquear', style: TextStyle(fontSize: 12)),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==============================================================================
+// PANEL EXCLUSIVO DE ADMINISTRADOR (MODERACIÓN + RETIROS DE CREADORES)
+// Visible solo para el correo autorizado y protegido en backend con 403 Forbidden
+// ==============================================================================
+
+class _ReelsAdminBottomSheet extends StatefulWidget {
+  final VoidCallback onFeedChanged;
+
+  const _ReelsAdminBottomSheet({required this.onFeedChanged});
+
+  @override
+  State<_ReelsAdminBottomSheet> createState() => _ReelsAdminBottomSheetState();
+}
+
+class _ReelsAdminBottomSheetState extends State<_ReelsAdminBottomSheet>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabCtrl;
+  List<ReelModel> _reportedReels = [];
+  List<AdminPayoutModel> _payouts = [];
+  bool _loadingReels = true;
+  bool _loadingPayouts = true;
+  bool _busyAction = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this);
+    _loadReported();
+    _loadPayouts();
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadReported() async {
+    setState(() => _loadingReels = true);
+    try {
+      final list = await ReelsService.adminGetReportedReels();
+      if (mounted) {
+        setState(() {
+          _reportedReels = list;
+          _loadingReels = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingReels = false);
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'Error cargando cola de moderación',
+        );
+      }
+    }
+  }
+
+  Future<void> _loadPayouts() async {
+    setState(() => _loadingPayouts = true);
+    try {
+      final list = await ReelsService.adminGetPayouts();
+      if (mounted) {
+        setState(() {
+          _payouts = list;
+          _loadingPayouts = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loadingPayouts = false);
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'Error cargando solicitudes de retiro',
+        );
+      }
+    }
+  }
+
+  Future<void> _moderate(ReelModel reel, String action, String confirmLabel) async {
+    if (_busyAction) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          confirmLabel,
+          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Video: "${reel.title}" (@${reel.creatorUsername})\n¿Confirmas aplicar esta acción?',
+          style: GoogleFonts.inter(color: Colors.white70, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancelar', style: TextStyle(color: Colors.white70)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: action == 'restore' ? AppTheme.hextechEmerald : AppTheme.hextechCrimson,
+              foregroundColor: action == 'restore' ? Colors.black : Colors.white,
+            ),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _busyAction = true);
+    try {
+      await ReelsService.adminModerateReel(reel.id, action);
+      if (mounted) {
+        AppSnackBar.showSuccess(context, 'Acción "$confirmLabel" aplicada');
+        widget.onFeedChanged();
+        await _loadReported();
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'Error aplicando moderación',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyAction = false);
+    }
+  }
+
+  Future<void> _reviewPayout(AdminPayoutModel payout, String status) async {
+    if (_busyAction) return;
+    final notesCtrl = TextEditingController(text: payout.adminNotes);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Marcar retiro como ${status.toUpperCase()}',
+          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '@${payout.username} • \$${payout.amountUsd.toStringAsFixed(2)} USD (${payout.payoutMethod.toUpperCase()})',
+              style: GoogleFonts.inter(color: AppTheme.hextechGold, fontSize: 12.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Destino: ${payout.payoutDestination}',
+              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: notesCtrl,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              decoration: const InputDecoration(
+                labelText: 'Nota interna / comprobante (opcional)',
+                labelStyle: TextStyle(color: Colors.white60),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancelar', style: TextStyle(color: Colors.white70)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: status == 'rejected' ? AppTheme.hextechCrimson : AppTheme.hextechEmerald,
+              foregroundColor: status == 'rejected' ? Colors.white : Colors.black,
+            ),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    final notes = notesCtrl.text.trim();
+    notesCtrl.dispose();
+    if (confirmed != true) return;
+
+    setState(() => _busyAction = true);
+    try {
+      await ReelsService.adminReviewPayout(payout.id, status, adminNotes: notes);
+      if (mounted) {
+        AppSnackBar.showSuccess(context, 'Retiro actualizado a ${status.toUpperCase()}');
+        await _loadPayouts();
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          e is ApiException ? e.message : 'Error actualizando retiro',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyAction = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.88,
+      decoration: const BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 10, 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.admin_panel_settings_rounded, color: AppTheme.hextechGold, size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Panel Admin Brief',
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () {
+                        _loadReported();
+                        _loadPayouts();
+                      },
+                      icon: const Icon(Icons.refresh_rounded, color: AppTheme.hextechCyan, size: 20),
+                      tooltip: 'Actualizar',
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          TabBar(
+            controller: _tabCtrl,
+            indicatorColor: AppTheme.hextechGold,
+            labelColor: AppTheme.hextechGold,
+            unselectedLabelColor: Colors.white60,
+            tabs: [
+              Tab(text: 'Moderación (${_reportedReels.length})'),
+              Tab(text: 'Retiros (${_payouts.length})'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabCtrl,
+              children: [
+                _buildModerationTab(),
+                _buildPayoutsTab(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModerationTab() {
+    if (_loadingReels) {
+      return const Center(child: CircularProgressIndicator(color: AppTheme.hextechGold));
+    }
+    if (_reportedReels.isEmpty) {
+      return Center(
+        child: Text(
+          'Cola limpia. No hay videos reportados ni en cuarentena.',
+          style: GoogleFonts.inter(color: Colors.white60, fontSize: 13.5),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(14),
+      itemCount: _reportedReels.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, idx) {
+        final reel = _reportedReels[idx];
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: reel.silencedByReports
+                  ? AppTheme.hextechCrimson.withValues(alpha: 0.6)
+                  : Colors.white12,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.black,
+                        builder: (_) => _SingleReelPlayerSheet(reel: reel),
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 58,
+                        height: 78,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (reel.thumbnailUrl.isNotEmpty)
+                              Image.network(
+                                reel.thumbnailUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(color: Colors.black45),
+                              )
+                            else
+                              Container(color: Colors.black45),
+                            const Center(
+                              child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 26),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          reel.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '@${reel.creatorUsername} • Estado: ${reel.moderationStatus}',
+                          style: GoogleFonts.inter(color: Colors.white70, fontSize: 11.5),
+                        ),
+                        Text(
+                          'Reportes: ${reel.reportsCount} (peso ${reel.weightedReportsScore.toStringAsFixed(2)}) • Vistas: ${reel.viewsCount}',
+                          style: GoogleFonts.inter(color: AppTheme.hextechGold, fontSize: 11),
+                        ),
+                        if (reel.moderationReason.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              'Motivo: ${reel.moderationReason}',
+                              style: GoogleFonts.inter(color: Colors.orangeAccent, fontSize: 11),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _adminActionChip('Restaurar', AppTheme.hextechEmerald, Colors.black, () => _moderate(reel, 'restore', 'Restaurar y aprobar video')),
+                  _adminActionChip('Silenciar', AppTheme.hextechGold, Colors.black, () => _moderate(reel, 'silence', 'Silenciar video')),
+                  _adminActionChip('Eliminar', Colors.white24, Colors.white, () => _moderate(reel, 'delete', 'Eliminar video')),
+                  _adminActionChip('Strike + Elim.', Colors.deepOrangeAccent, Colors.white, () => _moderate(reel, 'strike_delete', 'Aplicar Strike y Eliminar')),
+                  _adminActionChip('Ban +18/Gore', AppTheme.hextechCrimson, Colors.white, () => _moderate(reel, 'ban_nsfw', 'Ban permanente +18/Gore')),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPayoutsTab() {
+    if (_loadingPayouts) {
+      return const Center(child: CircularProgressIndicator(color: AppTheme.hextechGold));
+    }
+    if (_payouts.isEmpty) {
+      return Center(
+        child: Text(
+          'No hay solicitudes de retiro registradas.',
+          style: GoogleFonts.inter(color: Colors.white60, fontSize: 13.5),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(14),
+      itemCount: _payouts.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, idx) {
+        final p = _payouts[idx];
+        final statusColor = p.status == 'paid'
+            ? AppTheme.hextechEmerald
+            : p.status == 'rejected'
+                ? AppTheme.hextechCrimson
+                : p.status == 'approved'
+                    ? AppTheme.hextechCyan
+                    : AppTheme.hextechGold;
+
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: statusColor.withValues(alpha: 0.45)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '\$${p.amountUsd.toStringAsFixed(2)} USD • ${p.payoutMethod.toUpperCase()}',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      p.status.toUpperCase(),
+                      style: GoogleFonts.inter(
+                        color: statusColor,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '@${p.username}${p.userEmail.isNotEmpty ? ' (${p.userEmail})' : ''}',
+                style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+              ),
+              Text(
+                'Destino: ${p.payoutDestination}',
+                style: GoogleFonts.inter(color: AppTheme.hextechCyan, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                'Vistas verificadas snapshot: ${_formatCompactCount(p.verifiedViewsSnapshot)}',
+                style: GoogleFonts.inter(color: Colors.white54, fontSize: 11),
+              ),
+              if (p.adminNotes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    'Nota: ${p.adminNotes}',
+                    style: GoogleFonts.inter(color: Colors.white60, fontSize: 11),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (p.status != 'approved' && p.status != 'paid')
+                    _adminActionChip('Aprobar', AppTheme.hextechCyan, Colors.black, () => _reviewPayout(p, 'approved')),
+                  if (p.status != 'paid')
+                    _adminActionChip('Marcar Pagado', AppTheme.hextechEmerald, Colors.black, () => _reviewPayout(p, 'paid')),
+                  if (p.status != 'rejected' && p.status != 'paid')
+                    _adminActionChip('Rechazar', AppTheme.hextechCrimson, Colors.white, () => _reviewPayout(p, 'rejected')),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _adminActionChip(String label, Color bg, Color fg, VoidCallback onTap) {
+    return InkWell(
+      onTap: _busyAction ? null : onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            color: fg,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );

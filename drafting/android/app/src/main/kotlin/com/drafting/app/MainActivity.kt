@@ -210,11 +210,11 @@ class MainActivity : FlutterActivity() {
                 pendingActiveCreatorId = call.argument("activeCreatorId") ?: ""
                 pendingLanguage = call.argument("language") ?: "es"
                 pendingGameMode = call.argument("gameMode") ?: "wild_rift"
-                pendingModelTier = (call.argument<String>("modelTier") ?: "classic").lowercase()
+                pendingModelTier = "local"
                 getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit()
                     .putString("language", pendingLanguage?.lowercase()?.take(2) ?: "es")
                     .putString("game_mode", pendingGameMode?.lowercase() ?: "wild_rift")
-                    .putString("model_tier", pendingModelTier ?: "classic")
+                    .putString("model_tier", "local")
                     .apply()
 
                 if (!Settings.canDrawOverlays(this)) {
@@ -235,10 +235,9 @@ class MainActivity : FlutterActivity() {
                 stopService(intent)
                 result.success(true)
             } else if (call.method == "setModelTier") {
-                val tier = (call.argument<String>("modelTier") ?: "classic").lowercase()
-                pendingModelTier = tier
+                pendingModelTier = "local"
                 getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit()
-                    .putString("model_tier", tier)
+                    .putString("model_tier", "local")
                     .apply()
                 result.success(true)
             } else if (call.method == "isIgnoringBatteryOptimizations") {
@@ -559,6 +558,122 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
             } else if (call.method == "deleteLocalModel") {
                 result.success(LocalModelManager.deleteModel(applicationContext))
+            } else if (call.method == "getCoachModelStatus") {
+                result.success(CoachModelManager.getStatus(applicationContext))
+            } else if (call.method == "downloadCoachModel") {
+                val url = call.argument<String>("url")
+                val sha = call.argument<String>("sha256")
+                CoachModelManager.downloadModelAsync(
+                    context = applicationContext,
+                    customUrl = url,
+                    expectedSha256 = sha,
+                    onProgress = { pct ->
+                        runOnUiThread {
+                            eventSink?.success(mapOf(
+                                "status" to "COACH_MODEL_DOWNLOADING",
+                                "code" to 220,
+                                "progress" to pct,
+                                "message" to "Descargando Coach IA ($pct%)"
+                            ))
+                        }
+                    },
+                    onComplete = { ok, msg ->
+                        runOnUiThread {
+                            eventSink?.success(mapOf(
+                                "status" to if (ok) "COACH_MODEL_READY" else "COACH_MODEL_ERROR",
+                                "code" to if (ok) 221 else 222,
+                                "message" to msg
+                            ))
+                        }
+                    }
+                )
+                result.success(true)
+            } else if (call.method == "deleteCoachModel") {
+                result.success(CoachModelManager.deleteModel(applicationContext))
+            } else if (call.method == "releaseCoachModel") {
+                CoachLlmEngine.releaseModel()
+                result.success(true)
+            } else if (call.method == "parseCoachScreenshot") {
+                val imagePath = call.argument<String>("imagePath") ?: ""
+                kotlin.concurrent.thread {
+                    try {
+                        val bounds = android.graphics.BitmapFactory.Options().apply {
+                            inJustDecodeBounds = true
+                        }
+                        android.graphics.BitmapFactory.decodeFile(imagePath, bounds)
+                        var sample = 1
+                        while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1920) {
+                            sample *= 2
+                        }
+                        val opts = android.graphics.BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                        }
+                        val bmp = android.graphics.BitmapFactory.decodeFile(imagePath, opts)
+                        if (bmp == null) {
+                            runOnUiThread { result.error("COACH_IMG_ERR", "No se pudo abrir la imagen", null) }
+                            return@thread
+                        }
+                        val analysis = CoachScreenshotParser.parse(bmp)
+                        bmp.recycle()
+                        runOnUiThread {
+                            result.success(mapOf(
+                                "screenType" to analysis.screenType,
+                                "screenLabel" to analysis.screenLabelEs,
+                                "structuredJson" to analysis.structuredJson,
+                                "alerts" to analysis.alerts,
+                                "latencyMs" to analysis.latencyMs
+                            ))
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            result.error("COACH_IMG_ERR", e.message ?: "Error analizando captura", null)
+                        }
+                    }
+                }
+            } else if (call.method == "sendCoachMessage") {
+                val message = call.argument<String>("message") ?: ""
+                val rawHistory = call.argument<List<Map<String, String>>>("history") ?: emptyList()
+                val screenshotJson = call.argument<String>("screenshotJson")
+                val lang = call.argument<String>("language") ?: "es"
+                val requestId = call.argument<String>("requestId") ?: ""
+                kotlin.concurrent.thread(name = "CoachLlmThread") {
+                    try {
+                        val reply = CoachLlmEngine.generateReplyStream(
+                            context = applicationContext,
+                            userMessage = message,
+                            history = rawHistory,
+                            screenshotJson = screenshotJson,
+                            lang = lang,
+                            onPartial = { partialText ->
+                                runOnUiThread {
+                                    eventSink?.success(mapOf(
+                                        "status" to "COACH_STREAM_TOKEN",
+                                        "code" to 223,
+                                        "requestId" to requestId,
+                                        "message" to partialText
+                                    ))
+                                }
+                            }
+                        )
+                        runOnUiThread {
+                            eventSink?.success(mapOf(
+                                "status" to "COACH_STREAM_DONE",
+                                "code" to 224,
+                                "requestId" to requestId,
+                                "message" to reply.text
+                            ))
+                            result.success(mapOf(
+                                "text" to reply.text,
+                                "latencyMs" to reply.latencyMs,
+                                "engineMode" to reply.engineMode
+                            ))
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            result.error("COACH_LLM_ERR", e.message ?: "Error en Coach IA", null)
+                        }
+                    }
+                }
             } else {
                 result.notImplemented()
             }

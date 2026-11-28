@@ -6,11 +6,14 @@ import org.json.JSONObject
 import java.text.Normalizer
 
 /**
- * Motor Matemático de Draft con Poda por Rol (Port 1:1 de local_ai/draft_math_engine.py).
+ * Motor Matemático de Draft Bilineal V2 con Poda por Rol (Port 1:1 de local_ai/draft_math_engine.py).
  *
- * Evalúa únicamente los candidatos válidos de la línea asignada:
- *   C_valido = Lanes[role] - (bans U allies U enemies U exclude)
- * Ejecuta en < 1 ms en CPU ARM (Infinix Hot 40 Pro / Helio G99) con 0% alucinaciones.
+ * Capa B:
+ *  - Vector de 16 dimensiones por campeón + matrices bilineales W_cnt (16x16) y W_syn (16x16).
+ *  - Tablas dispersas de hard_counters y duos verificados de Wild Rift.
+ *  - Inferencia automática de rival directo (laneRival), winCon y danger.
+ *  - Inyección automática de objetos anti-curación / anti-escudos según el equipo enemigo.
+ *  - Ejecuta en < 1 ms en CPU ARM (Helio G99) con 0% alucinaciones.
  */
 object DraftMathEngine {
 
@@ -24,19 +27,27 @@ object DraftMathEngine {
     private const val BURST = 7
     private const val ANTI_TANK = 8
     private const val BLIND_SAFE = 9
+    private const val POKE_RANGE = 10
+    private const val EARLY_LANE = 11
+    private const val LATE_SCALING = 12
+    private const val SUSTAIN_HEAL = 13
+    private const val SHIELD_HEAVY = 14
+    private const val ANTI_DASH_ZONE = 15
 
     data class ChampionData(
         val name: String,
         val roles: List<String>,
         val vec: IntArray,
         val tags: Set<String>,
-        val runes: String
+        val runes: String,
+        val items: List<String>
     )
 
     data class PickRecommendation(
         val name: String,
         val score: Double,
         val runes: String,
+        val items: List<String>,
         val reasons: List<String>
     )
 
@@ -44,7 +55,13 @@ object DraftMathEngine {
         val lang: String,
         val role: String,
         val draftPhase: String,
+        val mySlot: Int,
         val myPick: String,
+        val laneRival: String,
+        val winCon: String,
+        val danger: String,
+        val needAntiHeal: Boolean,
+        val needAntiShield: Boolean,
         val otp: String,
         val otpViable: Boolean,
         val allies: List<String>,
@@ -61,6 +78,7 @@ object DraftMathEngine {
                 topArr.put(JSONObject().apply {
                     put("name", p.name)
                     put("runes", p.runes)
+                    put("items", JSONArray(p.items))
                     put("reasons", JSONArray(p.reasons))
                 })
             }
@@ -68,7 +86,13 @@ object DraftMathEngine {
                 put("lang", lang)
                 put("role", role)
                 put("draft_phase", draftPhase)
+                put("my_slot", mySlot)
                 put("my_pick", myPick)
+                put("lane_rival", laneRival)
+                put("win_con", winCon)
+                put("danger", danger)
+                put("need_anti_heal", needAntiHeal)
+                put("need_anti_shield", needAntiShield)
                 put("otp", otp)
                 put("otp_viable", otpViable)
                 put("allies", JSONArray(allies))
@@ -84,7 +108,9 @@ object DraftMathEngine {
             return JSONObject().apply {
                 put("role", role)
                 put("draft_phase", draftPhase)
+                put("my_slot", mySlot)
                 put("my_pick", myPick)
+                put("lane_rival", laneRival)
                 put("bans", JSONArray(bans))
                 put("allies", JSONArray(allies))
                 put("enemies", JSONArray(enemies))
@@ -96,9 +122,9 @@ object DraftMathEngine {
     private val roleAliases = mapOf(
         "baron" to "Baron", "top" to "Baron", "solo" to "Baron",
         "jungle" to "Jungle", "jungla" to "Jungle", "jg" to "Jungle",
-        "mid" to "Mid", "medio" to "Mid",
+        "mid" to "Mid", "medio" to "Mid", "central" to "Mid",
         "dragon" to "Dragon", "adc" to "Dragon", "bot" to "Dragon", "duo" to "Dragon",
-        "support" to "Support", "soporte" to "Support", "supp" to "Support", "sup" to "Support"
+        "support" to "Support", "soporte" to "Support", "apoyo" to "Support", "supp" to "Support", "sup" to "Support"
     )
 
     private val enchanterAllies = setOf("Lulu", "Milio", "Yuumi", "Janna", "Braum")
@@ -108,6 +134,17 @@ object DraftMathEngine {
     private val lanes = mutableMapOf<String, List<String>>()
     private val champions = mutableMapOf<String, ChampionData>()
     private val lookup = mutableMapOf<String, String>()
+    private var wCnt: Array<DoubleArray> = emptyArray()
+    private var wSyn: Array<DoubleArray> = emptyArray()
+    private val hardCounters = mutableMapOf<String, Set<String>>()
+    private val duos = mutableMapOf<String, Set<String>>()
+    private val situationalItems = mutableMapOf(
+        "anti_heal_ad" to "Recordatorio letal",
+        "anti_heal_ap" to "Morellonomicón",
+        "anti_heal_tank" to "Malla de espinas",
+        "anti_shield_ad" to "Colmillo de serpiente",
+        "anti_shield_ap" to "Tridente de oceánida"
+    )
 
     private fun norm(text: String): String {
         val nfkd = Normalizer.normalize(text.lowercase().trim(), Normalizer.Form.NFD)
@@ -115,11 +152,67 @@ object DraftMathEngine {
         return noAccents.replace("'", "").replace(".", "").replace(" ", "")
     }
 
+    private fun parseMatrix(arr: JSONArray?): Array<DoubleArray> {
+        if (arr == null) return emptyArray()
+        return Array(arr.length()) { i ->
+            val row = arr.getJSONArray(i)
+            DoubleArray(row.length()) { j -> row.getDouble(j) }
+        }
+    }
+
+    private fun bilinearDot(v1: IntArray, mat: Array<DoubleArray>, v2: IntArray): Double {
+        if (mat.isEmpty()) return 0.0
+        var total = 0.0
+        val n = minOf(v1.size, mat.size, v2.size)
+        for (i in 0 until n) {
+            val vi = v1[i]
+            if (vi == 0) continue
+            val row = mat[i]
+            var s = 0.0
+            for (j in 0 until n) {
+                val vj = v2[j]
+                if (vj != 0) {
+                    val w = row[j]
+                    if (w != 0.0) s += w * vj
+                }
+            }
+            total += vi * s
+        }
+        return total
+    }
+
     @Synchronized
     fun ensureLoaded(context: Context) {
         if (loaded) return
         val jsonText = context.assets.open("wr_vectors.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val root = JSONObject(jsonText)
+
+        wCnt = parseMatrix(root.optJSONArray("w_cnt"))
+        wSyn = parseMatrix(root.optJSONArray("w_syn"))
+
+        root.optJSONObject("hard_counters")?.let { hcObj ->
+            for (k in hcObj.keys()) {
+                val arr = hcObj.getJSONArray(k)
+                val set = HashSet<String>(arr.length())
+                for (i in 0 until arr.length()) set.add(arr.getString(i))
+                hardCounters[k] = set
+            }
+        }
+
+        root.optJSONObject("duos")?.let { dObj ->
+            for (k in dObj.keys()) {
+                val arr = dObj.getJSONArray(k)
+                val set = HashSet<String>(arr.length())
+                for (i in 0 until arr.length()) set.add(arr.getString(i))
+                duos[k] = set
+            }
+        }
+
+        root.optJSONObject("situational_items")?.let { sObj ->
+            for (k in sObj.keys()) {
+                situationalItems[k] = sObj.getString(k)
+            }
+        }
 
         val lanesObj = root.getJSONObject("lanes")
         for (laneKey in lanesObj.keys()) {
@@ -137,20 +230,30 @@ object DraftMathEngine {
             for (i in 0 until rArr.length()) rList.add(rArr.getString(i))
 
             val vArr = cObj.getJSONArray("vec")
-            val vec = IntArray(10) { i -> vArr.getInt(i) }
+            val vec = IntArray(16) { i -> if (i < vArr.length()) vArr.getInt(i) else 0 }
 
             val tArr = cObj.getJSONArray("tags")
             val tags = HashSet<String>(tArr.length())
             for (i in 0 until tArr.length()) tags.add(tArr.getString(i))
 
             val runes = cObj.getString("runes")
-            champions[champName] = ChampionData(champName, rList, vec, tags, runes)
+            val iArr = cObj.optJSONArray("items")
+            val itemsList = ArrayList<String>(iArr?.length() ?: 0)
+            if (iArr != null) {
+                for (i in 0 until iArr.length()) itemsList.add(iArr.getString(i))
+            }
+            champions[champName] = ChampionData(champName, rList, vec, tags, runes, itemsList)
             lookup[norm(champName)] = champName
         }
 
         lookup["masteryi"] = "Maestro Yi"
+        lookup["mestreyi"] = "Maestro Yi"
+        lookup["maitreyi"] = "Maestro Yi"
         lookup["bard"] = "Bardo"
         lookup["nunu"] = "Nunu y Willump"
+        lookup["nunuewillump"] = "Nunu y Willump"
+        lookup["nunuetwillump"] = "Nunu y Willump"
+        lookup["nunu&willump"] = "Nunu y Willump"
         lookup["mundo"] = "Dr. Mundo"
         lookup["drmundo"] = "Dr. Mundo"
         lookup["tf"] = "Twisted Fate"
@@ -172,6 +275,60 @@ object DraftMathEngine {
         return lookup[norm(name)]
     }
 
+    fun getAllChampionNames(): Set<String> = champions.keys
+
+    /**
+     * Tolerancia OCR de distancia de edición <= 1 para nombres >= 5 caracteres
+     * (evita fallos cuando ML Kit confunde I/L, 0/O o apóstrofes en Wild Rift).
+     */
+    fun normalizeChampFuzzy(name: String?): String? {
+        normalizeChamp(name)?.let { return it }
+        if (name.isNullOrBlank()) return null
+        val q = norm(name)
+        if (q.length < 5) return null
+        var best: String? = null
+        var bestDist = 2
+        for ((k, canonical) in lookup) {
+            if (kotlin.math.abs(k.length - q.length) > 1) continue
+            val d = editDistanceLeq1(q, k)
+            if (d < bestDist) {
+                bestDist = d
+                best = canonical
+                if (d == 1) break
+            }
+        }
+        return best
+    }
+
+    private fun editDistanceLeq1(a: String, b: String): Int {
+        if (a == b) return 0
+        val la = a.length
+        val lb = b.length
+        if (kotlin.math.abs(la - lb) > 1) return 2
+        var i = 0
+        var j = 0
+        var edits = 0
+        while (i < la && j < lb) {
+            if (a[i] == b[j]) {
+                i++
+                j++
+            } else {
+                edits++
+                if (edits > 1) return 2
+                when {
+                    la > lb -> i++
+                    lb > la -> j++
+                    else -> {
+                        i++
+                        j++
+                    }
+                }
+            }
+        }
+        if (i < la || j < lb) edits++
+        return edits
+    }
+
     private fun normalizeList(items: List<String>): List<String> {
         val out = ArrayList<String>()
         for (item in items) {
@@ -179,6 +336,19 @@ object DraftMathEngine {
             if (c != null && !out.contains(c)) out.add(c)
         }
         return out
+    }
+
+    private fun inferLaneRival(normRole: String, normEnemies: List<String>): String {
+        if (normEnemies.isEmpty()) return ""
+        for (e in normEnemies) {
+            val roles = champions[e]?.roles ?: continue
+            if (roles.isNotEmpty() && roles[0] == normRole) return e
+        }
+        for (e in normEnemies) {
+            val roles = champions[e]?.roles ?: continue
+            if (normRole in roles) return e
+        }
+        return if (normEnemies.size == 1) normEnemies[0] else ""
     }
 
     private data class BanPsychology(
@@ -209,7 +379,8 @@ object DraftMathEngine {
         normAllies: List<String>,
         normEnemies: List<String>,
         normMyPick: String?,
-        explicitPhase: String
+        explicitPhase: String,
+        mySlot: Int
     ): String {
         val exp = norm(explicitPhase)
         if (!normMyPick.isNullOrBlank() || exp in setOf("fulllocked", "locked", "full", "ingame", "postpick")) {
@@ -221,10 +392,84 @@ object DraftMathEngine {
         if (normEnemies.isEmpty()) {
             return "first_pick"
         }
-        if (normEnemies.size >= 4) {
+        if (mySlot >= 5 || exp == "lastpick" || normEnemies.size >= 4) {
             return "last_pick"
         }
         return "mid_draft"
+    }
+
+    private fun injectSituationalItems(
+        baseItems: List<String>,
+        candVec: IntArray,
+        needAntiHeal: Boolean,
+        needAntiShield: Boolean
+    ): List<String> {
+        val items = baseItems.take(3).toMutableList()
+        if (items.isEmpty()) return items
+
+        if (needAntiHeal) {
+            val item = when {
+                candVec[TANK] >= 3 -> situationalItems["anti_heal_tank"]
+                candVec[AP] >= candVec[AD] -> situationalItems["anti_heal_ap"]
+                else -> situationalItems["anti_heal_ad"]
+            }
+            if (!item.isNullOrBlank() && item !in items) {
+                items[items.lastIndex] = item
+            }
+        } else if (needAntiShield) {
+            val item = when {
+                candVec[AP] >= candVec[AD] && candVec[AP] >= 2 -> situationalItems["anti_shield_ap"]
+                candVec[AD] >= 2 -> situationalItems["anti_shield_ad"]
+                else -> null
+            }
+            if (!item.isNullOrBlank() && item !in items) {
+                items[items.lastIndex] = item
+            }
+        }
+        return items
+    }
+
+    private fun buildTacticalDiagnosis(
+        top1Name: String,
+        top1Reasons: List<String>,
+        laneRival: String,
+        normAllies: List<String>,
+        normEnemies: List<String>,
+        enemyTanks: Int,
+        enemyHighMob: Int,
+        enemyBurst: Int,
+        needAntiHeal: Boolean,
+        needAntiShield: Boolean
+    ): Pair<String, String> {
+        val r0 = top1Reasons.firstOrNull() ?: "balanced_meta_pick"
+        val winCon = when (r0) {
+            "duo_synergy" -> {
+                val partner = normAllies.firstOrNull { it in (duos[top1Name] ?: emptySet()) }
+                if (partner != null) "combo_duo_$partner" else "combo_duo_aliado"
+            }
+            "hard_counter_pick" -> if (laneRival.isNotEmpty()) "dominar_linea_vs_$laneRival" else "castigar_counter_directo"
+            "knockup_synergy", "combo_with_yasuo" -> "combo_5v5_levantamientos"
+            "protect_hypercarry", "enchanter_hypercarry_combo" -> "escalar_y_proteger_carry"
+            "anti_tank_shred" -> "derretir_frontline_en_5v5"
+            "hard_anti_mobility", "lockdown_vs_mobility" -> "frenar_entradas_y_movilidad"
+            "safe_blind_pick" -> "prioridad_segura_y_rotaciones"
+            else -> "control_objetivos_y_peleas_5v5"
+        }
+
+        val danger = when {
+            needAntiHeal -> {
+                val healer = normEnemies.firstOrNull { (champions[it]?.vec?.get(SUSTAIN_HEAL) ?: 0) >= 3 }
+                if (healer != null) "curacion_alta_$healer" else "curacion_enemiga_alta"
+            }
+            enemyBurst >= 2 -> "burst_asesinos_${laneRival.ifEmpty { normEnemies.firstOrNull() ?: "rival" }}"
+            enemyHighMob >= 2 -> "alta_movilidad_rival"
+            enemyTanks >= 2 -> "doble_frontline_tanque"
+            needAntiShield -> "escudos_enemigos_altos"
+            laneRival.isNotEmpty() -> "presion_linea_$laneRival"
+            else -> "draft_abierto"
+        }
+
+        return winCon to danger
     }
 
     fun recommend(
@@ -236,6 +481,7 @@ object DraftMathEngine {
         otp: String = "",
         myPick: String = "",
         draftPhase: String = "",
+        mySlot: Int = 0,
         exclude: List<String> = emptyList(),
         lang: String = "es",
         topK: Int = 3
@@ -255,7 +501,8 @@ object DraftMathEngine {
             normAllies = normAllies.filter { it != normMyPick }
         }
 
-        val detectedPhase = detectDraftPhase(normAllies, normEnemies, normMyPick, draftPhase)
+        val detectedPhase = detectDraftPhase(normAllies, normEnemies, normMyPick, draftPhase, mySlot)
+        val laneRival = inferLaneRival(normRole, normEnemies)
         val banPsych = analyzeBanPsychology(normBans)
 
         val blocked = HashSet<String>().apply {
@@ -297,6 +544,8 @@ object DraftMathEngine {
         var enemyBurst = 0
         var enemyCc = 0
         var enemyImmobile = 0
+        var enemyHealSum = 0
+        var enemyShieldSum = 0
         for (e in normEnemies) {
             val c = champions[e] ?: continue
             enemyAd += c.vec[AD]
@@ -306,7 +555,13 @@ object DraftMathEngine {
             if (c.vec[BURST] >= 3) enemyBurst++
             if (c.vec[CC] >= 3) enemyCc++
             if (c.vec[MOBILITY] <= 1) enemyImmobile++
+            enemyHealSum += c.vec[SUSTAIN_HEAL]
+            enemyShieldSum += c.vec[SHIELD_HEAVY]
         }
+
+        val rivalHeavyHeal = laneRival.isNotEmpty() && (champions[laneRival]?.vec?.get(SUSTAIN_HEAL) ?: 0) >= 3
+        val needAntiHeal = enemyHealSum >= 5 || rivalHeavyHeal
+        val needAntiShield = enemyShieldSum >= 6
 
         val isBlind = detectedPhase == "first_pick"
         val isLastPick = detectedPhase == "last_pick"
@@ -325,11 +580,67 @@ object DraftMathEngine {
                 reasons.add(100.0 to "locked_champion_gameplan")
             }
 
+            // 1. Interacción Bilineal Counter + Hard Counters directos
+            if (normEnemies.isNotEmpty() && wCnt.isNotEmpty()) {
+                var bilinearCnt = 0.0
+                for (e in normEnemies) {
+                    val ev = champions[e]?.vec ?: continue
+                    val wLane = if (e == laneRival) 1.5 else 1.0
+                    bilinearCnt += bilinearDot(v, wCnt, ev) * wLane
+                }
+                score += (bilinearCnt / normEnemies.size.coerceAtLeast(1)) * 0.45 * counterMult
+
+                val hcTargets = hardCounters[cand] ?: emptySet()
+                var hcCount = 0
+                var hitsRival = false
+                for (e in normEnemies) {
+                    if (e in hcTargets) {
+                        hcCount++
+                        if (e == laneRival) hitsRival = true
+                    }
+                }
+                if (hcCount > 0) {
+                    val hcPts = (3.8 * hcCount + if (hitsRival) 2.0 else 0.0) * counterMult
+                    score += hcPts
+                    reasons.add(hcPts to "hard_counter_pick")
+                }
+
+                var counteredByCount = 0
+                var rivalCountersMe = false
+                for (e in normEnemies) {
+                    if (cand in (hardCounters[e] ?: emptySet())) {
+                        counteredByCount++
+                        if (e == laneRival) rivalCountersMe = true
+                    }
+                }
+                if (counteredByCount > 0) {
+                    score -= (3.5 * counteredByCount + if (rivalCountersMe) 2.0 else 0.0)
+                }
+            }
+
+            // 2. Interacción Bilineal Sinergia + Duos Icónicos
+            if (normAllies.isNotEmpty() && wSyn.isNotEmpty()) {
+                var bilinearSyn = 0.0
+                for (a in normAllies) {
+                    val av = champions[a]?.vec ?: continue
+                    bilinearSyn += bilinearDot(v, wSyn, av)
+                }
+                score += (bilinearSyn / normAllies.size.coerceAtLeast(1)) * 0.35
+
+                val duoPartners = duos[cand] ?: emptySet()
+                val duoHits = normAllies.count { it in duoPartners }
+                if (duoHits > 0) {
+                    val duoPts = 5.2 * duoHits
+                    score += duoPts
+                    reasons.add(duoPts to "duo_synergy")
+                }
+            }
+
+            // 3. Blind Pick + Psicología de Baneos
             if (isBlind) {
                 val pts = v[BLIND_SAFE] * 3.0
                 score += pts
                 if (v[BLIND_SAFE] >= 3) reasons.add(pts to "safe_blind_pick")
-
                 if (banPsych.antiTankBanned >= 2 && (v[TANK] >= 2 || v[ANTI_TANK] >= 3)) {
                     score += 3.8
                     reasons.add(3.8 to "ban_read_tanks_expected")
@@ -347,16 +658,10 @@ object DraftMathEngine {
                     reasons.add(3.5 to "ban_read_dive_expected")
                 }
             } else if (normEnemies.size == 1) {
-                score += v[BLIND_SAFE] * 1.2
-                if (banPsych.antiTankBanned >= 2 && v[ANTI_TANK] >= 3) {
-                    score += 2.2
-                    reasons.add(2.2 to "ban_read_tanks_expected")
-                } else if (banPsych.antiDashBanned >= 2 && ("anti_dash" in tags || v[CC] >= 3)) {
-                    score += 2.2
-                    reasons.add(2.2 to "ban_read_mobility_expected")
-                }
+                score += v[BLIND_SAFE] * 1.1
             }
 
+            // 4. Balance de composición aliado
             if (normAllies.isNotEmpty()) {
                 val dmgMult = if (normRole == "Support") 0.7 else 2.2
                 if (allyAd >= 5 && allyAp <= 2 && v[AP] >= 2) {
@@ -368,100 +673,79 @@ object DraftMathEngine {
                     score += pts
                     reasons.add(pts to "ad_needed")
                 }
-
                 if (allyTank <= 1 && v[TANK] >= 2 && normRole in setOf("Baron", "Jungle", "Support")) {
                     val pts = v[TANK] * 1.8
                     score += pts
                     reasons.add(pts to "frontline_needed")
                 }
                 if (allyCc <= 2 && v[CC] >= 3) {
-                    val pts = 2.6
-                    score += pts
-                    reasons.add(pts to "cc_needed")
+                    score += 2.6
+                    reasons.add(2.6 to "cc_needed")
                 }
             }
 
+            // 5. Reglas tácticas explicables
             if (enemyTanks >= 2 && (v[ANTI_TANK] >= 3 || "anti_tank" in tags)) {
-                val pts = (4.5 + enemyTanks * 1.2) * counterMult
+                val pts = (4.0 + enemyTanks * 1.0) * counterMult
                 score += pts
                 reasons.add(pts to "anti_tank_shred")
             }
-
             if (enemyHighMob >= 2) {
-                if ("anti_dash" in tags) {
-                    val pts = 5.5 * counterMult
+                if ("anti_dash" in tags || v[ANTI_DASH_ZONE] >= 3) {
+                    val pts = 4.8 * counterMult
                     score += pts
                     reasons.add(pts to "hard_anti_mobility")
                 } else if (v[CC] >= 3) {
-                    val pts = 3.2 * counterMult
+                    val pts = 2.8 * counterMult
                     score += pts
                     reasons.add(pts to "lockdown_vs_mobility")
                 }
             }
-
             if (enemyBurst >= 2 && (v[PEEL] >= 3 || v[TANK] >= 3)) {
-                val pts = 3.5 * counterMult
+                val pts = 3.0 * counterMult
                 score += pts
                 reasons.add(pts to "anti_burst_peel")
             }
-
             if (enemyAd >= 6 && enemyAp <= 2 && "anti_ad" in tags) {
-                val pts = 6.0 * counterMult
+                val pts = 5.5 * counterMult
                 score += pts
                 reasons.add(pts to "hard_anti_ad")
             }
-
             if (enemyAp >= 6 && enemyAd <= 2 && "anti_ap" in tags) {
-                val pts = 6.0 * counterMult
+                val pts = 5.5 * counterMult
                 score += pts
                 reasons.add(pts to "hard_anti_ap")
             }
-
             if (enemyCc >= 2 && "anti_cc" in tags) {
-                val pts = 4.2 * counterMult
+                val pts = 4.0 * counterMult
                 score += pts
                 reasons.add(pts to "anti_cc_shield")
             }
-
             if (enemyImmobile >= 2 && (v[ENGAGE] >= 3 || v[BURST] >= 3)) {
-                val pts = 2.8 * counterMult
+                val pts = 2.5 * counterMult
                 score += pts
                 reasons.add(pts to "punish_immobile")
             }
 
-            if (normEnemies.size == 1) {
-                val e0 = champions[normEnemies[0]]?.vec
-                if (e0 != null) {
-                    if (e0[TANK] >= 3 && (v[ANTI_TANK] >= 3 || "anti_tank" in tags)) {
-                        score += 3.2
-                        reasons.add(3.2 to "anti_tank_shred")
-                    } else if (e0[MOBILITY] >= 3 && ("anti_dash" in tags || v[CC] >= 3)) {
-                        score += 3.2
-                        reasons.add(3.2 to "lockdown_vs_mobility")
-                    } else if (e0[BURST] >= 3 && (v[PEEL] >= 3 || v[TANK] >= 2)) {
-                        score += 2.8
-                        reasons.add(2.8 to "anti_burst_peel")
-                    }
-                }
-            }
-
+            // 6. Sinergias clásicas
             if (cand == "Yasuo" && allyHasKnockup) {
-                score += 5.0
-                reasons.add(5.0 to "knockup_synergy")
+                score += 4.5
+                reasons.add(4.5 to "knockup_synergy")
             }
             if ("knockup" in tags && "Yasuo" in normAllies) {
-                score += 4.5
-                reasons.add(4.5 to "combo_with_yasuo")
+                score += 4.2
+                reasons.add(4.2 to "combo_with_yasuo")
             }
             if (allyHasHypercarry && normRole == "Support" && v[PEEL] >= 3) {
-                score += 4.8
-                reasons.add(4.8 to "protect_hypercarry")
+                score += 4.2
+                reasons.add(4.2 to "protect_hypercarry")
             }
             if ("hypercarry" in tags && normAllies.any { it in enchanterAllies }) {
-                score += 4.2
-                reasons.add(4.2 to "enchanter_hypercarry_combo")
+                score += 3.8
+                reasons.add(3.8 to "enchanter_hypercarry_combo")
             }
 
+            // 7. Bono OTP
             if (otpAvailable && cand == normOtp) {
                 score += 9.0
                 reasons.add(9.0 to "otp_priority")
@@ -471,18 +755,43 @@ object DraftMathEngine {
 
             val topReasons = reasons.sortedByDescending { it.first }.map { it.second }.take(3)
                 .ifEmpty { listOf("balanced_meta_pick") }
+            val adjItems = injectSituationalItems(info.items, v, needAntiHeal, needAntiShield)
 
-            scored.add(PickRecommendation(cand, score, info.runes, topReasons))
+            scored.add(PickRecommendation(cand, score, info.runes, adjItems, topReasons))
         }
 
         scored.sortWith(compareByDescending<PickRecommendation> { it.score }.thenBy { it.name })
+        val top3List = scored.take(topK)
+        val (winCon, danger) = if (top3List.isNotEmpty()) {
+            buildTacticalDiagnosis(
+                top1Name = top3List[0].name,
+                top1Reasons = top3List[0].reasons,
+                laneRival = laneRival,
+                normAllies = normAllies,
+                normEnemies = normEnemies,
+                enemyTanks = enemyTanks,
+                enemyHighMob = enemyHighMob,
+                enemyBurst = enemyBurst,
+                needAntiHeal = needAntiHeal,
+                needAntiShield = needAntiShield
+            )
+        } else {
+            "control_objetivos" to "draft_abierto"
+        }
+
         val elapsedMs = (System.nanoTime() - t0) / 1_000_000.0
 
         return MathDraftResult(
             lang = lang.lowercase().take(2),
             role = normRole,
             draftPhase = detectedPhase,
+            mySlot = mySlot,
             myPick = normMyPick ?: "",
+            laneRival = laneRival,
+            winCon = winCon,
+            danger = danger,
+            needAntiHeal = needAntiHeal,
+            needAntiShield = needAntiShield,
             otp = normOtp ?: "",
             otpViable = if (normOtp != null) otpViableInRole else true,
             allies = normAllies,
@@ -491,7 +800,7 @@ object DraftMathEngine {
             exclude = normExclude,
             evaluatedCandidates = candidates.size,
             latencyMs = elapsedMs,
-            top3 = scored.take(topK)
+            top3 = top3List
         )
     }
 
@@ -504,33 +813,28 @@ object DraftMathEngine {
         return "$keystone + ${pList.joinToString(", ")} + $sec"
     }
 
-    /**
-     * Renderizador rápido determinístico (< 0.1 ms) en el formato exacto de Drafting.
-     * Incluye etiqueta de fase, lectura de bans en First Pick, estrategia por campeón y runas en las 3 opciones.
-     */
     fun renderFastTacticalText(res: MathDraftResult): String {
         if (res.top3.isEmpty()) {
-            return "PLAN A: Orianna\n• Por qué: Opción estable para ${res.role}."
+            return "PLAN A: Orianna\n• Táctica: Opción estable para ${res.role}."
         }
         val p1 = res.top3[0]
-        val enemiesShort = res.enemies.take(2).joinToString(", ").ifEmpty { "el equipo rival" }
+        val enemiesShort = res.enemies.take(3).joinToString(", ").ifEmpty { "el equipo rival" }
         val alliesShort = res.allies.take(2).joinToString(", ").ifEmpty { "tu equipo" }
-        val bansShort = res.bans.take(3).joinToString(", ").ifEmpty { "los bans" }
+        val rivalLabel = res.laneRival.ifEmpty { enemiesShort }
 
-        val phaseTag = when (res.draftPhase) {
-            "first_pick" -> "[PRIMER PICK]"
-            "last_pick" -> "[ÚLTIMO PICK]"
-            "full_locked" -> "[ESTRATEGIA DE PARTIDA]"
-            else -> "[MITAD DE DRAFT]"
+        val lanePlan = when (res.role) {
+            "Baron" -> "Controla la oleada contra $rivalLabel para forzar duelos favorables y rota al primer objetivo."
+            "Jungle" -> "Limpia rápido hacia tu línea con más potencial de eliminación y asegura visión antes de objetivos."
+            "Mid" -> "Busca prioridad de oleada frente a $rivalLabel para rotar primero con tu jungla."
+            "Dragon" -> "Farmea seguro sin exponerte al control enemigo y mantén distancia constante en peleas 5v5."
+            else -> "Controla visión de arbustos y río, marca el ritmo en línea y guarda tu control clave para frenar entradas."
         }
 
         fun phraseFor(key: String): String = when (key) {
-            "locked_champion_gameplan" -> "con equipos completos en ${res.role}, juega alrededor de tus picos de poder y castiga a $enemiesShort en objetivos"
-            "ban_read_tanks_expected" -> "los bans ($bansShort) delatan que el rival teme anti-tanques y buscará frontline pesada"
-            "ban_read_mobility_expected" -> "los bloqueos ($bansShort) indican que el rival planea jugar asesinos móviles; tu CC los frenará en seco"
-            "ban_read_carries_exposed" -> "al banear asesinos ($bansShort), el rival jugará carries inmóviles que puedes presionar fácil"
-            "ban_read_dive_expected" -> "el bloqueo de protectores ($bansShort) anticipa una composición agresiva rival; respondes con supervivencia y control"
-            "otp_priority" -> "prioriza tu dominio como OTP en ${res.role}"
+            "hard_counter_pick" -> "es counter directo en el enfrentamiento contra $rivalLabel"
+            "duo_synergy" -> "forma un combo letal de dúo junto a $alliesShort"
+            "locked_champion_gameplan" -> "juega alrededor de tus picos de poder y enfoca objetivos frente a $enemiesShort"
+            "otp_priority" -> "aprovecha tu dominio OTP en ${res.role}"
             "ap_needed" -> "aporta el daño mágico (AP) que le falta a tu equipo"
             "ad_needed" -> "suma daño físico (AD) clave para equilibrar la composición"
             "frontline_needed" -> "brinda la línea frontal que tu equipo necesita"
@@ -551,25 +855,27 @@ object DraftMathEngine {
             else -> "ofrece el perfil más sólido y equilibrado para ${res.role}"
         }
 
-        val mainClauses = p1.reasons.take(2).map { phraseFor(it) }
-        var why = if (mainClauses.size >= 2) {
-            "$phaseTag ${mainClauses[0].replaceFirstChar { it.uppercase() }} y ${mainClauses[1]}."
-        } else {
-            "$phaseTag ${mainClauses[0].replaceFirstChar { it.uppercase() }}."
+        val mainReason = phraseFor(p1.reasons.firstOrNull() ?: "balanced_meta_pick")
+        val antiNote = when {
+            res.needAntiHeal -> " Prioriza corta-curas (${p1.items.lastOrNull() ?: "Heridas Graves"}) contra su regeneración."
+            res.needAntiShield -> " Incluye anti-escudos (${p1.items.lastOrNull() ?: "antiescudos"}) en tu build."
+            else -> ""
         }
-        if (res.otp.isNotEmpty() && !res.otpViable) {
-            why = "(Tu OTP ${res.otp} no es viable en ${res.role}). $why"
-        }
-
+        val p1Items = p1.items.take(3).joinToString(", ").ifEmpty { "objetos situacionales de Wild Rift" }
         val sb = StringBuilder()
+        if (res.otp.isNotEmpty() && !res.otpViable) {
+            sb.append("Aviso: Tu OTP ${res.otp} no rinde bien en ${res.role}, asegura un pick natural.\n")
+        }
         sb.append("PLAN A: ${p1.name}\n")
-        sb.append("• Por qué: $why\n")
-        sb.append("• Runas: ${p1.runes}.")
+        sb.append("• Táctica: ${p1.name} $mainReason. $lanePlan$antiNote\n")
+        sb.append("• Runas: ${p1.runes}.\n")
+        sb.append("• Objetos: $p1Items.")
         for (alt in res.top3.drop(1)) {
             val altReason = phraseFor(alt.reasons.firstOrNull() ?: "balanced_meta_pick")
                 .replaceFirstChar { it.uppercase() }
             val shortRunes = compactRunes(alt.runes)
-            sb.append("\n• ${alt.name}: $altReason. Runas: $shortRunes.")
+            val keyItem = alt.items.firstOrNull() ?: "objeto principal"
+            sb.append("\n• ${alt.name}: $altReason. Runas: $shortRunes. Objeto clave: $keyItem.")
         }
         return sb.toString()
     }

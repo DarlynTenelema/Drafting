@@ -20,8 +20,9 @@ const (
 	AureonAdReward   = 1
 	AureonMaxAdsDay  = 1
 
-	TriviaDailyMaxLives    = 5
-	TriviaRechargeInterval = 24 * time.Hour
+	TriviaDailyMaxLives        = 3
+	TriviaRechargeInterval     = 24 * time.Hour
+	TriviaPassRechargeInterval = 3 * time.Hour
 
 	DraftingPassTrialDays = 7
 	PlanPassNone          = "none"
@@ -72,8 +73,8 @@ type User struct {
 	PurchasedQueries       int            `gorm:"default:0" json:"purchased_queries"`        // Legacy compradas (espejo de suma compradas)
 	SubscriptionQueries    int            `gorm:"default:0" json:"subscription_queries"`     // Legacy suscripción
 	GiftQueries            int            `gorm:"default:0" json:"gift_queries"`             // Consultas exclusivas para regalar a amigos
-	TriviaLives            int            `gorm:"default:5" json:"trivia_lives"`            // Vidas para el minijuego de trivia (5 iniciales)
-	TriviaLastRechargeAt   *time.Time     `json:"trivia_last_recharge_at,omitempty"`      // Inicio del ciclo de 24h para recarga diaria gratuita
+	TriviaLives            int            `gorm:"default:3" json:"trivia_lives"`            // Vidas para el minijuego de trivia (3 máximas)
+	TriviaLastRechargeAt   *time.Time     `json:"trivia_last_recharge_at,omitempty"`      // Inicio del ciclo de recarga (24h gratis / 3h con Drafting Pass)
 
 	// Billeteras independientes por modelo de IA (Classic, Flake 1.0, Aureon 1.0)
 	ClassicDaily           int            `gorm:"default:3" json:"classic_daily"`
@@ -335,12 +336,26 @@ func (user *User) ResetDailyLimitsIfNewDay(today string) {
 	}
 }
 
-// ApplyDailyTriviaRecharge recarga gratuitamente las vidas de Trivia a TriviaDailyMaxLives
-// cada 24 horas si el usuario está por debajo del máximo diario.
+// TriviaRechargeDuration devuelve el intervalo de recarga de vidas de Trivia:
+// 3 horas para usuarios con Drafting Pass activo ($0.99/mes o $9.99/año) y 24 horas para cuentas gratuitas.
+func (user *User) TriviaRechargeDuration(now time.Time) time.Duration {
+	if user.HasActivePass(now) {
+		return TriviaPassRechargeInterval
+	}
+	return TriviaRechargeInterval
+}
+
+// ApplyDailyTriviaRecharge recarga gratuitamente las vidas de Trivia a TriviaDailyMaxLives (3)
+// cada 24 horas (o cada 3 horas con Drafting Pass activo) si el usuario está por debajo del máximo.
 // Devuelve changed=true si modificó TriviaLives o TriviaLastRechargeAt, y los segundos faltantes.
 func (user *User) ApplyDailyTriviaRecharge(now time.Time) (bool, int64) {
 	nowUTC := now.UTC()
-	if user.TriviaLives >= TriviaDailyMaxLives {
+	if user.TriviaLives > TriviaDailyMaxLives {
+		user.TriviaLives = TriviaDailyMaxLives
+		user.TriviaLastRechargeAt = nil
+		return true, 0
+	}
+	if user.TriviaLives == TriviaDailyMaxLives {
 		if user.TriviaLastRechargeAt != nil {
 			user.TriviaLastRechargeAt = nil
 			return true, 0
@@ -348,20 +363,21 @@ func (user *User) ApplyDailyTriviaRecharge(now time.Time) (bool, int64) {
 		return false, 0
 	}
 
+	interval := user.TriviaRechargeDuration(nowUTC)
 	if user.TriviaLastRechargeAt == nil {
 		t := nowUTC
 		user.TriviaLastRechargeAt = &t
-		return true, int64(TriviaRechargeInterval.Seconds())
+		return true, int64(interval.Seconds())
 	}
 
 	elapsed := nowUTC.Sub(user.TriviaLastRechargeAt.UTC())
-	if elapsed >= TriviaRechargeInterval {
+	if elapsed >= interval {
 		user.TriviaLives = TriviaDailyMaxLives
 		user.TriviaLastRechargeAt = nil
 		return true, 0
 	}
 
-	remaining := TriviaRechargeInterval - elapsed
+	remaining := interval - elapsed
 	secs := int64(remaining.Seconds())
 	if secs < 1 {
 		secs = 1
@@ -370,7 +386,7 @@ func (user *User) ApplyDailyTriviaRecharge(now time.Time) (bool, int64) {
 }
 
 // ConsumeTriviaLife descuenta 1 vida de trivia si el usuario tiene vidas disponibles
-// e inicia el temporizador de recarga diaria de 24h cuando baja del máximo.
+// e inicia el temporizador de recarga (24h gratis / 3h con Drafting Pass) cuando baja del máximo.
 func (user *User) ConsumeTriviaLife() bool {
 	if user.TriviaLives <= 0 {
 		return false
@@ -381,13 +397,6 @@ func (user *User) ConsumeTriviaLife() bool {
 		user.TriviaLastRechargeAt = &now
 	}
 	return true
-}
-
-// AddTriviaLives suma vidas de trivia (por anuncios o compras de paquetes)
-func (user *User) AddTriviaLives(amount int) {
-	if amount > 0 {
-		user.TriviaLives += amount
-	}
 }
 
 // ClassicQueries retorna el saldo total del modelo Classic

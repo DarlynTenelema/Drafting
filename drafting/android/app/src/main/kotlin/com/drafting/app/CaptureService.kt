@@ -77,6 +77,8 @@ class CaptureService : Service() {
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var captureWidth: Int = 0
+    private var captureHeight: Int = 0
 
     private var baseUrl: String? = null
     private var sessionToken: String? = null
@@ -96,6 +98,7 @@ class CaptureService : Service() {
     private var lastDraftContext: String? = null
     private val seenChampionsInDraft = mutableListOf<String>()
     private var hasCapturedInCurrentMatch: Boolean = false
+    private var lockedMatchRole: String? = null
 
     // Variables de Narrador Táctico (TTS local + WaveNet MediaPlayer para Aureon 1.0)
     private var tts: TextToSpeech? = null
@@ -131,7 +134,7 @@ class CaptureService : Service() {
                 language = updated.lowercase().take(2)
             }
             if (key == "model_tier") {
-                modelTier = (sharedPrefs.getString("model_tier", "classic") ?: "classic").lowercase()
+                modelTier = "local"
             }
             Handler(Looper.getMainLooper()).post {
                 refreshOverlayTexts()
@@ -141,26 +144,11 @@ class CaptureService : Service() {
     }
 
     private fun getCurrentModelTier(): String {
-        val saved = try {
-            getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).getString("model_tier", null)
-        } catch (_: Exception) {
-            null
-        }
-        if (!saved.isNullOrBlank()) {
-            modelTier = saved.lowercase()
-        }
-        return when (modelTier) {
-            "local", "flake", "aureon" -> modelTier
-            else -> "classic"
-        }
+        modelTier = "local"
+        return "local"
     }
 
-    private fun getModelDisplayLabel(tier: String): String = when (tier) {
-        "local" -> "LOCAL ∞"
-        "flake" -> "FLAKE 1.0"
-        "aureon" -> "AUREON 1.0"
-        else -> "CLASSIC"
-    }
+    private fun getModelDisplayLabel(tier: String): String = "LOCAL ∞"
 
     private fun getCurrentLang(): String {
         val saved = try {
@@ -389,13 +377,8 @@ class CaptureService : Service() {
         } else {
             language = getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).getString("language", "es") ?: "es"
         }
-        val incomingModelTier = intent.getStringExtra("modelTier")
-        if (!incomingModelTier.isNullOrBlank()) {
-            modelTier = incomingModelTier.lowercase()
-            getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit().putString("model_tier", modelTier).apply()
-        } else {
-            modelTier = getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).getString("model_tier", "classic") ?: "classic"
-        }
+        modelTier = "local"
+        getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit().putString("model_tier", "local").apply()
 
         updateForegroundNotification()
 
@@ -431,6 +414,9 @@ class CaptureService : Service() {
 
                 setupVirtualDisplay()
                 showFloatingBubble()
+                if (getCurrentModelTier() == "local") {
+                    LocalLlmEngine.warmupAsync(applicationContext)
+                }
             } catch (e: Throwable) {
                 notifyCaptureError("Failed to start capture: ${e.message}")
                 stopSelf()
@@ -466,6 +452,7 @@ class CaptureService : Service() {
         lastRecommendationText = null
         seenChampionsInDraft.clear()
         hasCapturedInCurrentMatch = false
+        lockedMatchRole = null
 
         if (::floatingView.isInitialized) {
             floatingView.findViewById<ImageButton>(R.id.btnCaptureGeneral)?.visibility = View.VISIBLE
@@ -488,6 +475,8 @@ class CaptureService : Service() {
             val density = metrics.densityDpi
             val width = metrics.widthPixels
             val height = metrics.heightPixels
+            captureWidth = width
+            captureHeight = height
 
             imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
             virtualDisplay = mediaProjection?.createVirtualDisplay(
@@ -504,6 +493,100 @@ class CaptureService : Service() {
         } catch (e: Throwable) {
             notifyCaptureError("Virtual display error: ${e.message}")
             stopSelf()
+        }
+    }
+
+    /**
+     * Si el servicio se inició en vertical (Drafting) y el usuario rotó a horizontal (Wild Rift),
+     * redimensiona el VirtualDisplay y el ImageReader al tamaño real actual para evitar barras negras
+     * (letterboxing) que desplazan todas las coordenadas de bans y picks.
+     */
+    private fun syncVirtualDisplayOrientationIfNeeded(): Boolean {
+        val vd = virtualDisplay ?: return false
+        val metrics = resources.displayMetrics
+        val newW = metrics.widthPixels
+        val newH = metrics.heightPixels
+        if (newW <= 0 || newH <= 0 || (newW == captureWidth && newH == captureHeight)) {
+            return false
+        }
+        return try {
+            val newReader = ImageReader.newInstance(newW, newH, PixelFormat.RGBA_8888, 2)
+            vd.resize(newW, newH, metrics.densityDpi)
+            vd.surface = newReader.surface
+            val oldReader = imageReader
+            imageReader = newReader
+            captureWidth = newW
+            captureHeight = newH
+            try {
+                oldReader?.close()
+            } catch (_: Exception) {}
+            android.util.Log.i("CaptureService", "VirtualDisplay actualizado a orientación real: ${newW}x${newH}")
+            true
+        } catch (e: Throwable) {
+            android.util.Log.w("CaptureService", "No se pudo redimensionar VirtualDisplay: ${e.message}")
+            false
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        syncVirtualDisplayOrientationIfNeeded()
+    }
+
+    /**
+     * Recorta automáticamente bordes negros de letterboxing (arriba/abajo o izquierda/derecha)
+     * cuando una captura viene de rotación o galería, garantizando coordenadas exactas de Wild Rift.
+     */
+    private fun trimLetterboxBars(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w < 200 || h < 200) return src
+
+        fun isRowBlack(y: Int): Boolean {
+            var x = w / 8
+            val endX = (w * 7) / 8
+            val step = (w / 32).coerceAtLeast(4)
+            while (x < endX) {
+                val c = src.getPixel(x, y)
+                if (Color.red(c) > 14 || Color.green(c) > 14 || Color.blue(c) > 14) return false
+                x += step
+            }
+            return true
+        }
+
+        fun isColBlack(x: Int, topY: Int, botY: Int): Boolean {
+            var y = topY + (botY - topY) / 8
+            val endY = botY - (botY - topY) / 8
+            val step = ((botY - topY) / 32).coerceAtLeast(4)
+            while (y < endY) {
+                val c = src.getPixel(x, y)
+                if (Color.red(c) > 14 || Color.green(c) > 14 || Color.blue(c) > 14) return false
+                y += step
+            }
+            return true
+        }
+
+        var top = 0
+        while (top < h / 2 && isRowBlack(top)) top += 2
+        var bottom = h - 1
+        while (bottom > top + h / 4 && isRowBlack(bottom)) bottom -= 2
+
+        var left = 0
+        while (left < w / 3 && isColBlack(left, top, bottom)) left += 2
+        var right = w - 1
+        while (right > left + w / 3 && isColBlack(right, top, bottom)) right -= 2
+
+        val newW = (right - left + 1).coerceAtLeast(1)
+        val newH = (bottom - top + 1).coerceAtLeast(1)
+        val trimmedEnough = (w - newW) > 16 || (h - newH) > 16
+        if (!trimmedEnough || newW < 200 || newH < 120) return src
+
+        return try {
+            val out = Bitmap.createBitmap(src, left, top, newW, newH)
+            android.util.Log.i("CaptureService", "Letterbox recortado: ${w}x${h} -> ${newW}x${newH}")
+            out
+        } catch (_: Exception) {
+            src
         }
     }
 
@@ -1051,6 +1134,13 @@ class CaptureService : Service() {
                 floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.GONE
             }
 
+            // Si la pantalla rotó de vertical a horizontal (Wild Rift), sincronizar el VirtualDisplay
+            // antes de leer el frame y esperar ~160ms para que llegue el primer frame en horizontal.
+            if (syncVirtualDisplayOrientationIfNeeded() && retryCount < 3) {
+                Handler(Looper.getMainLooper()).postDelayed({ captureScreenAndSend(queryType, retryCount + 1) }, 160)
+                return
+            }
+
             val image = imageReader?.acquireLatestImage()
 
             if (image == null) {
@@ -1092,16 +1182,21 @@ class CaptureService : Service() {
             bitmap.copyPixelsFromBuffer(buffer)
             image.close()
 
-            val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, imgWidth, imgHeight)
+            val rawCropped = Bitmap.createBitmap(bitmap, 0, 0, imgWidth, imgHeight)
             bitmap.recycle()
+            val croppedBitmap = trimLetterboxBars(rawCropped).also {
+                if (it !== rawCropped) rawCropped.recycle()
+            }
+            val effW = croppedBitmap.width
+            val effH = croppedBitmap.height
 
             // Redimensionar a máx 1280px y JPEG 82%: reduce el peso de ~2.4 MB a ~140 KB (17x más rápido,
             // evita saturación de RAM en horas pico de 1,000 usuarios y mantiene 100% precisión en Gemini Vision)
             val maxDim = 1280
-            val finalBitmap = if (imgWidth > maxDim || imgHeight > maxDim) {
-                val ratio = minOf(maxDim.toFloat() / imgWidth.toFloat(), maxDim.toFloat() / imgHeight.toFloat())
-                val targetW = (imgWidth * ratio).toInt().coerceAtLeast(1)
-                val targetH = (imgHeight * ratio).toInt().coerceAtLeast(1)
+            val finalBitmap = if (effW > maxDim || effH > maxDim) {
+                val ratio = minOf(maxDim.toFloat() / effW.toFloat(), maxDim.toFloat() / effH.toFloat())
+                val targetW = (effW * ratio).toInt().coerceAtLeast(1)
+                val targetH = (effH * ratio).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(croppedBitmap, targetW, targetH, true).also {
                     if (it !== croppedBitmap) croppedBitmap.recycle()
                 }
@@ -1114,9 +1209,12 @@ class CaptureService : Service() {
             val byteArray = stream.toByteArray()
             val base64Image = Base64.encodeToString(byteArray, Base64.NO_WRAP)
 
-            finalBitmap.recycle()
-
-            sendToBackend(base64Image, queryType)
+            if (getCurrentModelTier() == "local") {
+                sendToBackend(base64Image, queryType, capturedBitmap = finalBitmap)
+            } else {
+                finalBitmap.recycle()
+                sendToBackend(base64Image, queryType)
+            }
         } catch (e: Exception) {
             if (retryCount < 3) {
                 Handler(Looper.getMainLooper()).postDelayed({ captureScreenAndSend(queryType, retryCount + 1) }, 500)
@@ -1164,7 +1262,10 @@ class CaptureService : Service() {
                     !lower.contains("por qué") && !lower.contains("por que") &&
                     !lower.contains("spell") && !lower.contains("feitiço") && !lower.contains("sort") &&
                     !lower.contains("sinerg") && !lower.contains("build") && !lower.contains("combo") &&
-                    !lower.contains("táctica") && !lower.contains("tactica") && !lower.contains("objeto")
+                    !lower.contains("táctica") && !lower.contains("tactica") &&
+                    !lower.contains("tactics") && !lower.contains("tática") && !lower.contains("tactique") &&
+                    !lower.contains("objeto") && !lower.contains("objet") && !lower.contains("item") && !lower.contains("iten") &&
+                    !lower.contains("estrategia") && !lower.contains("análisis") && !lower.contains("analisis")
                 ) {
                     seenChampionsInDraft.add(name)
                 }
@@ -1183,15 +1284,73 @@ class CaptureService : Service() {
     }
 
     /**
-     * Flujo Híbrido Local (Tarea 3.4):
-     * 1. Envía captura al endpoint ultra-ligero /api/v1/draft/extract-vision (~90% menos tokens).
-     * 2. Ejecuta LocalLlmEngine (DraftMathEngine + SLM GGUF si está descargado) en el procesador del celular.
-     * 3. No descuenta consultas de los tiers cloud.
+     * Flujo Local V2 (Visión 100% Offline primero + Fallback Híbrido a /extract-vision):
+     * 1. Intenta leer el draft 100% offline con LocalDraftVisionEngine (ML Kit OCR + barra dorada de slot, < 80 ms).
+     * 2. Si tiene alta confianza (picks rivales visibles), ejecuta LocalLlmEngine SIN tocar internet ($0 total).
+     * 3. Si es First Pick (0 enemigos y los bans por icono importan) o el OCR no pudo leer, usa /api/v1/draft/extract-vision
+     *    y luego ejecuta LocalLlmEngine 100% local en el celular.
      */
-    private fun sendLocalHybridFlow(base64Image: String, excludeChampions: String = "") {
+    private fun sendLocalHybridFlow(
+        base64Image: String,
+        excludeChampions: String = "",
+        capturedBitmap: Bitmap? = null
+    ) {
         thread {
             val prefs = getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE)
             val currentLang = getCurrentLang()
+            val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+            // Paso 1: Intentar Visión 100% Local (OCR + geometría de slots de Wild Rift)
+            try {
+                if (capturedBitmap != null && !capturedBitmap.isRecycled) {
+                    val localVision = LocalDraftVisionEngine.extractFromBitmap(
+                        context = applicationContext,
+                        bitmap = capturedBitmap,
+                        fallbackRole = mainRole,
+                        rememberedRole = lockedMatchRole
+                    )
+                    if (localVision.roleConfirmed) {
+                        lockedMatchRole = localVision.role
+                    }
+                    if (localVision.isConfident) {
+                        val localRes = LocalLlmEngine.analyzeDraftLocal(
+                            context = applicationContext,
+                            role = localVision.role,
+                            bans = localVision.bans,
+                            allies = localVision.allies,
+                            enemies = localVision.enemies,
+                            otp = otpChampions,
+                            myPick = localVision.myPick,
+                            draftPhase = localVision.draftPhase,
+                            mySlot = localVision.mySlot,
+                            exclude = excl,
+                            lang = currentLang,
+                            onCompactDisplayReady = { compact -> updateStreamingResultOnUI(compact) }
+                        )
+                        android.util.Log.i(
+                            "CaptureService",
+                            "100% OFFLINE (vision=${localVision.latencyMs}ms, llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode})"
+                        )
+                        lastVoiceScriptText = localRes.voiceScript
+                        lastWaveNetAudioBase64 = null
+                        lastDraftContext = localRes.draftContext
+                        extractChampionsFromRec(localRes.compactDisplayText)
+                        hasCapturedInCurrentMatch = true
+                        showResultOnUI(localRes.compactDisplayText, autoSpeak = true)
+                        return@thread
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("CaptureService", "Visión local falló, usando fallback /extract-vision: ${e.message}")
+            } finally {
+                try {
+                    if (capturedBitmap != null && !capturedBitmap.isRecycled) {
+                        capturedBitmap.recycle()
+                    }
+                } catch (_: Exception) {}
+            }
+
+            // Paso 2: Fallback híbrido ligero a /api/v1/draft/extract-vision (solo JSON de visión) + texto 100% local
             val base = (baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
                 ?: prefs.getString("base_url", null)?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
                 ?: BuildConfig.BASE_URL.trimEnd('/'))
@@ -1239,13 +1398,20 @@ class CaptureService : Service() {
                 if (code == HttpURLConnection.HTTP_OK) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val vJson = JSONObject(body)
-                    val role = vJson.optString("role", mainRole.takeIf { it != "Auto" } ?: "Mid")
+                    val visionRole = vJson.optString("role", "")
+                    val role = lockedMatchRole?.takeIf { it.isNotBlank() }
+                        ?: visionRole.takeIf { it.isNotBlank() }
+                        ?: mainRole.takeIf { it != "Auto" }
+                        ?: "Mid"
+                    if (lockedMatchRole.isNullOrBlank() && visionRole.isNotBlank()) {
+                        lockedMatchRole = visionRole
+                    }
                     val draftPhase = vJson.optString("draft_phase", "")
+                    val mySlot = vJson.optInt("my_slot", 0)
                     val myPick = vJson.optString("my_pick", "")
                     val bans = jsonArrayToList(vJson.optJSONArray("bans"))
                     val allies = jsonArrayToList(vJson.optJSONArray("allies"))
                     val enemies = jsonArrayToList(vJson.optJSONArray("enemies"))
-                    val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
                     val localRes = LocalLlmEngine.analyzeDraftLocal(
                         context = applicationContext,
@@ -1256,15 +1422,21 @@ class CaptureService : Service() {
                         otp = otpChampions,
                         myPick = myPick,
                         draftPhase = draftPhase,
+                        mySlot = mySlot,
                         exclude = excl,
-                        lang = currentLang
+                        lang = currentLang,
+                        onCompactDisplayReady = { compact -> updateStreamingResultOnUI(compact) }
                     )
-                    lastVoiceScriptText = null
+                    android.util.Log.i(
+                        "CaptureService",
+                        "HÍBRIDO LOCAL (llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode}, slot=$mySlot)"
+                    )
+                    lastVoiceScriptText = localRes.voiceScript
                     lastWaveNetAudioBase64 = null
                     lastDraftContext = localRes.draftContext
-                    extractChampionsFromRec(localRes.recommendation)
+                    extractChampionsFromRec(localRes.compactDisplayText)
                     hasCapturedInCurrentMatch = true
-                    showResultOnUI(localRes.recommendation, autoSpeak = true)
+                    showResultOnUI(localRes.compactDisplayText, autoSpeak = true)
                 } else if (code == 401) {
                     showResultOnUI(overlayTr("err_401"), autoSpeak = false)
                     sendResultToActivity("error", 401, overlayTr("err_401"))
@@ -1274,7 +1446,7 @@ class CaptureService : Service() {
                     } catch (_: Exception) {
                         ""
                     }
-                    Log.e("CaptureService", "extract-vision HTTP $code: $errBody")
+                    android.util.Log.e("CaptureService", "extract-vision HTTP $code: $errBody")
                     val shortErr = if (errBody.isNotEmpty()) ": ${errBody.take(120)}" else ""
                     showResultOnUI("Error visión ($code)$shortErr", autoSpeak = false)
                 }
@@ -1292,6 +1464,7 @@ class CaptureService : Service() {
                 val ctxJson = JSONObject(draftContext)
                 val role = ctxJson.optString("role", "Mid")
                 val draftPhase = ctxJson.optString("draft_phase", "")
+                val mySlot = ctxJson.optInt("my_slot", 0)
                 val myPick = ctxJson.optString("my_pick", "")
                 val bans = jsonArrayToList(ctxJson.optJSONArray("bans"))
                 val allies = jsonArrayToList(ctxJson.optJSONArray("allies"))
@@ -1307,26 +1480,33 @@ class CaptureService : Service() {
                     otp = otpChampions,
                     myPick = myPick,
                     draftPhase = draftPhase,
+                    mySlot = mySlot,
                     exclude = excl,
-                    lang = getCurrentLang()
+                    lang = getCurrentLang(),
+                    onCompactDisplayReady = { compact -> updateStreamingResultOnUI(compact) }
                 )
-                lastVoiceScriptText = null
+                lastVoiceScriptText = localRes.voiceScript
                 lastWaveNetAudioBase64 = null
                 lastDraftContext = localRes.draftContext
-                extractChampionsFromRec(localRes.recommendation)
+                extractChampionsFromRec(localRes.compactDisplayText)
                 hasCapturedInCurrentMatch = true
-                showResultOnUI(localRes.recommendation, autoSpeak = true)
+                showResultOnUI(localRes.compactDisplayText, autoSpeak = true)
             } catch (e: Exception) {
                 showResultOnUI("Error reconsulta local: ${e.message}", autoSpeak = false)
             }
         }
     }
 
-    private fun sendToBackend(base64Image: String, queryType: String, excludeChampions: String = "") {
+    private fun sendToBackend(
+        base64Image: String,
+        queryType: String,
+        excludeChampions: String = "",
+        capturedBitmap: Bitmap? = null
+    ) {
         lastCapturedBase64 = base64Image
         showToast(overlayTr("analyzing_toast"))
         if (getCurrentModelTier() == "local") {
-            sendLocalHybridFlow(base64Image, excludeChampions)
+            sendLocalHybridFlow(base64Image, excludeChampions, capturedBitmap)
             return
         }
         val payload = JSONObject().apply {
@@ -1515,6 +1695,19 @@ class CaptureService : Service() {
      * - Al recibir respuesta de captura, el botón principal de Captura es reemplazado por el botón de Reconsultar.
      * - El botón de Voz aparece y reproduce el audio automáticamente una vez que aparece la respuesta.
      */
+    private fun updateStreamingResultOnUI(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            if (!::floatingView.isInitialized) return@post
+            val cleanText = text.replace("**", "").replace("###", "").replace("##", "").trim()
+            if (cleanText.isEmpty()) return@post
+            lastRecommendationText = cleanText
+            floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.VISIBLE
+            floatingView.findViewById<LinearLayout>(R.id.loadingLayout)?.visibility = View.GONE
+            floatingView.findViewById<ScrollView>(R.id.resultScrollView)?.visibility = View.VISIBLE
+            floatingView.findViewById<TextView>(R.id.resultTextView)?.text = cleanText
+        }
+    }
+
     private fun showResultOnUI(text: String, autoSpeak: Boolean = true) {
         Handler(Looper.getMainLooper()).post {
             if (!::floatingView.isInitialized) return@post
@@ -1730,6 +1923,9 @@ class CaptureService : Service() {
             tts?.stop()
         } catch (_: Exception) {}
         try {
+            LocalVoiceEngine.stop()
+        } catch (_: Exception) {}
+        try {
             waveNetPlayer?.stop()
             waveNetPlayer?.release()
         } catch (_: Exception) {}
@@ -1808,14 +2004,32 @@ class CaptureService : Service() {
         val text = lastVoiceScriptText?.takeIf { it.isNotBlank() } ?: lastRecommendationText
         if (text.isNullOrBlank()) return
 
+        val speechText = cleanTextForSpeech(text)
+        if (speechText.isBlank()) return
+
+        // Prioridad 2: Voz neuronal humana 100% local (Piper/VITS vía Sherpa-ONNX si está instalada)
+        if (LocalVoiceEngine.isReady(applicationContext)) {
+            val started = LocalVoiceEngine.speak(
+                context = applicationContext,
+                text = speechText,
+                onStart = {
+                    isTtsSpeaking = true
+                    updateTtsButtonState(true)
+                },
+                onComplete = {
+                    isTtsSpeaking = false
+                    updateTtsButtonState(false)
+                }
+            )
+            if (started) return
+        }
+
         if (!isTtsInitialized || tts == null) {
             initTts()
             return
         }
 
         applyTtsLanguage()
-        val speechText = cleanTextForSpeech(text)
-        if (speechText.isBlank()) return
 
         val params = android.os.Bundle()
         params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "drafting_callout")
@@ -1869,6 +2083,8 @@ class CaptureService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         LocalLlmEngine.releaseModel()
+        LocalBanVisionEngine.release()
+        LocalVoiceEngine.release()
         stopTts()
         try {
             tts?.shutdown()

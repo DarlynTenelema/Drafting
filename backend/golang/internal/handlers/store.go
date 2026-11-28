@@ -81,43 +81,6 @@ var AvailablePacks = map[string]PackConfig{
 		IsStarter:    false,
 		Description:  "Máxima potencia: pantalla rápida + explicación extendida con voz en la nube WaveNet + Chat.",
 	},
-	// Paquetes de Vidas para Trivia
-	"pack_trivia_plus": {
-		ID:           "pack_trivia_plus",
-		Name:         "Pack Trivia Plus",
-		PriceUSD:     0.19,
-		TotalQueries: 0,
-		BaseQueries:  0,
-		BonusQueries: 0,
-		TriviaLives:  20,
-		Tag:          "20 Vidas",
-		IsStarter:    false,
-		Description:  "20 vidas para continuar jugando en las pantallas de Trivia",
-	},
-	"pack_trivia_pro": {
-		ID:           "pack_trivia_pro",
-		Name:         "Pack Trivia Pro",
-		PriceUSD:     0.49,
-		TotalQueries: 0,
-		BaseQueries:  0,
-		BonusQueries: 0,
-		TriviaLives:  50,
-		Tag:          "50 Vidas",
-		IsStarter:    false,
-		Description:  "50 vidas para continuar jugando en las pantallas de Trivia",
-	},
-	"pack_trivia_ultra": {
-		ID:           "pack_trivia_ultra",
-		Name:         "Pack Trivia Ultra",
-		PriceUSD:     0.99,
-		TotalQueries: 0,
-		BaseQueries:  0,
-		BonusQueries: 0,
-		TriviaLives:  100,
-		Tag:          "100 Vidas",
-		IsStarter:    false,
-		Description:  "100 vidas para continuar jugando en las pantallas de Trivia",
-	},
 	// Legacy IDs (solo para liquidar compras pendientes en Google Play de versiones anteriores)
 	"pack_starter": {
 		ID:           "pack_starter",
@@ -163,6 +126,22 @@ var AvailablePacks = map[string]PackConfig{
 }
 
 var AvailableSubscriptions = map[string]SubscriptionConfig{
+	models.PlanPassMonthly: {
+		ID:              models.PlanPassMonthly,
+		Name:            "Drafting Pass Mensual",
+		PriceUSD:        0.99,
+		QueriesPerMonth: 0,
+		Tag:             "Mensual",
+		Description:     "Coach IA Local ilimitado + Reels offline + Recarga de Trivia en 3h (en vez de 24h) + Insignia PRO.",
+	},
+	models.PlanPassAnnual: {
+		ID:              models.PlanPassAnnual,
+		Name:            "Drafting Pass Anual",
+		PriceUSD:        9.99,
+		QueriesPerMonth: 0,
+		Tag:             "Ahorra 16%",
+		Description:     "Todos los beneficios de Drafting Pass (incluyendo recarga de Trivia cada 3h) durante 12 meses al mejor precio.",
+	},
 	"sub_plus": {
 		ID:              "sub_plus",
 		Name:            "Plan Plus",
@@ -213,15 +192,6 @@ func ResolvePack(id string) (PackConfig, bool) {
 	case "ultra", "pack_ultra":
 		p, ok := AvailablePacks["pack_ultra"]
 		return p, ok
-	case "trivia_plus", "pack_trivia_plus":
-		p, ok := AvailablePacks["pack_trivia_plus"]
-		return p, ok
-	case "trivia_pro", "pack_trivia_pro":
-		p, ok := AvailablePacks["pack_trivia_pro"]
-		return p, ok
-	case "trivia_ultra", "pack_trivia_ultra":
-		p, ok := AvailablePacks["pack_trivia_ultra"]
-		return p, ok
 	default:
 		if p, ok := AvailablePacks[id]; ok {
 			return p, true
@@ -234,17 +204,6 @@ func ResolvePack(id string) (PackConfig, bool) {
 		}
 		if strings.Contains(id, "classic") {
 			return AvailablePacks["pack_classic_100"], true
-		}
-		if strings.Contains(id, "trivia") {
-			if strings.Contains(id, "ultra") {
-				return AvailablePacks["pack_trivia_ultra"], true
-			}
-			if strings.Contains(id, "pro") {
-				return AvailablePacks["pack_trivia_pro"], true
-			}
-			if strings.Contains(id, "plus") {
-				return AvailablePacks["pack_trivia_plus"], true
-			}
 		}
 		if strings.Contains(id, "starter") {
 			return AvailablePacks["pack_starter"], true
@@ -265,6 +224,12 @@ func ResolvePack(id string) (PackConfig, bool) {
 func ResolveSubscription(id string) (SubscriptionConfig, bool) {
 	id = strings.TrimSpace(strings.ToLower(id))
 	switch id {
+	case "drafting_pass_monthly", "pass_monthly":
+		s, ok := AvailableSubscriptions[models.PlanPassMonthly]
+		return s, ok
+	case "drafting_pass_annual", "pass_annual":
+		s, ok := AvailableSubscriptions[models.PlanPassAnnual]
+		return s, ok
 	case "plus", "sub_plus":
 		s, ok := AvailableSubscriptions["sub_plus"]
 		return s, ok
@@ -317,18 +282,6 @@ func localizePack(p PackConfig, lang string) PackConfig {
 		case "pack_aureon_20":
 			p.Tag = "20 Consultas • Ultra IA"
 			p.Description = "Potência máxima: tela rápida + explicação estendida com voz WaveNet na nuvem + Chat."
-		case "pack_trivia_plus":
-			p.Name = "Pack Trivia Plus"
-			p.Tag = "20 Vidas"
-			p.Description = "20 vidas para continuar jogando no Minijogo de Trivia"
-		case "pack_trivia_pro":
-			p.Name = "Pack Trivia Pro"
-			p.Tag = "50 Vidas"
-			p.Description = "50 vidas para continuar jogando no Minijogo de Trivia"
-		case "pack_trivia_ultra":
-			p.Name = "Pack Trivia Ultra"
-			p.Tag = "100 Vidas"
-			p.Description = "100 vidas para continuar jogando no Minijogo de Trivia"
 		}
 	case "en":
 		switch p.ID {
@@ -341,18 +294,6 @@ func localizePack(p PackConfig, lang string) PackConfig {
 		case "pack_aureon_20":
 			p.Tag = "20 Queries • Ultra AI"
 			p.Description = "Maximum power: fast screen picks + extended WaveNet cloud voice coaching + Chat."
-		case "pack_trivia_plus":
-			p.Name = "Trivia Plus Pack"
-			p.Tag = "20 Lives"
-			p.Description = "20 lives to keep playing in the Trivia Minigame"
-		case "pack_trivia_pro":
-			p.Name = "Trivia Pro Pack"
-			p.Tag = "50 Lives"
-			p.Description = "50 lives to keep playing in the Trivia Minigame"
-		case "pack_trivia_ultra":
-			p.Name = "Trivia Ultra Pack"
-			p.Tag = "100 Lives"
-			p.Description = "100 lives to keep playing in the Trivia Minigame"
 		}
 	case "fr":
 		switch p.ID {
@@ -365,18 +306,6 @@ func localizePack(p PackConfig, lang string) PackConfig {
 		case "pack_aureon_20":
 			p.Tag = "20 Requêtes • Ultra IA"
 			p.Description = "Puissance maximale : écran rapide + explication vocale cloud WaveNet + Chat."
-		case "pack_trivia_plus":
-			p.Name = "Pack Trivia Plus"
-			p.Tag = "20 Vies"
-			p.Description = "20 vies pour continuer à jouer au Minijeu de Trivia"
-		case "pack_trivia_pro":
-			p.Name = "Pack Trivia Pro"
-			p.Tag = "50 Vies"
-			p.Description = "50 vies pour continuer à jouer au Minijeu de Trivia"
-		case "pack_trivia_ultra":
-			p.Name = "Pack Trivia Ultra"
-			p.Tag = "100 Vies"
-			p.Description = "100 vies pour continuer à jouer au Minijeu de Trivia"
 		}
 	}
 	return p
@@ -474,11 +403,10 @@ func GetStoreCatalog(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	// Catálogo público con los 3 nuevos modelos de IA + Vidas de Trivia (packs viejos y suscripciones eliminados)
+	// Catálogo público con los 3 nuevos modelos de IA (packs de vidas de Trivia eliminados)
 	packsList := make([]PackConfig, 0)
 	orderPacks := []string{
 		"pack_classic_100", "pack_flake_50", "pack_aureon_20",
-		"pack_trivia_plus", "pack_trivia_pro", "pack_trivia_ultra",
 	}
 	for _, id := range orderPacks {
 		pack := localizePack(AvailablePacks[id], lang)
@@ -688,9 +616,6 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 		giftAdded = 25
 		lockedUser.GiftQueries += giftAdded
 	}
-	if pack.TriviaLives > 0 {
-		lockedUser.AddTriviaLives(pack.TriviaLives)
-	}
 	if pack.TotalQueries > 0 {
 		lockedUser.AddPurchasedModelQueries(pack.ModelTier, pack.TotalQueries)
 	} else {
@@ -860,12 +785,22 @@ func Subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Las consultas de suscripción se acumulan en la billetera V2 (ClassicPurchased) y se registran también en SubscriptionQueries
-	expiryDate := time.Now().UTC().AddDate(0, 1, 0)
+	// Calcular fecha de vencimiento (1 año para plan anual, 1 mes para mensual)
+	var expiryDate time.Time
+	if plan.ID == models.PlanPassAnnual {
+		expiryDate = time.Now().UTC().AddDate(1, 0, 0)
+	} else {
+		expiryDate = time.Now().UTC().AddDate(0, 1, 0)
+	}
 	lockedUser.SubscriptionPlan = plan.ID
 	lockedUser.SubscriptionQueries += plan.QueriesPerMonth
 	lockedUser.SubscriptionEndsAt = &expiryDate
-	lockedUser.AddPurchasedModelQueries(models.ModelClassic, plan.QueriesPerMonth)
+	lockedUser.PassStatus = "active"
+	lockedUser.PassPlan = plan.ID
+	lockedUser.PassExpiresAt = &expiryDate
+	if plan.QueriesPerMonth > 0 {
+		lockedUser.AddPurchasedModelQueries(models.ModelClassic, plan.QueriesPerMonth)
+	}
 
 	transactionRecord := models.Transaction{
 		UserID:                lockedUser.ID,
@@ -891,6 +826,9 @@ func Subscribe(w http.ResponseWriter, r *http.Request) {
 		"subscription_plan":    lockedUser.SubscriptionPlan,
 		"subscription_queries": lockedUser.SubscriptionQueries,
 		"subscription_ends_at": lockedUser.SubscriptionEndsAt,
+		"pass_status":          lockedUser.PassStatus,
+		"pass_plan":            lockedUser.PassPlan,
+		"pass_expires_at":      lockedUser.PassExpiresAt,
 		"classic_purchased":    lockedUser.ClassicPurchased,
 		"purchased_queries":    lockedUser.PurchasedQueries,
 		"available_queries":    lockedUser.AvailableQueries,

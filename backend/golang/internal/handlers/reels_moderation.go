@@ -534,7 +534,7 @@ func ToggleBlockUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetBlockedUsers devuelve los IDs de usuarios bloqueados por el usuario autenticado.
+// GetBlockedUsers devuelve los IDs y perfiles básicos de usuarios bloqueados por el usuario autenticado.
 func GetBlockedUsers(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
@@ -543,17 +543,33 @@ func GetBlockedUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var blockedIDs []uuid.UUID
-	if err := database.DB.Model(&models.UserBlock{}).
-		Where("blocker_id = ?", user.ID).
-		Pluck("blocked_id", &blockedIDs).Error; err != nil {
+	type blockedUserRow struct {
+		ID         uuid.UUID `json:"id"`
+		Username   string    `json:"username"`
+		ProfilePic string    `json:"profile_pic"`
+		BlockedAt  time.Time `json:"blocked_at"`
+	}
+
+	var rows []blockedUserRow
+	if err := database.DB.Table("user_blocks").
+		Select("users.id, users.username, users.profile_pic, user_blocks.created_at as blocked_at").
+		Joins("INNER JOIN users ON users.id = user_blocks.blocked_id").
+		Where("user_blocks.blocker_id = ?", user.ID).
+		Order("user_blocks.created_at DESC").
+		Scan(&rows).Error; err != nil {
 		http.Error(w, `{"error":"Error consultando usuarios bloqueados"}`, http.StatusInternalServerError)
 		return
 	}
 
+	blockedIDs := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		blockedIDs = append(blockedIDs, row.ID)
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"blocked_user_ids": blockedIDs,
-		"count":            len(blockedIDs),
+		"blocked_users":    rows,
+		"count":            len(rows),
 	})
 }
 

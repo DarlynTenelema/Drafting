@@ -11,7 +11,7 @@ import (
 type Reel struct {
 	ID              uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
 	CreatorID       uuid.UUID      `gorm:"type:uuid;not null;index" json:"creator_id"`
-	Creator         User           `gorm:"foreignKey:CreatorID" json:"creator,omitempty"`
+	Creator         User           `gorm:"foreignKey:CreatorID" json:"-"`
 	Title           string         `gorm:"type:varchar(180);not null" json:"title"`
 	Description     string         `gorm:"type:text;default:''" json:"description"`
 	VideoURL        string         `gorm:"type:text;not null" json:"video_url"`
@@ -36,6 +36,11 @@ type Reel struct {
 	ReportsCount       int     `gorm:"default:0" json:"reports_count"`
 	TrendScore         float64 `gorm:"default:0.0;index" json:"trend_score"`
 
+	// Boost de viralidad ($0.99 / 24h) + Botón directo a redes sociales
+	BoostedUntil *time.Time `gorm:"index" json:"boosted_until,omitempty"`
+	CTAPlatform  string     `gorm:"type:varchar(24);default:''" json:"cta_platform,omitempty"` // 'tiktok', 'twitch', 'kick', 'youtube'
+	CTAURL       string     `gorm:"type:varchar(255);default:''" json:"cta_url,omitempty"`
+
 	// Moderación y estado
 	Active               bool           `gorm:"default:true;index" json:"active"`
 	SilencedByReports    bool           `gorm:"default:false;index" json:"silenced_by_reports"`
@@ -50,6 +55,7 @@ type Reel struct {
 	DeletedAt            gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Campos dinámicos / virtuales para el cliente
+	IsBoosted             bool   `gorm:"-" json:"is_boosted"`
 	HasLiked              bool   `gorm:"-" json:"has_liked"`
 	HasSaved              bool   `gorm:"-" json:"has_saved"`
 	IsFollowing           bool   `gorm:"-" json:"is_following"`
@@ -74,20 +80,32 @@ type ReelSave struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// ReelComment registra los comentarios en los reels
+// ReelComment registra los comentarios y respuestas en los reels
 type ReelComment struct {
-	ID        uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	ReelID    uuid.UUID      `gorm:"type:uuid;not null;index" json:"reel_id"`
-	UserID    uuid.UUID      `gorm:"type:uuid;not null;index" json:"user_id"`
-	User      User           `gorm:"foreignKey:UserID" json:"user,omitempty"`
-	Content   string         `gorm:"type:varchar(400);not null" json:"content"`
-	CreatedAt time.Time      `gorm:"index" json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	ID              uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	ReelID          uuid.UUID      `gorm:"type:uuid;not null;index" json:"reel_id"`
+	UserID          uuid.UUID      `gorm:"type:uuid;not null;index" json:"user_id"`
+	User            User           `gorm:"foreignKey:UserID" json:"-"`
+	ParentID        *uuid.UUID     `gorm:"type:uuid;index" json:"parent_id,omitempty"`
+	ReplyToUsername string         `gorm:"type:varchar(64);default:''" json:"reply_to_username,omitempty"`
+	Content         string         `gorm:"type:varchar(400);not null" json:"content"`
+	CreatedAt       time.Time      `gorm:"index" json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Campos virtuales
 	Username   string `gorm:"-" json:"username"`
 	ProfilePic string `gorm:"-" json:"profile_pic"`
+}
+
+// ReelCommentReport registra denuncias de usuarios sobre comentarios ofensivos o discriminatorios
+type ReelCommentReport struct {
+	ID        uuid.UUID `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	CommentID uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_reel_comment_user_report" json:"comment_id"`
+	ReelID    uuid.UUID `gorm:"type:uuid;not null;index" json:"reel_id"`
+	UserID    uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_reel_comment_user_report" json:"user_id"`
+	Reason    string    `gorm:"type:varchar(64);not null;default:'harassment_hate'" json:"reason"`
+	CreatedAt time.Time `gorm:"index" json:"created_at"`
 }
 
 // ReelView registra visualizaciones únicas para estadísticas y verificación de monetización (>=90% visto)

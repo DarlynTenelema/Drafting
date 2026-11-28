@@ -86,6 +86,10 @@ flutter {
 dependencies {
     implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.google.android.play:app-update-ktx:2.1.0")
+    // OCR 100% offline (< 60 ms) para Visión Local del draft de Wild Rift
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // WR-VisionNet: Clasificador neuronal ONNX 100% offline (144 clases, 20 slots en 1 batch)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation("com.llamatik:library-android:0.15.0") {
         exclude(group = "androidx.lifecycle", module = "lifecycle-runtime-compose")
         exclude(group = "androidx.lifecycle", module = "lifecycle-runtime-compose-android")

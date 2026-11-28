@@ -1225,6 +1225,7 @@ func AnalyzeManualDraft(ctx context.Context, mainRole, myChampion, enemyChampion
 type DraftVisionState struct {
 	Role       string   `json:"role"`
 	DraftPhase string   `json:"draft_phase"` // "first_pick" | "mid_draft" | "last_pick" | "full_locked"
+	MySlot     int      `json:"my_slot"`     // 1..5 (slot del jugador local en la columna izquierda)
 	MyPick     string   `json:"my_pick"`
 	Bans       []string `json:"bans"`
 	Allies     []string `json:"allies"`
@@ -1233,15 +1234,15 @@ type DraftVisionState struct {
 
 func normalizeVisionRole(raw string, fallbackRole ...string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "baron", "top", "solo":
+	case "baron", "barón", "top", "solo":
 		return "Baron"
 	case "jungle", "jungla", "jg":
 		return "Jungle"
-	case "dragon", "adc", "bot", "duo":
+	case "dragon", "dragón", "adc", "bot", "duo", "dúo":
 		return "Dragon"
-	case "support", "soporte", "supp", "sup":
+	case "support", "soporte", "apoyo", "supp", "sup":
 		return "Support"
-	case "mid", "medio":
+	case "mid", "medio", "central":
 		return "Mid"
 	}
 	if len(fallbackRole) > 0 && strings.TrimSpace(fallbackRole[0]) != "" && !strings.EqualFold(strings.TrimSpace(fallbackRole[0]), "auto") {
@@ -1250,7 +1251,7 @@ func normalizeVisionRole(raw string, fallbackRole ...string) string {
 	return "Mid"
 }
 
-func inferVisionPhase(rawPhase string, myPick string, allies []string, enemies []string) string {
+func inferVisionPhase(rawPhase string, myPick string, mySlot int, allies []string, enemies []string) string {
 	p := strings.ToLower(strings.TrimSpace(rawPhase))
 	if strings.TrimSpace(myPick) != "" || p == "full_locked" || p == "locked" || (len(allies) >= 4 && len(enemies) >= 5) {
 		return "full_locked"
@@ -1258,7 +1259,7 @@ func inferVisionPhase(rawPhase string, myPick string, allies []string, enemies [
 	if len(enemies) == 0 || p == "first_pick" {
 		return "first_pick"
 	}
-	if len(enemies) >= 4 || p == "last_pick" {
+	if mySlot >= 5 || len(enemies) >= 4 || p == "last_pick" {
 		return "last_pick"
 	}
 	return "mid_draft"
@@ -1292,12 +1293,12 @@ func parseDraftVisionJSON(raw string, fallbackRole ...string) (DraftVisionState,
 	if state.Enemies == nil {
 		state.Enemies = []string{}
 	}
-	state.DraftPhase = inferVisionPhase(state.DraftPhase, state.MyPick, state.Allies, state.Enemies)
+	state.DraftPhase = inferVisionPhase(state.DraftPhase, state.MyPick, state.MySlot, state.Allies, state.Enemies)
 	return state, nil
 }
 
 // ExtractDraftVision extrae únicamente el JSON compacto del estado del draft desde una captura de Wild Rift
-// (~90% menos tokens que AnalyzeDraftByModel). Usa gemini-2.5-flash-lite con fallback a gemini-2.5-flash.
+// (~90% menos tokens que AnalyzeDraftByModel). Usa gemini-2.5-flash con fallback a gemini-2.5-flash-lite.
 func ExtractDraftVision(ctx context.Context, base64Image string, fallbackRole ...string) (DraftVisionState, int32, error) {
 	if aiClient == nil {
 		return DraftVisionState{}, 0, fmt.Errorf("el cliente de IA no ha sido inicializado")
@@ -1310,14 +1311,15 @@ func ExtractDraftVision(ctx context.Context, base64Image string, fallbackRole ..
 
 	const visionPrompt = `Extract the Wild Rift champion select state from this screenshot.
 Return ONLY valid JSON with this exact schema:
-{"role":"Baron|Jungle|Mid|Dragon|Support","draft_phase":"first_pick|mid_draft|last_pick|full_locked","my_pick":"","bans":[],"allies":[],"enemies":[]}
+{"role":"Baron|Jungle|Mid|Dragon|Support","draft_phase":"first_pick|mid_draft|last_pick|full_locked","my_slot":0,"my_pick":"","bans":[],"allies":[],"enemies":[]}
 Rules:
-- role: the local player's assigned lane.
-- draft_phase: "first_pick" if 0 enemies picked yet; "mid_draft" if 1-3 enemies picked; "last_pick" if 4-5 enemies picked and local player hasn't locked; "full_locked" if the local player already locked their champion or all 10 champions are selected.
-- my_pick: champion name already locked by the local player ("" if not picked yet).
-- bans: 0 to 10 banned champion names (empty array if none/skipped).
-- allies: 0 to 4 other allied picked champion names (excluding my_pick).
-- enemies: 0 to 5 enemy picked champion names.
+- role: the local player's assigned lane (highlighted in gold on the left: Solo/Barón=Baron, Jungla=Jungle, Central/Mid=Mid, Dúo/Dragón=Dragon, Apoyo/Soporte=Support).
+- my_slot: 1 to 5 indicating which row (top=1, bottom=5) on the left ally column belongs to the local player (gold highlight). 0 if unclear.
+- draft_phase: "first_pick" if 0 enemies picked yet; "last_pick" if my_slot==5 or 4-5 enemies picked and local player hasn't locked (CONFIRMAR/CONFIRM button visible); "full_locked" if the local player already locked their champion or all 10 champions are locked; otherwise "mid_draft".
+- my_pick: champion name already LOCKED by the local player ("" if still hovering/selecting with CONFIRMAR/CONFIRM visible).
+- bans: 0 to 10 banned champion names (top-left and top-right squares).
+- allies: 0 to 4 other allied picked champion names (read the uppercase text labels next to the left circles, excluding my_pick).
+- enemies: 0 to 5 enemy picked champion names (read the uppercase text labels next to the right circles).
 - Use official Wild Rift champion names only. No explanations.`
 
 	contents := []*genai.Content{

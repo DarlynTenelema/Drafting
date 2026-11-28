@@ -135,8 +135,16 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	isPremium := false
+	if user.SyncPassStatus(now) {
+		database.DB.Model(user).Update("pass_status", user.PassStatus)
+	}
+
+	hasActivePass := user.HasActivePass(now)
+	isPremium := hasActivePass
 	activePlan := "freemium"
+	if hasActivePass {
+		activePlan = user.PassPlan
+	}
 
 	if user.ReferralCode == "" {
 		user.ReferralCode = models.GenerateReferralCode(user.ID)
@@ -164,6 +172,12 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		"role":                     user.Role,
 		"is_premium":               isPremium,
 		"plan_tier":                activePlan,
+		"has_active_pass":          hasActivePass,
+		"pass_status":              user.PassStatus,
+		"pass_plan":                user.PassPlan,
+		"pass_expires_at":          user.PassExpiresAt,
+		"pass_days_remaining":      user.PassDaysRemaining(now),
+		"has_used_free_trial":      user.HasUsedFreeTrial,
 		"available_queries":        user.AvailableQueries,
 		"daily_queries":            user.DailyQueries,
 		"bonus_queries":            user.BonusQueries,

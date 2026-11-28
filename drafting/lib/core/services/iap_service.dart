@@ -46,11 +46,6 @@ class InAppPurchaseService {
   static const String packFlake50 = 'pack_flake_50';
   static const String packAureon20 = 'pack_aureon_20';
 
-  // IDs de Paquetes de Vidas para Trivia ($0.19, $0.49, $0.99)
-  static const String packTriviaPlus = 'pack_trivia_plus';
-  static const String packTriviaPro = 'pack_trivia_pro';
-  static const String packTriviaUltra = 'pack_trivia_ultra';
-
   // IDs de Micro-Donaciones para Google Play Console ($0.10 - $0.99)
   static const String donate10 = 'donate_10';
   static const String donate25 = 'donate_25';
@@ -58,17 +53,14 @@ class InAppPurchaseService {
   static const String donate75 = 'donate_75';
   static const String donate99 = 'donate_99';
 
-  static const Set<String> triviaPackIds = {
-    packTriviaPlus,
-    packTriviaPro,
-    packTriviaUltra,
-  };
+  // ID de Boost de Viralidad en Reels ($0.99 / 24h)
+  static const String boostReel99 = 'boost_reel_99';
 
   static const Set<String> packIds = {
     packClassic100,
     packFlake50,
     packAureon20,
-    ...triviaPackIds,
+    boostReel99,
   };
 
   static const Set<String> donationIds = {
@@ -79,8 +71,14 @@ class InAppPurchaseService {
     donate99,
   };
 
-  // Suscripciones eliminadas del nuevo sistema de modelos
-  static const Set<String> subscriptionIds = {};
+  // IDs de Suscripciones Drafting Pass ($0.99/mes y $9.99/año)
+  static const String draftingPassMonthly = 'drafting_pass_monthly';
+  static const String draftingPassAnnual = 'drafting_pass_annual';
+
+  static const Set<String> subscriptionIds = {
+    draftingPassMonthly,
+    draftingPassAnnual,
+  };
 
   static const Set<String> allProductIds = {
     ...packIds,
@@ -746,7 +744,8 @@ class InAppPurchaseService {
         final data = jsonDecode(response.body);
         final int queriesAdded = (data['queries_added'] is int) ? data['queries_added'] : 0;
         final int triviaLivesAdded = (data['trivia_lives_added'] is int) ? data['trivia_lives_added'] : 0;
-        final bool alreadyProcessed = data['already_processed'] == true || (queriesAdded == 0 && triviaLivesAdded == 0);
+        final bool alreadyProcessed = data['already_processed'] == true ||
+            (!isSub && !isDonation && queriesAdded == 0 && triviaLivesAdded == 0);
 
         _completedPurchaseKeys.add(purchaseKey);
 

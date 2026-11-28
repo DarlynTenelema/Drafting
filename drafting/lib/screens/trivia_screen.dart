@@ -10,6 +10,7 @@ import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/widgets/champion_avatar.dart';
 import '../shared/widgets/hextech_ui.dart';
 import '../theme/app_theme.dart';
+import 'store_screen.dart';
 
 class TriviaScreen extends StatefulWidget {
   final VoidCallback? onLivesChanged;
@@ -27,9 +28,11 @@ class TriviaScreen extends StatefulWidget {
 
 class _TriviaScreenState extends State<TriviaScreen>
     with SingleTickerProviderStateMixin, LocalizedStateMixin<TriviaScreen> {
-  int _triviaLives = 5;
-  int _maxDailyLives = 5;
+  int _triviaLives = 3;
+  int _maxDailyLives = 3;
   int _nextRechargeSeconds = 0;
+  int _rechargeHours = 24;
+  bool _hasActivePass = false;
   Timer? _rechargeTimer;
 
   String _selectedCategory = 'item_cost'; // item_cost, build_path, counter, power_spike, level_duel, best_rune, best_item
@@ -100,8 +103,10 @@ class _TriviaScreenState extends State<TriviaScreen>
         if (mounted) {
           final nextSecs = (data['next_recharge_seconds'] as num?)?.toInt() ?? 0;
           setState(() {
-            _triviaLives = (data['trivia_lives'] as num?)?.toInt() ?? 5;
-            _maxDailyLives = (data['max_daily_lives'] as num?)?.toInt() ?? 5;
+            _triviaLives = (data['trivia_lives'] as num?)?.toInt() ?? 3;
+            _maxDailyLives = (data['max_daily_lives'] as num?)?.toInt() ?? 3;
+            _hasActivePass = data['has_active_pass'] == true;
+            _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? (_hasActivePass ? 3 : 24);
           });
           _syncRechargeTimer(nextSecs);
         }
@@ -134,6 +139,12 @@ class _TriviaScreenState extends State<TriviaScreen>
           setState(() {
             _triviaLives = (data['trivia_lives'] as num?)?.toInt() ?? _triviaLives;
             _maxDailyLives = (data['max_daily_lives'] as num?)?.toInt() ?? _maxDailyLives;
+            if (data.containsKey('has_active_pass')) {
+              _hasActivePass = data['has_active_pass'] == true;
+            }
+            if (data.containsKey('recharge_hours')) {
+              _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? _rechargeHours;
+            }
             if (data['completed_all'] == true) {
               _completedAll = true;
               _completionMessage = data['message'] ?? '¡Has completado todas las preguntas de esta modalidad!';
@@ -198,6 +209,12 @@ class _TriviaScreenState extends State<TriviaScreen>
             _correctAnswerFeedback = data['correct_answer']?.toString();
             _explanationFeedback = expl.isNotEmpty ? expl : null;
             _triviaLives = newLives;
+            if (data.containsKey('has_active_pass')) {
+              _hasActivePass = data['has_active_pass'] == true;
+            }
+            if (data.containsKey('recharge_hours')) {
+              _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? _rechargeHours;
+            }
             _isSubmitting = false;
           });
           _syncRechargeTimer(nextSecs);
@@ -248,10 +265,25 @@ class _TriviaScreenState extends State<TriviaScreen>
     }
   }
 
+  void _openDraftingPassStore() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => StoreScreen(
+              onDataChanged: () {
+                _fetchStatus();
+                widget.onLivesChanged?.call();
+              },
+            ),
+          ),
+        )
+        .then((_) => _fetchStatus());
+  }
+
   void _showNoLivesDialog() {
     final countdown = _nextRechargeSeconds > 0
         ? _formatRechargeCountdown()
-        : '24 horas';
+        : '$_rechargeHours horas';
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -281,8 +313,10 @@ class _TriviaScreenState extends State<TriviaScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Te quedaste sin vidas por hoy. Tus $_maxDailyLives vidas se recargan gratis automáticamente cada día.',
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 14),
+              _hasActivePass
+                  ? 'Perdiste tus $_maxDailyLives vidas. Como miembro Drafting Pass, tus vidas se recargan cada 3 horas.'
+                  : 'Perdiste tus $_maxDailyLives vidas. Debes esperar 24 horas para recargarlas, o reducir la espera a solo 3 horas con Drafting Pass.',
+              style: GoogleFonts.inter(color: Colors.white70, fontSize: 13.5, height: 1.4),
             ),
             const SizedBox(height: 14),
             Container(
@@ -298,7 +332,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Próxima recarga gratis en: $countdown',
+                      'Próxima recarga en: $countdown',
                       style: GoogleFonts.outfit(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -309,22 +343,59 @@ class _TriviaScreenState extends State<TriviaScreen>
                 ],
               ),
             ),
+            if (!_hasActivePass) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.hextechGold.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.bolt_rounded, color: AppTheme.hextechGold, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Drafting Pass (\$0.99/mes o \$9.99/año): reduce tu espera de 24h a solo 3 horas.',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.hextechCyan,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          if (!_hasActivePass)
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.hextechGold,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _openDraftingPassStore();
+              },
+              icon: const Icon(Icons.bolt_rounded, size: 18),
+              label: const Text('Reducir a 3h', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
+          TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               if (!widget.isTab && Navigator.canPop(context)) {
                 Navigator.pop(context);
               }
             },
-            child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Entendido', style: TextStyle(color: Colors.white70)),
           ),
         ],
       ),
@@ -390,7 +461,9 @@ class _TriviaScreenState extends State<TriviaScreen>
                             Text(
                               isFull
                                   ? 'Vidas al máximo'
-                                  : 'Recarga diaria gratuita',
+                                  : (_hasActivePass
+                                      ? 'Recarga acelerada (3h • Pass)'
+                                      : 'Recarga gratuita (cada 24h)'),
                               style: GoogleFonts.outfit(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.bold,
@@ -400,8 +473,10 @@ class _TriviaScreenState extends State<TriviaScreen>
                             const SizedBox(height: 4),
                             Text(
                               isFull
-                                  ? 'Tienes todas tus vidas listas para jugar hoy sin anuncios.'
-                                  : 'Tus $_maxDailyLives vidas se recargan gratis en ${_formatRechargeCountdown()}. ¡Vuelve mañana para seguir jugando!',
+                                  ? (_hasActivePass
+                                      ? 'Tienes tus $_maxDailyLives vidas listas. Con Drafting Pass tu recarga es cada 3 horas.'
+                                      : 'Tienes tus $_maxDailyLives vidas listas para jugar hoy.')
+                                  : 'Tus $_maxDailyLives vidas se recargan en ${_formatRechargeCountdown()}.',
                               style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white70),
                             ),
                           ],
@@ -410,6 +485,58 @@ class _TriviaScreenState extends State<TriviaScreen>
                     ],
                   ),
                 ),
+                if (!_hasActivePass) ...[
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openDraftingPassStore();
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppTheme.hextechGold.withValues(alpha: 0.2),
+                            AppTheme.surface,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppTheme.hextechGold.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.bolt_rounded, color: AppTheme.hextechGold, size: 26),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Reduce la espera a solo 3 horas',
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.hextechGold,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Con Drafting Pass (\$0.99/mes o \$9.99/año) recargas tus 3 vidas cada 3h en vez de 24h.',
+                                  style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppTheme.hextechGold),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

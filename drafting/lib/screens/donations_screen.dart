@@ -32,7 +32,7 @@ class _DonationsScreenState extends State<DonationsScreen>
   bool _isLoading = true;
   bool _isPurchasing = false;
   bool _canEditProfile = false;
-  String _selectedTierId = 'donate_25';
+  String _selectedTierId = 'donate_99';
 
   List<DonationTier> _tiers = DonationTier.defaultTiers;
   List<DonorProfile> _ranking = [];
@@ -423,10 +423,10 @@ class _DonationsScreenState extends State<DonationsScreen>
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.volunteer_activism_rounded, color: AppTheme.hextechPink, size: 22),
+            const Icon(Icons.rocket_launch_rounded, color: AppTheme.hextechPink, size: 22),
             const SizedBox(width: 8),
             Text(
-              tr('don_appbar'),
+              'Impulsa tu Canal',
               style: GoogleFonts.outfit(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -562,7 +562,7 @@ class _DonationsScreenState extends State<DonationsScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      tr('don_card_title'),
+                      'Destaca tu Canal ante la comunidad',
                       style: GoogleFonts.outfit(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w800,
@@ -570,7 +570,7 @@ class _DonationsScreenState extends State<DonationsScreen>
                       ),
                     ),
                     Text(
-                      tr('don_card_sub'),
+                      'Promociona tu TikTok, Twitch o Kick desde \$0.99 y aparece en el muro principal',
                       style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.7)),
                     ),
                   ],
@@ -627,9 +627,9 @@ class _DonationsScreenState extends State<DonationsScreen>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '+${t.bonusQueries}⚡',
+                            t.id == 'donate_99' ? 'TOP' : 'PRO',
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 10,
                               fontWeight: FontWeight.bold,
                               color: isSelected ? AppTheme.hextechCyan : Colors.white38,
                             ),

@@ -1,0 +1,558 @@
+package com.drafting.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.util.Log
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.text.Normalizer
+import java.util.concurrent.TimeUnit
+
+/**
+ * Motor de Visión Local 100% Offline para la pantalla de Draft de Wild Rift (< 80 ms en CPU).
+ *
+ * Aprovecha la geometría real de la pantalla de selección de campeones de Wild Rift:
+ *  - Columna izquierda (x < 30%): 5 slots aliados con el nombre del campeón en MAYÚSCULAS
+ *    (ej. CHO'GATH, YUNARA, VIEGO, VAYNE) y el slot del usuario resaltado con barra dorada + rol (APOYO, BARÓN, etc.).
+ *  - Columna derecha (x > 70%): 5 slots enemigos con el nombre del campeón en MAYÚSCULAS
+ *    (ej. CAITLYN, RELL, VI, SETT) sobre "Jugador 1..5".
+ *  - Centro inferior (y > 80%): botón "CONFIRMAR" / "CONFIRM" para saber si el usuario aún no lockea su pick.
+ *
+ * Ventaja clave: al leer el texto oficial junto a cada círculo, es 100% inmune a skins y a
+ * miniaturas circulares difíciles de distinguir.
+ */
+object LocalDraftVisionEngine {
+
+    private const val TAG = "LocalDraftVision"
+
+    private val recognizer by lazy {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+
+    data class LocalVisionResult(
+        val isConfident: Boolean,
+        val needsBanVision: Boolean,
+        val role: String,
+        val roleConfirmed: Boolean = false,
+        val roleSource: String = "fallback",
+        val mySlot: Int,
+        val draftPhase: String,
+        val myPick: String,
+        val allies: List<String>,
+        val enemies: List<String>,
+        val bans: List<String> = emptyList(),
+        val latencyMs: Long = 0L
+    )
+
+    // Nombres oficiales de los 5 roles en la pantalla de selección de campeones de Wild Rift
+    // en Español (ES/LATAM), Inglés (EN), Portugués (PT-BR) y Francés (FR).
+    // Se evalúan en orden de frase más específica a más corta.
+    private val exactRoleKeywords = mapOf(
+        // Español (ES / LATAM)
+        "calle del baron" to "Baron",
+        "carril del baron" to "Baron",
+        "linea del baron" to "Baron",
+        "baron" to "Baron",
+        "jungla" to "Jungle",
+        "calle central" to "Mid",
+        "carril central" to "Mid",
+        "linea central" to "Mid",
+        "central" to "Mid",
+        "medio" to "Mid",
+        "calle del dragon" to "Dragon",
+        "carril del dragon" to "Dragon",
+        "linea del dragon" to "Dragon",
+        "dragon" to "Dragon",
+        "duo" to "Dragon",
+        "tirador" to "Dragon",
+        "apoyo" to "Support",
+        "soporte" to "Support",
+        // Inglés (EN)
+        "baron lane" to "Baron",
+        "solo lane" to "Baron",
+        "solo" to "Baron",
+        "top lane" to "Baron",
+        "top" to "Baron",
+        "jungle" to "Jungle",
+        "mid lane" to "Mid",
+        "middle lane" to "Mid",
+        "middle" to "Mid",
+        "mid" to "Mid",
+        "dragon lane" to "Dragon",
+        "duo lane" to "Dragon",
+        "bot lane" to "Dragon",
+        "bot" to "Dragon",
+        "adc" to "Dragon",
+        "support" to "Support",
+        // Portugués (PT-BR)
+        "rota do barao" to "Baron",
+        "barao" to "Baron",
+        "topo" to "Baron",
+        "selva" to "Jungle",
+        "cacador" to "Jungle",
+        "rota do meio" to "Mid",
+        "meio" to "Mid",
+        "rota do dragao" to "Dragon",
+        "dragao" to "Dragon",
+        "atirador" to "Dragon",
+        "suporte" to "Support",
+        // Francés (FR)
+        "voie du baron" to "Baron",
+        "voie solo" to "Baron",
+        "voie du milieu" to "Mid",
+        "milieu" to "Mid",
+        "voie du dragon" to "Dragon",
+        "voie du duo" to "Dragon",
+        "tireur" to "Dragon",
+        "soutien" to "Support"
+    )
+
+    private val phraseRoleMatchers: List<Pair<String, String>> = listOf(
+        "calle del baron" to "Baron",
+        "carril del baron" to "Baron",
+        "baron lane" to "Baron",
+        "rota do barao" to "Baron",
+        "voie du baron" to "Baron",
+        "calle central" to "Mid",
+        "carril central" to "Mid",
+        "mid lane" to "Mid",
+        "middle lane" to "Mid",
+        "rota do meio" to "Mid",
+        "voie du milieu" to "Mid",
+        "calle del dragon" to "Dragon",
+        "carril del dragon" to "Dragon",
+        "dragon lane" to "Dragon",
+        "rota do dragao" to "Dragon",
+        "voie du dragon" to "Dragon",
+        "voie du duo" to "Dragon"
+    )
+
+    private val allRoles = listOf("Baron", "Jungle", "Mid", "Dragon", "Support")
+
+    private fun matchRoleFromLine(normLine: String): String? {
+        if (normLine.isEmpty() || normLine.length > 28) return null
+        exactRoleKeywords[normLine]?.let { return it }
+        for ((phrase, role) in phraseRoleMatchers) {
+            if (normLine.contains(phrase)) return role
+        }
+        return null
+    }
+
+    private fun normalizeToken(raw: String): String {
+        val nfkd = Normalizer.normalize(raw.lowercase().trim(), Normalizer.Form.NFD)
+        return nfkd.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[^a-z0-9' .-]"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun isWarmGoldPixel(px: Int): Boolean {
+        val r = Color.red(px)
+        val g = Color.green(px)
+        val b = Color.blue(px)
+        return r >= 165 && g >= 125 && b <= 115 && (r - b) >= 58 && (g - b) >= 28
+    }
+
+    /**
+     * Detecta qué slot (1..5) en la columna izquierda pertenece al jugador local.
+     *
+     * Evita la franja de hechizos de invocador (x ≈ 5.5%..8.8%, donde Destello/Barrera son amarillos)
+     * y evalúa dos zonas limpias:
+     *  - Zona A (texto dorado del jugador: x = 13.8%..27.5%): en Wild Rift solo tu texto de rol y tu
+     *    nickname son dorados; los otros 4 aliados son blancos/grises.
+     *  - Zona B (barra vertical dorada del borde izquierdo: x = 3.5%..5.2%): activa en preselección/turno.
+     */
+    private fun detectGoldSlot(bitmap: Bitmap): Int {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 200 || h < 100) return 0
+
+        val slotScores = IntArray(5)
+        val barX0 = (w * 0.035f).toInt().coerceIn(0, w - 1)
+        val barX1 = (w * 0.052f).toInt().coerceIn(barX0 + 1, w)
+        val textX0 = (w * 0.138f).toInt().coerceIn(0, w - 1)
+        val textX1 = (w * 0.275f).toInt().coerceIn(textX0 + 1, w)
+
+        val topY = (h * 0.12f).toInt()
+        val bottomY = (h * 0.84f).toInt()
+        val slotHeight = ((bottomY - topY) / 5).coerceAtLeast(1)
+
+        for (slot in 0 until 5) {
+            val y0 = (topY + slot * slotHeight + slotHeight * 0.10f).toInt().coerceIn(0, h - 1)
+            val y1 = (topY + (slot + 1) * slotHeight - slotHeight * 0.10f).toInt().coerceIn(y0 + 1, h)
+            var barGold = 0
+            var textGold = 0
+
+            var y = y0
+            while (y < y1) {
+                var x = barX0
+                while (x < barX1) {
+                    if (isWarmGoldPixel(bitmap.getPixel(x, y))) barGold++
+                    x += 2
+                }
+                x = textX0
+                while (x < textX1) {
+                    if (isWarmGoldPixel(bitmap.getPixel(x, y))) textGold++
+                    x += 3
+                }
+                y += 3
+            }
+            slotScores[slot] = textGold * 3 + barGold * 2
+        }
+
+        var bestSlot = 0
+        var bestScore = 0
+        for (i in 0 until 5) {
+            if (slotScores[i] > bestScore) {
+                bestScore = slotScores[i]
+                bestSlot = i + 1
+            }
+        }
+        return if (bestScore >= 15) bestSlot else 0
+    }
+
+    /**
+     * Detecta la pestaña de rol iluminada en blanco puro en la barra superior central de filtros
+     * de Wild Rift (orden fijo: Baron, Jungle, Mid, Dragon, Support).
+     * Se usa solo como respaldo cuando el texto de rol ya no está visible en el slot del usuario.
+     */
+    private fun detectHighlightedFilterRole(bitmap: Bitmap): String? {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 400 || h < 200) return null
+
+        // En pantallas 16:9..20:9 de Wild Rift, los 5 iconos de rol están en el centro superior
+        // entre "Favoritos" (x≈38.5%) y la lupa de búsqueda (x≈66%).
+        val roleCentersX = floatArrayOf(0.433f, 0.481f, 0.528f, 0.575f, 0.623f)
+        val y0 = (h * 0.115f).toInt().coerceIn(0, h - 1)
+        val y1 = (h * 0.168f).toInt().coerceIn(y0 + 1, h)
+        val halfWinX = (w * 0.017f).toInt().coerceAtLeast(4)
+
+        val scores = IntArray(5)
+        for (idx in 0 until 5) {
+            val cx = (w * roleCentersX[idx]).toInt()
+            val x0 = (cx - halfWinX).coerceIn(0, w - 1)
+            val x1 = (cx + halfWinX).coerceIn(x0 + 1, w)
+            var brightWhite = 0
+            var y = y0
+            while (y < y1) {
+                var x = x0
+                while (x < x1) {
+                    val px = bitmap.getPixel(x, y)
+                    val r = Color.red(px)
+                    val g = Color.green(px)
+                    val b = Color.blue(px)
+                    // Icono seleccionado: blanco/celeste muy brillante (r,g,b >= 210)
+                    if (r >= 210 && g >= 210 && b >= 200) {
+                        brightWhite++
+                    }
+                    x += 2
+                }
+                y += 2
+            }
+            scores[idx] = brightWhite
+        }
+
+        var bestIdx = -1
+        var bestScore = 0
+        var secondScore = 0
+        for (i in 0 until 5) {
+            val s = scores[i]
+            if (s > bestScore) {
+                secondScore = bestScore
+                bestScore = s
+                bestIdx = i
+            } else if (s > secondScore) {
+                secondScore = s
+            }
+        }
+        return if (bestIdx in 0..4 && bestScore >= 12 && bestScore >= (secondScore * 1.45).toInt().coerceAtLeast(secondScore + 6)) {
+            allRoles[bestIdx]
+        } else {
+            null
+        }
+    }
+
+    private fun countGoldPixelsInBox(bitmap: Bitmap, box: android.graphics.Rect): Int {
+        val x0 = box.left.coerceIn(0, bitmap.width - 1)
+        val y0 = box.top.coerceIn(0, bitmap.height - 1)
+        val x1 = box.right.coerceIn(x0 + 1, bitmap.width)
+        val y1 = box.bottom.coerceIn(y0 + 1, bitmap.height)
+        var count = 0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                if (isWarmGoldPixel(bitmap.getPixel(x, y))) count++
+                x += 2
+            }
+            y += 2
+        }
+        return count
+    }
+
+    private fun isUpperHalfOfSlot(centerY: Float, height: Int, slot: Int): Boolean {
+        val topY = height * 0.11f
+        val bottomY = height * 0.85f
+        val slotH = (bottomY - topY) / 5f
+        val slotStartY = topY + (slot - 1) * slotH
+        val relInSlot = (centerY - slotStartY) / slotH
+        return relInSlot <= 0.56f
+    }
+
+    private fun slotIndexForY(centerY: Float, height: Int): Int {
+        val topY = height * 0.11f
+        val bottomY = height * 0.85f
+        if (centerY < topY || centerY > bottomY) return 0
+        val rel = ((centerY - topY) / (bottomY - topY)) * 5f
+        return rel.toInt().coerceIn(0, 4) + 1
+    }
+
+    private fun matchChampionFromLine(lineText: String): String? {
+        // Intento directo sobre la línea completa
+        DraftMathEngine.normalizeChamp(lineText)?.let { return it }
+        // Limpiar símbolos típicos de OCR (ej. "CHO'GATH" leído como "CHO GATH" o "CHO`GATH")
+        val cleaned = lineText.replace("`", "'").replace("’", "'").replace("|", "I").replace("0", "O").trim()
+        DraftMathEngine.normalizeChamp(cleaned)?.let { return it }
+
+        // Intentar si la línea tiene nombre + texto extra (ej. "LEE SIN")
+        val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.size >= 2) {
+            DraftMathEngine.normalizeChamp("${words[0]} ${words[1]}")?.let { return it }
+            if (words.size >= 3) {
+                DraftMathEngine.normalizeChamp("${words[0]} ${words[1]} ${words[2]}")?.let { return it }
+            }
+        }
+        // Fallback fuzzy (distancia <= 1 para nombres largos)
+        return DraftMathEngine.normalizeChampFuzzy(cleaned)
+    }
+
+    fun extractFromBitmap(
+        context: Context,
+        bitmap: Bitmap,
+        fallbackRole: String = "Auto",
+        rememberedRole: String? = null
+    ): LocalVisionResult {
+        val t0 = System.nanoTime()
+        return try {
+            DraftMathEngine.ensureLoaded(context)
+            val w = bitmap.width
+            val h = bitmap.height
+            val inputImage = InputImage.fromBitmap(bitmap, 0)
+            val visionText = Tasks.await(recognizer.process(inputImage), 2500, TimeUnit.MILLISECONDS)
+
+            val goldSlotFromPixels = detectGoldSlot(bitmap)
+            var confirmButtonVisible = false
+
+            val leftSlotChamps = mutableMapOf<Int, String>()
+            val leftSlotRoles = mutableMapOf<Int, String>()
+            val leftSlotGoldText = IntArray(6)
+            val rightSlotChamps = mutableMapOf<Int, String>()
+
+            for (block in visionText.textBlocks) {
+                for (line in block.lines) {
+                    val box = line.boundingBox ?: continue
+                    val cx = box.exactCenterX()
+                    val cy = box.exactCenterY()
+                    val raw = line.text.trim()
+                    if (raw.isEmpty()) continue
+                    val normLine = normalizeToken(raw)
+
+                    // Detectar botón CONFIRMAR / FIJAR PRESELECCIÓN / CONFIRM / LOCK IN
+                    if (cy > h * 0.76f && cx > w * 0.30f) {
+                        if (normLine.contains("confirm") ||
+                            normLine.contains("bloquear") ||
+                            normLine.contains("fijar") ||
+                            normLine.contains("preseleccion") ||
+                            normLine.contains("lock") ||
+                            normLine.contains("fixar") ||
+                            normLine.contains("verrouiller")
+                        ) {
+                            confirmButtonVisible = true
+                            continue
+                        }
+                    }
+
+                    // Columna izquierda: aliados + rol asignado por slot (sin sobrescribir el rol del usuario)
+                    if (cx < w * 0.30f && cy > h * 0.11f && cy < h * 0.85f) {
+                        val slot = slotIndexForY(cy, h)
+                        if (slot in 1..5) {
+                            val goldInLine = countGoldPixelsInBox(bitmap, box)
+                            if (goldInLine >= 3) {
+                                leftSlotGoldText[slot] += goldInLine
+                            }
+
+                            val roleHit = matchRoleFromLine(normLine)
+                            if (roleHit != null) {
+                                leftSlotRoles[slot] = roleHit
+                                continue
+                            }
+
+                            // En Wild Rift, el nombre del campeón siempre está en la mitad superior del slot
+                            // (en MAYÚSCULAS), mientras el nickname del jugador va debajo.
+                            // Filtrar por mitad superior evita falsos positivos con nicks como "Sett Zed y Zeri".
+                            if (isUpperHalfOfSlot(cy, h, slot) && !leftSlotChamps.containsKey(slot)) {
+                                val champ = matchChampionFromLine(raw)
+                                if (champ != null) {
+                                    leftSlotChamps[slot] = champ
+                                }
+                            }
+                        }
+                    }
+
+                    // Columna derecha: campeones enemigos
+                    if (cx > w * 0.70f && cy > h * 0.11f && cy < h * 0.85f) {
+                        if (normLine.startsWith("jugador") ||
+                            normLine.startsWith("player") ||
+                            normLine.startsWith("jogador") ||
+                            normLine.startsWith("joueur")
+                        ) continue
+                        val slot = slotIndexForY(cy, h)
+                        if (slot in 1..5 && isUpperHalfOfSlot(cy, h, slot)) {
+                            val champ = matchChampionFromLine(raw)
+                            if (champ != null && !rightSlotChamps.containsKey(slot)) {
+                                rightSlotChamps[slot] = champ
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Visión Neuronal WR-VisionNet (ONNX 144 clases, 1 solo batch para 10 bans + 10 picks/hovers):
+            // Rellena automáticamente cualquier slot sin texto (hovers como Lux, Akali, Pyke, K'Sante, Swain)
+            // y obtiene los 10 bans con >94% de precisión.
+            val neuralScan = LocalBanVisionEngine.scanDraft(context, bitmap)
+            for (s in 1..5) {
+                if (!leftSlotChamps.containsKey(s)) {
+                    neuralScan.leftPicks[s]?.let { leftSlotChamps[s] = it }
+                }
+                if (!rightSlotChamps.containsKey(s)) {
+                    neuralScan.rightPicks[s]?.let { rightSlotChamps[s] = it }
+                }
+            }
+
+            // 1. Determinar el slot del usuario (prioriza texto OCR dorado -> píxeles dorados de barra/texto)
+            var goldTextSlot = 0
+            var bestGoldText = 0
+            for (s in 1..5) {
+                if (leftSlotGoldText[s] > bestGoldText) {
+                    bestGoldText = leftSlotGoldText[s]
+                    goldTextSlot = s
+                }
+            }
+            val mySlot = when {
+                goldTextSlot in 1..5 && bestGoldText >= 4 -> goldTextSlot
+                goldSlotFromPixels in 1..5 -> goldSlotFromPixels
+                else -> 0
+            }
+
+            // 2. Resolver rol del usuario en cascada determinista de 5 niveles:
+            //    (1) Texto de rol directamente en TU slot (goldSlot)
+            //    (2) Descarte matemático si los otros 4 aliados muestran 4 roles distintos
+            //    (3) Rol recordado de una captura anterior de esta misma partida
+            //    (4) Pestaña de rol iluminada en blanco en la barra superior de filtros
+            //    (5) Preferencia de rol en la app / fallback seguro
+            val roleFromMySlot = if (mySlot in 1..5) leftSlotRoles[mySlot] else null
+            val otherAllyRoles = leftSlotRoles.filterKeys { it != mySlot }.values.toSet()
+            val deducedByElimination = if (mySlot in 1..5 && otherAllyRoles.size == 4) {
+                allRoles.firstOrNull { it !in otherAllyRoles }
+            } else {
+                null
+            }
+            val cleanRemembered = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) }
+                ?.let { DraftMathEngine.normalizeRole(it) }
+            val filterTabRole = if (roleFromMySlot == null && deducedByElimination == null && cleanRemembered == null) {
+                detectHighlightedFilterRole(bitmap)
+            } else {
+                null
+            }
+
+            val (finalRole, roleConfirmed, roleSource) = when {
+                roleFromMySlot != null -> Triple(roleFromMySlot, true, "my_slot_ocr")
+                deducedByElimination != null -> Triple(deducedByElimination, true, "elimination")
+                cleanRemembered != null -> Triple(cleanRemembered, true, "match_memory")
+                filterTabRole != null -> Triple(filterTabRole, true, "filter_tab")
+                !fallbackRole.isBlank() && !fallbackRole.equals("Auto", ignoreCase = true) ->
+                    Triple(DraftMathEngine.normalizeRole(fallbackRole), false, "app_fallback")
+                else -> Triple("Mid", false, "default")
+            }
+
+            // Si el usuario aún ve el botón CONFIRMAR/FIJAR, su campeón en su slot es solo un hover (no lockeado)
+            val myPick = if (!confirmButtonVisible && mySlot in 1..5) {
+                leftSlotChamps[mySlot] ?: ""
+            } else {
+                ""
+            }
+
+            val allies = leftSlotChamps
+                .filterKeys { it != mySlot }
+                .toSortedMap()
+                .values
+                .distinct()
+            val enemies = rightSlotChamps
+                .toSortedMap()
+                .values
+                .distinct()
+
+            val draftPhase = when {
+                myPick.isNotEmpty() || (allies.size >= 4 && enemies.size >= 5) -> "full_locked"
+                enemies.isEmpty() -> "first_pick"
+                mySlot >= 5 || enemies.size >= 4 -> "last_pick"
+                else -> "mid_draft"
+            }
+
+            val bans = neuralScan.bans
+                .filter { it !in allies && it !in enemies && it != myPick }
+
+            val latencyMs = (System.nanoTime() - t0) / 1_000_000L
+            // 100% Visión Local (Capa D):
+            // - Si hay enemigos o bans visibles y rol confirmado/contexto -> 100% offline.
+            val hasRoleContext = roleConfirmed || allies.isNotEmpty() || !fallbackRole.equals("Auto", ignoreCase = true)
+            val hasEnoughContext = (enemies.isNotEmpty() || bans.isNotEmpty()) && hasRoleContext
+            val needsBans = enemies.isEmpty() && bans.isEmpty()
+
+            Log.i(
+                TAG,
+                "Visión 100% local (${latencyMs}ms) | confident=$hasEnoughContext | role=$finalRole ($roleSource) | " +
+                    "slot=$mySlot (ocrGold=$goldTextSlot:$bestGoldText, pxGold=$goldSlotFromPixels) | " +
+                    "slotRoles=$leftSlotRoles | phase=$draftPhase | confirm=$confirmButtonVisible | " +
+                    "bans=$bans | allies=$allies | enemies=$enemies"
+            )
+
+            LocalVisionResult(
+                isConfident = hasEnoughContext,
+                needsBanVision = needsBans,
+                role = finalRole,
+                roleConfirmed = roleConfirmed,
+                roleSource = roleSource,
+                mySlot = mySlot,
+                draftPhase = draftPhase,
+                myPick = myPick,
+                allies = allies,
+                enemies = enemies,
+                bans = bans,
+                latencyMs = latencyMs
+            )
+        } catch (e: Exception) {
+            val latencyMs = (System.nanoTime() - t0) / 1_000_000L
+            Log.w(TAG, "Visión local no pudo leer la captura (${latencyMs}ms): ${e.message}")
+            LocalVisionResult(
+                isConfident = false,
+                needsBanVision = true,
+                role = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) }
+                    ?: fallbackRole.takeIf { it != "Auto" } ?: "Mid",
+                roleConfirmed = false,
+                roleSource = "error_fallback",
+                mySlot = 0,
+                draftPhase = "",
+                myPick = "",
+                allies = emptyList(),
+                enemies = emptyList(),
+                latencyMs = latencyMs
+            )
+        }
+    }
+}

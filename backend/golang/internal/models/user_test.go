@@ -299,3 +299,53 @@ func TestWalletV2ConsistencyAndRefund(t *testing.T) {
 	}
 }
 
+func TestTriviaLivesRechargeFreeVsPass(t *testing.T) {
+	now := time.Now().UTC()
+
+	// 1. Usuario gratuito: 3 vidas máximas, recarga cada 24h
+	freeUser := models.User{
+		ID:          uuid.New(),
+		TriviaLives: models.TriviaDailyMaxLives,
+	}
+	if models.TriviaDailyMaxLives != 3 {
+		t.Fatalf("Esperaba TriviaDailyMaxLives=3, got %d", models.TriviaDailyMaxLives)
+	}
+	for i := 0; i < 3; i++ {
+		if !freeUser.ConsumeTriviaLife() {
+			t.Fatalf("Debió consumir vida #%d", i+1)
+		}
+	}
+	if freeUser.TriviaLives != 0 || freeUser.ConsumeTriviaLife() {
+		t.Fatalf("No debería quedar ninguna vida disponible")
+	}
+	start := now
+	freeUser.TriviaLastRechargeAt = &start
+
+	// A las 3 horas: usuario gratis NO recarga
+	if changed, secs := freeUser.ApplyDailyTriviaRecharge(start.Add(3 * time.Hour)); changed || secs <= 0 || freeUser.TriviaLives != 0 {
+		t.Fatalf("Usuario gratis no debe recargar a las 3h: changed=%v secs=%d lives=%d", changed, secs, freeUser.TriviaLives)
+	}
+	// A las 24 horas: usuario gratis SÍ recarga a 3
+	if changed, secs := freeUser.ApplyDailyTriviaRecharge(start.Add(24 * time.Hour)); !changed || secs != 0 || freeUser.TriviaLives != 3 {
+		t.Fatalf("Usuario gratis debió recargar a 3 vidas tras 24h: changed=%v secs=%d lives=%d", changed, secs, freeUser.TriviaLives)
+	}
+
+	// 2. Usuario Drafting Pass ($0.99/mes o $9.99/año): recarga cada 3h
+	exp := start.Add(30 * 24 * time.Hour)
+	passUser := models.User{
+		ID:                   uuid.New(),
+		TriviaLives:          0,
+		TriviaLastRechargeAt: &start,
+		PassStatus:           "active",
+		PassPlan:             models.PlanPassMonthly,
+		PassExpiresAt:        &exp,
+	}
+	if changed, secs := passUser.ApplyDailyTriviaRecharge(start.Add(2 * time.Hour)); changed || secs <= 0 || passUser.TriviaLives != 0 {
+		t.Fatalf("Usuario Pass no debe recargar a las 2h: changed=%v secs=%d lives=%d", changed, secs, passUser.TriviaLives)
+	}
+	if changed, secs := passUser.ApplyDailyTriviaRecharge(start.Add(3 * time.Hour)); !changed || secs != 0 || passUser.TriviaLives != 3 {
+		t.Fatalf("Usuario Pass debió recargar a 3 vidas tras 3h: changed=%v secs=%d lives=%d", changed, secs, passUser.TriviaLives)
+	}
+}
+
+

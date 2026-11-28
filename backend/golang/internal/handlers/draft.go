@@ -559,6 +559,7 @@ type ExtractVisionRequest struct {
 type ExtractVisionResponse struct {
 	Role       string   `json:"role"`
 	DraftPhase string   `json:"draft_phase"`
+	MySlot     int      `json:"my_slot"`
 	MyPick     string   `json:"my_pick"`
 	Bans       []string `json:"bans"`
 	Allies     []string `json:"allies"`
@@ -601,6 +602,7 @@ func ExtractDraftVision(w http.ResponseWriter, r *http.Request) {
 	resp := ExtractVisionResponse{
 		Role:       state.Role,
 		DraftPhase: state.DraftPhase,
+		MySlot:     state.MySlot,
 		MyPick:     state.MyPick,
 		Bans:       state.Bans,
 		Allies:     state.Allies,

@@ -36,6 +36,19 @@ mixin DraftAnalyzerStateMixin<T extends StatefulWidget> on State<T> {
             !lower.contains('plan') &&
             !lower.contains('por qué') &&
             !lower.contains('por que') &&
+            !lower.contains('táctica') &&
+            !lower.contains('tactica') &&
+            !lower.contains('tactics') &&
+            !lower.contains('tática') &&
+            !lower.contains('tatica') &&
+            !lower.contains('tactique') &&
+            !lower.contains('objeto') &&
+            !lower.contains('objet') &&
+            !lower.contains('item') &&
+            !lower.contains('iten') &&
+            !lower.contains('análisis') &&
+            !lower.contains('analisis') &&
+            !lower.contains('estrategia') &&
             !lower.contains('spell') &&
             !lower.contains('feitiço') &&
             !lower.contains('sort') &&
