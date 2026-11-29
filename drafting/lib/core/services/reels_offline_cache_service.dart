@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/app_config.dart';
 import 'reels_service.dart';
 
 /// Estadísticas actuales del caché offline de Reels.
@@ -134,7 +135,9 @@ class ReelsOfflineCacheService {
   }
 
   /// Verifica si el usuario tiene Drafting Pass activo (funciona 100% offline vía SharedPreferences).
+  /// Durante el lanzamiento MVP libre (`!AppConfig.enablePaymentPlans`), el acceso es gratuito.
   Future<bool> hasActivePass() async {
+    if (!AppConfig.enablePaymentPlans) return true;
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool('has_active_pass') == true ||
         prefs.getBool('is_subscribed') == true;

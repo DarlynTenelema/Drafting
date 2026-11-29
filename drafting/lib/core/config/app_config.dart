@@ -6,6 +6,11 @@
 class AppConfig {
   AppConfig._();
 
+  /// Feature flags de lanzamiento.
+  /// Cambiar a `true` cuando cada módulo esté listo para producción.
+  static const bool enableCoachChat = false;
+  static const bool enablePaymentPlans = true;
+
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://drafting-production-0963.up.railway.app',

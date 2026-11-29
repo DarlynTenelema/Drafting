@@ -34,7 +34,7 @@ func defaultDraftingPassPlans() []DraftingPassPlanDTO {
 			Name:          "Drafting Pass Mensual",
 			BillingPeriod: "monthly",
 			PriceUSD:      0.99,
-			Description:   "Coach IA Local ilimitado, Reels offline (hasta 100 videos), insignia PRO y mejoras futuras.",
+			Description:   "Videos offline (100/día), Trivia cada 3h, acceso a Impulsa tu canal e insignia PRO.",
 		},
 		{
 			ID:            models.PlanPassAnnual,
@@ -42,9 +42,86 @@ func defaultDraftingPassPlans() []DraftingPassPlanDTO {
 			BillingPeriod: "annual",
 			PriceUSD:      9.99,
 			SavingsBadge:  "Ahorra 16%",
-			Description:   "Todos los beneficios de Drafting Pass durante 12 meses al mejor precio.",
+			Description:   "Todos los beneficios PRO de Drafting Pass durante 12 meses al mejor precio.",
 		},
 	}
+}
+
+// EnsureAutoLaunchTrial activa automáticamente 1 mes (30 días) gratis de Drafting Pass
+// la primera vez que un usuario (existente o nuevo) entra a la app, sin tarjeta y sin clics.
+// Aplica control anti-abuso por cuenta y por device_id (tabla trial_devices).
+func EnsureAutoLaunchTrial(user *models.User, now time.Time) bool {
+	if user == nil || database.DB == nil {
+		return false
+	}
+	if user.HasUsedFreeTrial || user.HasActivePass(now) {
+		return false
+	}
+
+	tx := database.DB.Begin()
+	if tx.Error != nil {
+		return false
+	}
+
+	var lockedUser models.User
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", user.ID).First(&lockedUser).Error; err != nil {
+		tx.Rollback()
+		return false
+	}
+
+	if lockedUser.HasUsedFreeTrial || lockedUser.HasActivePass(now) {
+		tx.Rollback()
+		*user = lockedUser
+		return false
+	}
+
+	deviceID := strings.TrimSpace(lockedUser.DeviceID)
+	if deviceID != "" {
+		var existingDevice models.TrialDevice
+		if err := tx.Where("device_id = ?", deviceID).First(&existingDevice).Error; err == nil {
+			// Este dispositivo ya recibió el mes gratis en otra cuenta: marcar como usado para no reintentar
+			lockedUser.HasUsedFreeTrial = true
+			_ = tx.Model(&lockedUser).Update("has_used_free_trial", true).Error
+			_ = tx.Commit().Error
+			*user = lockedUser
+			return false
+		}
+	}
+
+	expiresAt := now.AddDate(0, 0, models.DraftingPassTrialDays)
+	lockedUser.PassStatus = models.PlanPassTrial
+	lockedUser.PassPlan = models.PlanPassTrial
+	lockedUser.PassExpiresAt = &expiresAt
+	lockedUser.HasUsedFreeTrial = true
+
+	if err := tx.Model(&lockedUser).Updates(map[string]interface{}{
+		"pass_status":         lockedUser.PassStatus,
+		"pass_plan":           lockedUser.PassPlan,
+		"pass_expires_at":     lockedUser.PassExpiresAt,
+		"has_used_free_trial": true,
+	}).Error; err != nil {
+		tx.Rollback()
+		return false
+	}
+
+	if deviceID != "" {
+		trialDev := models.TrialDevice{
+			DeviceID:  deviceID,
+			UserID:    lockedUser.ID,
+			CreatedAt: now,
+		}
+		if err := tx.Create(&trialDev).Error; err != nil {
+			tx.Rollback()
+			return false
+		}
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return false
+	}
+
+	*user = lockedUser
+	return true
 }
 
 func buildPassStatusPayload(user *models.User, now time.Time) map[string]interface{} {
@@ -52,16 +129,24 @@ func buildPassStatusPayload(user *models.User, now time.Time) map[string]interfa
 	daysLeft := user.PassDaysRemaining(now)
 	canStartTrial := !active && !user.HasUsedFreeTrial
 
+	var paidSubCount int64
+	if database.DB != nil {
+		database.DB.Model(&models.Transaction{}).
+			Where("user_id = ? AND type = 'subscription' AND status = 'completed'", user.ID).
+			Count(&paidSubCount)
+	}
+
 	return map[string]interface{}{
-		"has_active_pass":     active,
-		"pass_status":         user.PassStatus,
-		"pass_plan":           user.PassPlan,
-		"pass_expires_at":     user.PassExpiresAt,
-		"days_remaining":      daysLeft,
-		"has_used_free_trial": user.HasUsedFreeTrial,
-		"can_start_trial":     canStartTrial,
-		"trial_days":          models.DraftingPassTrialDays,
-		"plans":               defaultDraftingPassPlans(),
+		"has_active_pass":          active,
+		"pass_status":              user.PassStatus,
+		"pass_plan":                user.PassPlan,
+		"pass_expires_at":          user.PassExpiresAt,
+		"days_remaining":           daysLeft,
+		"has_used_free_trial":      user.HasUsedFreeTrial,
+		"can_start_trial":          canStartTrial,
+		"eligible_for_intro_offer": paidSubCount == 0,
+		"trial_days":               models.DraftingPassTrialDays,
+		"plans":                    defaultDraftingPassPlans(),
 	}
 }
 
@@ -74,6 +159,7 @@ func GetPassStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := time.Now().UTC()
+	EnsureAutoLaunchTrial(user, now)
 	if user.SyncPassStatus(now) {
 		database.DB.Model(user).Update("pass_status", user.PassStatus)
 	}

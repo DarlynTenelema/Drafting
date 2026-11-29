@@ -24,7 +24,7 @@ const (
 	TriviaRechargeInterval     = 24 * time.Hour
 	TriviaPassRechargeInterval = 3 * time.Hour
 
-	DraftingPassTrialDays = 7
+	DraftingPassTrialDays = 30
 	PlanPassNone          = "none"
 	PlanPassTrial         = "trial"
 	PlanPassMonthly       = "drafting_pass_monthly"
@@ -52,6 +52,7 @@ type User struct {
 	Bio                    string         `gorm:"type:varchar(220);default:''" json:"bio"`
 	TwitchURL              string         `gorm:"type:varchar(255);default:''" json:"twitch_url"`
 	TikTokURL              string         `gorm:"type:varchar(255);default:''" json:"tiktok_url"`
+	FacebookURL            string         `gorm:"type:varchar(255);default:''" json:"facebook_url"`
 	YouTubeURL             string         `gorm:"type:varchar(255);default:''" json:"youtube_url"`
 	InstagramURL           string         `gorm:"type:varchar(255);default:''" json:"instagram_url"`
 	KickURL                string         `gorm:"type:varchar(255);default:''" json:"kick_url"`

@@ -15,6 +15,7 @@ import '../core/services/reels_offline_cache_service.dart';
 import '../core/services/reels_service.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/utils/app_snackbar.dart';
+import '../shared/widgets/pro_badge.dart';
 import '../theme/app_theme.dart';
 import 'store_screen.dart';
 
@@ -1655,6 +1656,10 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                         ),
                       ),
                     ),
+                    if (widget.reel.creatorIsPro) ...[
+                      const SizedBox(width: 6),
+                      const ProBadge(compact: true),
+                    ],
                     const SizedBox(width: 8),
                     GestureDetector(
                       onTap: widget.onFollow,
@@ -2165,6 +2170,7 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
                         fontSize: isReply ? 12 : 13,
                       ),
                     ),
+                    if (item.isPro) const ProBadge(compact: true),
                     if (isReply && item.replyToUsername.isNotEmpty) ...[
                       const Icon(Icons.arrow_right_rounded, size: 14, color: Colors.white38),
                       Text(
@@ -3241,13 +3247,22 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
                 ),
                 if (social != null && social.username.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(
-                    '@${social.username}',
-                    style: GoogleFonts.outfit(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '@${social.username}',
+                        style: GoogleFonts.outfit(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (social.isPro) ...[
+                        const SizedBox(width: 6),
+                        const ProBadge(compact: true),
+                      ],
+                    ],
                   ),
                 ],
                 if (social != null && social.bio.isNotEmpty) ...[
@@ -3685,13 +3700,22 @@ class _CreatorProfileBottomSheetState extends State<_CreatorProfileBottomSheet> 
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            '@$username',
-            style: GoogleFonts.outfit(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '@$username',
+                style: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (social?.isPro == true || reel.creatorIsPro) ...[
+                const SizedBox(width: 8),
+                const ProBadge(),
+              ],
+            ],
           ),
           if (social != null && social.bio.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -4174,6 +4198,8 @@ class _SocialLinksRow extends StatelessWidget {
         {'label': 'Twitch', 'url': profile.twitchUrl, 'color': const Color(0xFF9146FF), 'icon': Icons.live_tv_rounded},
       if (profile.tiktokUrl.isNotEmpty)
         {'label': 'TikTok', 'url': profile.tiktokUrl, 'color': const Color(0xFFFF0050), 'icon': Icons.music_note_rounded},
+      if (profile.facebookUrl.isNotEmpty)
+        {'label': 'Facebook', 'url': profile.facebookUrl, 'color': const Color(0xFF1877F2), 'icon': Icons.public_rounded},
       if (profile.youtubeUrl.isNotEmpty)
         {'label': 'YouTube', 'url': profile.youtubeUrl, 'color': const Color(0xFFFF0000), 'icon': Icons.play_arrow_rounded},
       if (profile.kickUrl.isNotEmpty)

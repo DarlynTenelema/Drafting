@@ -18,6 +18,7 @@ import '../core/services/update_service.dart';
 import '../shared/widgets/champion_picker_sheet.dart';
 import '../shared/widgets/hextech_orb.dart';
 import '../shared/widgets/home_modals.dart';
+import '../shared/widgets/pro_badge.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tutorial_dialog.dart';
 import 'coach_chat_screen.dart';
@@ -817,7 +818,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       icon: Icons.workspace_premium_rounded,
                       iconColor: AppTheme.hextechGold,
                       title: 'Drafting Pass',
-                      subtitle: 'Suscripción PRO • 7 días gratis',
+                      subtitle: AppConfig.enablePaymentPlans
+                          ? 'Suscripción PRO • Desde \$0.25/mes'
+                          : 'Se establecerá pronto • MVP gratuito',
+                      badge: AppConfig.enablePaymentPlans ? null : 'PRONTO',
+                      badgeColor: AppTheme.hextechGold,
                       onTap: () {
                         Navigator.of(context).pop();
                         _openStoreScreen();
@@ -825,12 +830,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 6),
 
-                    // 4. Impulsa tu Canal (ex Donaciones)
+                    // 4. Impulsa tu Canal (Exclusivo PRO)
                     _buildDrawerItem(
                       icon: Icons.rocket_launch_rounded,
                       iconColor: AppTheme.hextechPink,
                       title: 'Impulsa tu Canal',
-                      subtitle: 'Destaca tu TikTok, Twitch o Kick (\$0.99)',
+                      subtitle: 'Conecta tus redes • Exclusivo PRO',
+                      badge: 'PRO',
+                      badgeColor: AppTheme.hextechGold,
                       onTap: () {
                         Navigator.of(context).pop();
                         _openPromoteChannelScreen();
@@ -928,15 +935,25 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (_user.userName != null && _user.userName!.isNotEmpty)
-                                Text(
-                                  _user.userName!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        _user.userName!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.outfit(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_user.hasActivePass || _user.isSubscribed) ...[
+                                      const SizedBox(width: 6),
+                                      const ProBadge(compact: true),
+                                    ],
+                                  ],
                                 ),
                               Text(
                                 _user.userEmail ?? 'invocador@riot.com',
@@ -1255,7 +1272,9 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
           backgroundColor: AppTheme.darkScaffold,
           extendBody: false,
           body: IndexedStack(
-            index: _currentTab,
+            index: AppConfig.enableCoachChat
+                ? _currentTab
+                : _currentTab.clamp(0, 2),
             children: [
               _buildPrioritizedTab(
                 0,
@@ -1287,14 +1306,15 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                   },
                 ),
               ),
-              _buildPrioritizedTab(
-                3,
-                () => CoachChatScreen(
-                  userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                      ? _user.userName!
-                      : 'Invocador',
+              if (AppConfig.enableCoachChat)
+                _buildPrioritizedTab(
+                  3,
+                  () => CoachChatScreen(
+                    userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                        ? _user.userName!
+                        : 'Invocador',
+                  ),
                 ),
-              ),
             ],
           ),
           bottomNavigationBar: _buildBottomNav(),
@@ -2035,12 +2055,13 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                 activeColor: AppTheme.hextechEmerald,
                 tooltip: 'Game 2D',
               ),
-              _buildNavItem(
-                index: 3,
-                icon: Icons.auto_awesome,
-                activeColor: AppTheme.hextechPurple,
-                tooltip: 'Aureon',
-              ),
+              if (AppConfig.enableCoachChat)
+                _buildNavItem(
+                  index: 3,
+                  icon: Icons.auto_awesome,
+                  activeColor: AppTheme.hextechPurple,
+                  tooltip: 'Aureon',
+                ),
             ],
           ),
         ),

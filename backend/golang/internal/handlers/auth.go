@@ -135,6 +135,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	EnsureAutoLaunchTrial(user, now)
 	if user.SyncPassStatus(now) {
 		database.DB.Model(user).Update("pass_status", user.PassStatus)
 	}
@@ -165,6 +166,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		"bio":                      user.Bio,
 		"twitch_url":               user.TwitchURL,
 		"tiktok_url":               user.TikTokURL,
+		"facebook_url":             user.FacebookURL,
 		"youtube_url":              user.YouTubeURL,
 		"instagram_url":            user.InstagramURL,
 		"kick_url":                 user.KickURL,
@@ -199,7 +201,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		"aureon_purchased":         user.AureonPurchased,
 		"aureon_ads_today":         user.AureonAdsToday,
 		"aureon_ads_remaining":     user.RemainingAdsForModel(models.ModelAureon, today),
-		"subscription_plan":        "none",
+		"subscription_plan":        user.SubscriptionPlan,
 		"has_purchased_starter":    user.HasPurchasedStarter,
 		"daily_transferred_today":  user.DailyTransferredToday,
 		"remaining_transfer_today": remainingTransfer,
@@ -219,6 +221,7 @@ type UpdateProfileRequest struct {
 	Bio          *string `json:"bio,omitempty"`
 	TwitchURL    *string `json:"twitch_url,omitempty"`
 	TikTokURL    *string `json:"tiktok_url,omitempty"`
+	FacebookURL  *string `json:"facebook_url,omitempty"`
 	YouTubeURL   *string `json:"youtube_url,omitempty"`
 	InstagramURL *string `json:"instagram_url,omitempty"`
 	KickURL      *string `json:"kick_url,omitempty"`
@@ -294,6 +297,17 @@ func UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		user.Bio = cleanBio
 	}
 
+	wantsSocialLink := (req.TwitchURL != nil && strings.TrimSpace(*req.TwitchURL) != "") ||
+		(req.TikTokURL != nil && strings.TrimSpace(*req.TikTokURL) != "") ||
+		(req.FacebookURL != nil && strings.TrimSpace(*req.FacebookURL) != "") ||
+		(req.YouTubeURL != nil && strings.TrimSpace(*req.YouTubeURL) != "") ||
+		(req.InstagramURL != nil && strings.TrimSpace(*req.InstagramURL) != "") ||
+		(req.KickURL != nil && strings.TrimSpace(*req.KickURL) != "")
+	if wantsSocialLink && !user.HasActivePass(time.Now().UTC()) {
+		http.Error(w, `{"error":"Impulsa tu canal es exclusivo para usuarios con Drafting Pass PRO activo."}`, http.StatusForbidden)
+		return
+	}
+
 	if req.TwitchURL != nil {
 		u, err := validateSocialURL(*req.TwitchURL, []string{"twitch.tv"})
 		if err != nil {
@@ -309,6 +323,14 @@ func UpdateProfile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		user.TikTokURL = u
+	}
+	if req.FacebookURL != nil {
+		u, err := validateSocialURL(*req.FacebookURL, []string{"facebook.com", "fb.com", "fb.gg"})
+		if err != nil {
+			http.Error(w, `{"error":"Link de Facebook inválido (debe ser de facebook.com, fb.com o fb.gg)"}`, http.StatusBadRequest)
+			return
+		}
+		user.FacebookURL = u
 	}
 	if req.YouTubeURL != nil {
 		u, err := validateSocialURL(*req.YouTubeURL, []string{"youtube.com", "youtu.be"})
@@ -348,6 +370,7 @@ func UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		"bio":           user.Bio,
 		"twitch_url":    user.TwitchURL,
 		"tiktok_url":    user.TikTokURL,
+		"facebook_url":  user.FacebookURL,
 		"youtube_url":   user.YouTubeURL,
 		"instagram_url": user.InstagramURL,
 		"kick_url":      user.KickURL,

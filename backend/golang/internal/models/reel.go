@@ -61,6 +61,7 @@ type Reel struct {
 	IsFollowing           bool   `gorm:"-" json:"is_following"`
 	CreatorUsername       string `gorm:"-" json:"creator_username,omitempty"`
 	CreatorAvatar         string `gorm:"-" json:"creator_avatar,omitempty"`
+	CreatorIsPro          bool   `gorm:"-" json:"creator_is_pro"`
 	CreatorFollowersCount int64  `gorm:"-" json:"creator_followers_count"`
 }
 
@@ -96,6 +97,7 @@ type ReelComment struct {
 	// Campos virtuales
 	Username   string `gorm:"-" json:"username"`
 	ProfilePic string `gorm:"-" json:"profile_pic"`
+	IsPro      bool   `gorm:"-" json:"is_pro"`
 }
 
 // ReelCommentReport registra denuncias de usuarios sobre comentarios ofensivos o discriminatorios

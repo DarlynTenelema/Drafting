@@ -110,11 +110,27 @@ func VerifyProductPurchase(ctx context.Context, packageName, productID, purchase
 	return purchase.OrderId, nil
 }
 
+// SubscriptionVerification contiene el OrderID y la fecha real de vencimiento devuelta por Google Play.
+type SubscriptionVerification struct {
+	OrderID    string
+	ExpiryTime *time.Time
+}
+
 // VerifySubscriptionPurchase valida una suscripción contra Google Play Developer API.
 func VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID, purchaseToken string) (string, error) {
+	res, err := VerifySubscriptionPurchaseDetails(ctx, packageName, subscriptionID, purchaseToken)
+	if err != nil {
+		return "", err
+	}
+	return res.OrderID, nil
+}
+
+// VerifySubscriptionPurchaseDetails valida una suscripción contra Google Play Developer API
+// y retorna tanto el OrderID oficial como el ExpiryTime real del ciclo vigente.
+func VerifySubscriptionPurchaseDetails(ctx context.Context, packageName, subscriptionID, purchaseToken string) (SubscriptionVerification, error) {
 	mode := VerificationMode()
 	if mode == "off" {
-		return "", nil
+		return SubscriptionVerification{}, nil
 	}
 
 	pkg := strings.TrimSpace(packageName)
@@ -125,9 +141,9 @@ func VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID
 		err := fmt.Errorf("purchase_token requerido para verificación de suscripción con Google Play")
 		if mode == "audit" {
 			slog.Warn("[PlayVerify:AUDIT] Suscripción sin purchase_token", "subscription_id", subscriptionID, "package", pkg)
-			return "", nil
+			return SubscriptionVerification{}, nil
 		}
-		return "", err
+		return SubscriptionVerification{}, err
 	}
 
 	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -137,9 +153,9 @@ func VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID
 	if err != nil {
 		if mode == "audit" {
 			slog.Warn("[PlayVerify:AUDIT] No se pudo inicializar cliente AndroidPublisher", "error", err)
-			return "", nil
+			return SubscriptionVerification{}, nil
 		}
-		return "", fmt.Errorf("error inicializando verificación de Google Play: %w", err)
+		return SubscriptionVerification{}, fmt.Errorf("error inicializando verificación de Google Play: %w", err)
 	}
 
 	sub, err := svc.Purchases.Subscriptionsv2.Get(pkg, purchaseToken).Context(verifyCtx).Do()
@@ -147,14 +163,20 @@ func VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID
 		if mode == "audit" {
 			slog.Warn("[PlayVerify:AUDIT] Error consultando suscripción en Google Play",
 				"subscription_id", subscriptionID, "package", pkg, "error", err)
-			return "", nil
+			return SubscriptionVerification{}, nil
 		}
-		return "", fmt.Errorf("no se pudo verificar la suscripción en Google Play")
+		return SubscriptionVerification{}, fmt.Errorf("no se pudo verificar la suscripción en Google Play")
 	}
 
-	latestOrderID := ""
+	result := SubscriptionVerification{}
 	if len(sub.LineItems) > 0 && sub.LineItems[0] != nil {
-		latestOrderID = sub.LineItems[0].LatestSuccessfulOrderId
+		result.OrderID = sub.LineItems[0].LatestSuccessfulOrderId
+		if rawExp := strings.TrimSpace(sub.LineItems[0].ExpiryTime); rawExp != "" {
+			if parsed, parseErr := time.Parse(time.RFC3339, rawExp); parseErr == nil {
+				utc := parsed.UTC()
+				result.ExpiryTime = &utc
+			}
+		}
 	}
 
 	activeStates := sub.SubscriptionState == "SUBSCRIPTION_STATE_ACTIVE" ||
@@ -162,13 +184,13 @@ func VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID
 	if !activeStates {
 		if mode == "audit" {
 			slog.Warn("[PlayVerify:AUDIT] Suscripción no activa",
-				"subscription_id", subscriptionID, "state", sub.SubscriptionState, "order_id", latestOrderID)
-			return latestOrderID, nil
+				"subscription_id", subscriptionID, "state", sub.SubscriptionState, "order_id", result.OrderID)
+			return result, nil
 		}
-		return "", fmt.Errorf("la suscripción no se encuentra activa en Google Play (estado=%s)", sub.SubscriptionState)
+		return SubscriptionVerification{}, fmt.Errorf("la suscripción no se encuentra activa en Google Play (estado=%s)", sub.SubscriptionState)
 	}
 
 	slog.Info("[PlayVerify] Suscripción verificada con Google Play",
-		"mode", mode, "subscription_id", subscriptionID, "state", sub.SubscriptionState, "order_id", latestOrderID)
-	return latestOrderID, nil
+		"mode", mode, "subscription_id", subscriptionID, "state", sub.SubscriptionState, "order_id", result.OrderID)
+	return result, nil
 }

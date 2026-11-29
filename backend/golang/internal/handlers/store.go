@@ -132,7 +132,7 @@ var AvailableSubscriptions = map[string]SubscriptionConfig{
 		PriceUSD:        0.99,
 		QueriesPerMonth: 0,
 		Tag:             "Mensual",
-		Description:     "Coach IA Local ilimitado + Reels offline + Recarga de Trivia en 3h (en vez de 24h) + Insignia PRO.",
+		Description:     "Videos offline (100/día) + Recarga de Trivia cada 3h + Acceso a Impulsa tu canal + Insignia PRO.",
 	},
 	models.PlanPassAnnual: {
 		ID:              models.PlanPassAnnual,
@@ -140,7 +140,7 @@ var AvailableSubscriptions = map[string]SubscriptionConfig{
 		PriceUSD:        9.99,
 		QueriesPerMonth: 0,
 		Tag:             "Ahorra 16%",
-		Description:     "Todos los beneficios de Drafting Pass (incluyendo recarga de Trivia cada 3h) durante 12 meses al mejor precio.",
+		Description:     "Todos los beneficios PRO de Drafting Pass durante 12 meses al mejor precio.",
 	},
 	"sub_plus": {
 		ID:              "sub_plus",
@@ -421,10 +421,11 @@ func GetStoreCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	hasPass := user.HasActivePass(now)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"has_purchased_starter":    user.HasPurchasedStarter,
-		"is_subscribed":            false,
-		"subscription_plan":        "none",
+		"is_subscribed":            hasPass,
+		"subscription_plan":        user.PassPlan,
 		"subscription_queries":     user.SubscriptionQueries,
 		"purchased_queries":        user.PurchasedQueries,
 		"gift_queries":             user.GiftQueries,
@@ -734,14 +735,18 @@ func Subscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verificación contra Google Play Developer API (controlada por GOOGLE_PLAY_VERIFICATION_ENABLED)
+	var verifiedExpiry *time.Time
 	if provider == "google_play" {
-		verifiedOrderID, verifyErr := playstore.VerifySubscriptionPurchase(r.Context(), req.PackageName, plan.ID, purchaseToken)
+		verifyRes, verifyErr := playstore.VerifySubscriptionPurchaseDetails(r.Context(), req.PackageName, plan.ID, purchaseToken)
 		if verifyErr != nil {
 			http.Error(w, verifyErr.Error(), http.StatusBadRequest)
 			return
 		}
-		if verifiedOrderID != "" {
-			txID = verifiedOrderID
+		if verifyRes.OrderID != "" {
+			txID = verifyRes.OrderID
+		}
+		if verifyRes.ExpiryTime != nil && verifyRes.ExpiryTime.After(time.Now().UTC()) {
+			verifiedExpiry = verifyRes.ExpiryTime
 		}
 	}
 
@@ -785,9 +790,11 @@ func Subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Calcular fecha de vencimiento (1 año para plan anual, 1 mes para mensual)
+	// Calcular fecha de vencimiento (usar ExpiryTime oficial de Google Play si está disponible)
 	var expiryDate time.Time
-	if plan.ID == models.PlanPassAnnual {
+	if verifiedExpiry != nil {
+		expiryDate = verifiedExpiry.UTC()
+	} else if plan.ID == models.PlanPassAnnual {
 		expiryDate = time.Now().UTC().AddDate(1, 0, 0)
 	} else {
 		expiryDate = time.Now().UTC().AddDate(0, 1, 0)
@@ -850,15 +857,24 @@ func Subscribe(w http.ResponseWriter, r *http.Request) {
 
 	*user = lockedUser
 
+	subMsg := fmt.Sprintf("¡Bienvenido a %s! Tu suscripción PRO ya está activa.", plan.Name)
+	if plan.QueriesPerMonth > 0 {
+		subMsg = fmt.Sprintf("¡Suscripción al %s activada! Tienes +%d consultas para este mes.", plan.Name, plan.QueriesPerMonth)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":              true,
 		"already_processed":    false,
-		"message":              fmt.Sprintf("¡Suscripción al %s activada! Tienes +%d consultas para este mes.", plan.Name, plan.QueriesPerMonth),
+		"message":              subMsg,
 		"queries_added":        plan.QueriesPerMonth,
 		"subscription_plan":    lockedUser.SubscriptionPlan,
 		"subscription_queries": lockedUser.SubscriptionQueries,
 		"subscription_ends_at": lockedUser.SubscriptionEndsAt,
+		"has_active_pass":      true,
+		"pass_status":          lockedUser.PassStatus,
+		"pass_plan":            lockedUser.PassPlan,
+		"pass_expires_at":      lockedUser.PassExpiresAt,
 		"available_queries":    lockedUser.AvailableQueries,
 	})
 }

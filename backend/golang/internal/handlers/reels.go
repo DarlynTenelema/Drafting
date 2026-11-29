@@ -304,6 +304,7 @@ func GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 				reels[i].IsBoosted = reels[i].BoostedUntil != nil && nowUTC.Before(reels[i].BoostedUntil.UTC())
 				reels[i].CreatorUsername = reels[i].Creator.Username
 				reels[i].CreatorAvatar = reels[i].Creator.ProfilePic
+				reels[i].CreatorIsPro = reels[i].Creator.HasActivePass(nowUTC)
 				reels[i].CreatorFollowersCount = followersMap[reels[i].CreatorID]
 				if reels[i].Orientation == "" {
 					reels[i].Orientation = detectVideoOrientation(reels[i].Width, reels[i].Height, "")
@@ -412,6 +413,7 @@ func GetReelByID(w http.ResponseWriter, r *http.Request) {
 	}
 	reel.CreatorUsername = reel.Creator.Username
 	reel.CreatorAvatar = reel.Creator.ProfilePic
+	reel.CreatorIsPro = reel.Creator.HasActivePass(time.Now().UTC())
 	if reel.Orientation == "" {
 		reel.Orientation = detectVideoOrientation(reel.Width, reel.Height, "")
 	}
@@ -699,6 +701,7 @@ func CreateReel(w http.ResponseWriter, r *http.Request) {
 	resolveReelMediaURLs(&reel)
 	reel.CreatorUsername = user.Username
 	reel.CreatorAvatar = user.ProfilePic
+	reel.CreatorIsPro = user.HasActivePass(time.Now().UTC())
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(reel)
@@ -1373,9 +1376,11 @@ func GetReelComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	nowUTC := time.Now().UTC()
 	for i := range comments {
 		comments[i].Username = comments[i].User.Username
 		comments[i].ProfilePic = comments[i].User.ProfilePic
+		comments[i].IsPro = comments[i].User.HasActivePass(nowUTC)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -1469,6 +1474,7 @@ func CreateReelComment(w http.ResponseWriter, r *http.Request) {
 
 	comment.Username = user.Username
 	comment.ProfilePic = user.ProfilePic
+	comment.IsPro = user.HasActivePass(time.Now().UTC())
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(comment)
@@ -1710,10 +1716,12 @@ func GetMyUploadedReels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	userIsPro := user.HasActivePass(time.Now().UTC())
 	for i := range reels {
 		resolveReelMediaURLs(&reels[i])
 		reels[i].CreatorUsername = user.Username
 		reels[i].CreatorAvatar = user.ProfilePic
+		reels[i].CreatorIsPro = userIsPro
 		if reels[i].Orientation == "" {
 			reels[i].Orientation = detectVideoOrientation(reels[i].Width, reels[i].Height, "")
 		}
@@ -1753,9 +1761,11 @@ func GetMyUploadedReels(w http.ResponseWriter, r *http.Request) {
 			"bio":           user.Bio,
 			"twitch_url":    user.TwitchURL,
 			"tiktok_url":    user.TikTokURL,
+			"facebook_url":  user.FacebookURL,
 			"youtube_url":   user.YouTubeURL,
 			"instagram_url": user.InstagramURL,
 			"kick_url":      user.KickURL,
+			"is_pro":        userIsPro,
 		},
 		"stats": stats,
 		"reels": reels,
@@ -1784,11 +1794,13 @@ func GetMyLikedReels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	nowLiked := time.Now().UTC()
 	for i := range reels {
 		resolveReelMediaURLs(&reels[i])
 		reels[i].HasLiked = true
 		reels[i].CreatorUsername = reels[i].Creator.Username
 		reels[i].CreatorAvatar = reels[i].Creator.ProfilePic
+		reels[i].CreatorIsPro = reels[i].Creator.HasActivePass(nowLiked)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -1819,11 +1831,13 @@ func GetMySavedReels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	nowSaved := time.Now().UTC()
 	for i := range reels {
 		resolveReelMediaURLs(&reels[i])
 		reels[i].HasSaved = true
 		reels[i].CreatorUsername = reels[i].Creator.Username
 		reels[i].CreatorAvatar = reels[i].Creator.ProfilePic
+		reels[i].CreatorIsPro = reels[i].Creator.HasActivePass(nowSaved)
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -1842,7 +1856,7 @@ func GetUserReelsProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetUser models.User
-	if err := database.DB.Select("id, username, profile_pic, bio, twitch_url, tiktok_url, youtube_url, instagram_url, kick_url, created_at").First(&targetUser, "id = ?", targetUserID).Error; err != nil {
+	if err := database.DB.Select("id, username, profile_pic, bio, twitch_url, tiktok_url, facebook_url, youtube_url, instagram_url, kick_url, pass_status, pass_expires_at, subscription_plan, subscription_ends_at, created_at").First(&targetUser, "id = ?", targetUserID).Error; err != nil {
 		http.Error(w, `{"error":"Usuario no encontrado"}`, http.StatusNotFound)
 		return
 	}
@@ -1884,10 +1898,12 @@ func GetUserReelsProfile(w http.ResponseWriter, r *http.Request) {
 		isFollowing = cnt > 0
 	}
 
+	targetIsPro := targetUser.HasActivePass(time.Now().UTC())
 	for i := range reels {
 		resolveReelMediaURLs(&reels[i])
 		reels[i].CreatorUsername = targetUser.Username
 		reels[i].CreatorAvatar = targetUser.ProfilePic
+		reels[i].CreatorIsPro = targetIsPro
 		reels[i].CreatorFollowersCount = followersCount
 		reels[i].IsFollowing = isFollowing
 		if reels[i].Orientation == "" {
@@ -1912,9 +1928,11 @@ func GetUserReelsProfile(w http.ResponseWriter, r *http.Request) {
 			"bio":           targetUser.Bio,
 			"twitch_url":    targetUser.TwitchURL,
 			"tiktok_url":    targetUser.TikTokURL,
+			"facebook_url":  targetUser.FacebookURL,
 			"youtube_url":   targetUser.YouTubeURL,
 			"instagram_url": targetUser.InstagramURL,
 			"kick_url":      targetUser.KickURL,
+			"is_pro":        targetIsPro,
 			"is_following":  isFollowing,
 		},
 		"stats": stats,

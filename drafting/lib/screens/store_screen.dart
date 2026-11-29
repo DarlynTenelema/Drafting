@@ -5,16 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/config/app_config.dart';
 import '../core/services/api_client.dart';
 import '../core/services/iap_service.dart';
-import '../core/services/session_service.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/utils/app_snackbar.dart';
 import '../theme/app_theme.dart';
 
 /// Pantalla de Suscripción Drafting Pass (estilo Google One).
-/// - Muestra únicamente Drafting Pass: Mensual ($0.99/mes) y Anual ($9.99/año - Ahorra 16%).
-/// - Incluye botón "Probar 7 días gratis (sin tarjeta)" conectado a POST /api/v1/pass/start-trial.
+/// - Muestra Drafting Pass: Mensual ($0.25 primer mes por única vez -> $0.99/mes)
+///   y Anual ($9.99/año - Ahorra 16%).
+/// - El mes gratis de bienvenida (30 días) se activa automáticamente al entrar a la app.
 /// - Conecta Google Play Billing (drafting_pass_monthly / drafting_pass_annual).
 class StoreScreen extends StatefulWidget {
   final VoidCallback onDataChanged;
@@ -34,15 +35,13 @@ class _StoreScreenState extends State<StoreScreen>
     with LocalizedStateMixin<StoreScreen> {
   bool _isLoading = true;
   bool _isAnnual = false;
-  bool _isStartingTrial = false;
   bool _isPurchasing = false;
 
   bool _hasActivePass = false;
   String _passStatus = 'none'; // none | trial | active | expired
   String _passPlan = 'none';
   int _daysRemaining = 0;
-  bool _hasUsedFreeTrial = false;
-  bool _canStartTrial = true;
+  bool _eligibleForIntroOffer = true;
 
   StreamSubscription<IapPurchaseResult>? _iapSub;
 
@@ -78,7 +77,7 @@ class _StoreScreenState extends State<StoreScreen>
         if (!result.alreadyProcessed && result.isSubscription) {
           _showActivationDialog(
             title: '¡Bienvenido a Drafting Pass!',
-            subtitle: 'Tu suscripción PRO está activa. Ya disfrutas Coach IA Local, Reels sin conexión y recarga de Trivia cada 3 horas.',
+            subtitle: 'Tu suscripción PRO está activa. Ya disfrutas Videos offline (100/día), recarga de Trivia cada 3 horas, acceso a Impulsa tu canal y tu Insignia PRO.',
           );
         } else if (result.message != null && result.message!.isNotEmpty) {
           AppSnackBar.showSuccess(context, result.message!);
@@ -104,7 +103,7 @@ class _StoreScreenState extends State<StoreScreen>
         final String plan = (data['pass_plan'] ?? 'none').toString();
         final int days = (data['days_remaining'] as num?)?.toInt() ?? 0;
         final bool usedTrial = data['has_used_free_trial'] == true;
-        final bool canTrial = data['can_start_trial'] == true;
+        final bool eligibleIntro = data['eligible_for_intro_offer'] != false;
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('has_active_pass', active);
@@ -120,8 +119,7 @@ class _StoreScreenState extends State<StoreScreen>
             _passStatus = status;
             _passPlan = plan;
             _daysRemaining = days;
-            _hasUsedFreeTrial = usedTrial;
-            _canStartTrial = canTrial;
+            _eligibleForIntroOffer = eligibleIntro;
             _isLoading = false;
           });
         }
@@ -134,51 +132,9 @@ class _StoreScreenState extends State<StoreScreen>
     }
   }
 
-  Future<void> _startFreeTrial() async {
-    if (_isStartingTrial || _isPurchasing) return;
-    setState(() => _isStartingTrial = true);
-    HapticFeedback.mediumImpact();
-
-    try {
-      final deviceId = await SessionService.getDeviceId();
-      final res = await ApiClient.post(
-        '/api/v1/pass/start-trial',
-        authenticated: true,
-        body: {'device_id': deviceId},
-      );
-
-      final Map<String, dynamic> data =
-          res.body.isNotEmpty ? (jsonDecode(res.body) as Map<String, dynamic>) : {};
-
-      if (res.statusCode == 200 && data['success'] == true) {
-        await _fetchPassStatus(silent: true);
-        widget.onDataChanged();
-        if (mounted) {
-          HapticFeedback.heavyImpact();
-          _showActivationDialog(
-            title: '¡Prueba de 7 días activada!',
-            subtitle:
-                'Disfruta Drafting Pass completamente gratis y sin tarjeta. Si te encanta, podrás activar tu plan cuando quieras.',
-          );
-        }
-      } else {
-        final msg = (data['message'] ?? 'No se pudo activar la prueba gratuita.').toString();
-        await _fetchPassStatus(silent: true);
-        if (mounted) {
-          AppSnackBar.showError(context, msg);
-        }
-      }
-    } catch (_) {
-      if (mounted) {
-        AppSnackBar.showError(context, 'Error de conexión al activar la prueba gratuita.');
-      }
-    } finally {
-      if (mounted) setState(() => _isStartingTrial = false);
-    }
-  }
-
   Future<void> _subscribeSelectedPlan() async {
-    if (_isPurchasing || _isStartingTrial) return;
+    if (!AppConfig.enablePaymentPlans) return;
+    if (_isPurchasing) return;
     final planId = _isAnnual
         ? InAppPurchaseService.draftingPassAnnual
         : InAppPurchaseService.draftingPassMonthly;
@@ -267,7 +223,7 @@ class _StoreScreenState extends State<StoreScreen>
   String _planDisplayName(String planId) {
     switch (planId) {
       case 'trial':
-        return 'Prueba Gratis (7 días)';
+        return 'Mes Gratis de Bienvenida';
       case InAppPurchaseService.draftingPassAnnual:
         return 'Plan Anual';
       case InAppPurchaseService.draftingPassMonthly:
@@ -280,10 +236,21 @@ class _StoreScreenState extends State<StoreScreen>
   @override
   Widget build(BuildContext context) {
     final iap = InAppPurchaseService.instance;
-    final String monthlyPrice = iap.getDisplayPrice(
+    final monthlyOffer = iap.getSubscriptionOfferInfo(
       InAppPurchaseService.draftingPassMonthly,
-      '\$0.99',
     );
+    final bool showMonthlyIntro =
+        monthlyOffer != null ? monthlyOffer.hasIntroOffer : _eligibleForIntroOffer;
+    final String monthlyRegularPrice =
+        monthlyOffer != null && monthlyOffer.regularPrice.isNotEmpty
+            ? monthlyOffer.regularPrice
+            : '\$0.99';
+    final String monthlyIntroPrice =
+        monthlyOffer != null && monthlyOffer.introPrice.isNotEmpty
+            ? monthlyOffer.introPrice
+            : '\$0.25';
+    final String monthlyPrice =
+        showMonthlyIntro ? monthlyIntroPrice : monthlyRegularPrice;
     final String annualPrice = iap.getDisplayPrice(
       InAppPurchaseService.draftingPassAnnual,
       '\$9.99',
@@ -315,17 +282,22 @@ class _StoreScreenState extends State<StoreScreen>
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.restore_rounded, color: Colors.white70),
+            icon: Icon(
+              Icons.restore_rounded,
+              color: AppConfig.enablePaymentPlans ? Colors.white70 : Colors.white24,
+            ),
             tooltip: tr('st_restore_tooltip'),
-            onPressed: () async {
-              AppSnackBar.showInfo(
-                context,
-                tr('st_restoring_snack'),
-                hideCurrent: false,
-                icon: null,
-              );
-              await InAppPurchaseService.instance.restorePurchases();
-            },
+            onPressed: !AppConfig.enablePaymentPlans
+                ? null
+                : () async {
+                    AppSnackBar.showInfo(
+                      context,
+                      tr('st_restoring_snack'),
+                      hideCurrent: false,
+                      icon: null,
+                    );
+                    await InAppPurchaseService.instance.restorePurchases();
+                  },
           ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
@@ -344,6 +316,10 @@ class _StoreScreenState extends State<StoreScreen>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 48),
                 children: [
+                  if (!AppConfig.enablePaymentPlans) ...[
+                    _buildComingSoonBanner(),
+                    const SizedBox(height: 18),
+                  ],
                   if (_hasActivePass) ...[
                     _buildActivePassBanner(),
                     const SizedBox(height: 18),
@@ -455,6 +431,22 @@ class _StoreScreenState extends State<StoreScreen>
                                     color: AppTheme.hextechEmerald,
                                   ),
                                 ),
+                              )
+                            else if (showMonthlyIntro)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.hextechEmerald.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'PRIMER MES',
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.hextechEmerald,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -468,169 +460,136 @@ class _StoreScreenState extends State<StoreScreen>
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              activePrice,
-                              style: GoogleFonts.outfit(
-                                fontSize: 34,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              activeSuffix,
-                              style: GoogleFonts.inter(
-                                fontSize: 14,
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-
-                        // Botón principal: Prueba 7 días gratis sin tarjeta (si elegible) o Suscribirse
-                        if (_canStartTrial) ...[
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton.icon(
-                              onPressed: _isStartingTrial ? null : _startFreeTrial,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.hextechCyan,
-                                foregroundColor: Colors.black,
-                                disabledBackgroundColor: Colors.white12,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              icon: _isStartingTrial
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: Colors.black,
-                                      ),
-                                    )
-                                  : const Icon(Icons.auto_awesome_rounded, size: 20),
-                              label: Text(
-                                _isStartingTrial
-                                    ? 'Activando prueba...'
-                                    : 'Probar 7 días gratis (sin tarjeta)',
-                                style: GoogleFonts.outfit(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                ),
-                              ),
+                        if (!_isAnnual && showMonthlyIntro) ...[
+                          Text(
+                            monthlyRegularPrice,
+                            style: GoogleFonts.outfit(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white54,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: Colors.white54,
+                              decorationThickness: 1.8,
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 44,
-                            child: OutlinedButton(
-                              onPressed: _isPurchasing ? null : _subscribeSelectedPlan,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                          const SizedBox(height: 2),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                monthlyIntroPrice,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppTheme.hextechEmerald,
                                 ),
                               ),
-                              child: _isPurchasing
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(
-                                      'O activar ahora ($activePrice $activeSuffix)',
-                                      style: GoogleFonts.outfit(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13.5,
-                                      ),
-                                    ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'al mes',
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.hextechEmerald,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'por 1 mes, después $monthlyRegularPrice al mes',
+                            style: GoogleFonts.inter(
+                              fontSize: 12.5,
+                              color: Colors.white70,
                             ),
                           ),
                         ] else ...[
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton(
-                              onPressed: _isPurchasing ? null : _subscribeSelectedPlan,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.hextechCyan,
-                                foregroundColor: Colors.black,
-                                disabledBackgroundColor: Colors.white12,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                activePrice,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
                                 ),
                               ),
-                              child: _isPurchasing
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: Colors.black,
-                                      ),
-                                    )
-                                  : Text(
-                                      _hasActivePass && _passStatus == 'trial'
-                                          ? 'Activar Drafting Pass ($activePrice $activeSuffix)'
-                                          : 'Obtener Drafting Pass ($activePrice $activeSuffix)',
-                                      style: GoogleFonts.outfit(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                            ),
+                              const SizedBox(width: 6),
+                              Text(
+                                activeSuffix,
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
+                        const SizedBox(height: 18),
+
+                        // Botón principal de suscripción estilo Google One
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: (!AppConfig.enablePaymentPlans || _isPurchasing)
+                                ? null
+                                : _subscribeSelectedPlan,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.hextechCyan,
+                              foregroundColor: Colors.black,
+                              disabledBackgroundColor: Colors.white12,
+                              disabledForegroundColor: Colors.white38,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _isPurchasing
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.black,
+                                    ),
+                                  )
+                                : Text(
+                                    !AppConfig.enablePaymentPlans
+                                        ? 'Se establecerá pronto'
+                                        : 'Obtener Drafting Pass ($activePrice $activeSuffix)',
+                                    style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                          ),
+                        ),
 
                         const SizedBox(height: 22),
                         const Divider(color: Colors.white12),
                         const SizedBox(height: 16),
 
                         _buildSectionLabel(
-                          icon: Icons.psychology_alt_rounded,
-                          color: AppTheme.hextechCyan,
-                          label: 'Coach IA Local (100% en tu dispositivo)',
-                        ),
-                        const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Chat táctico ilimitado con IA local para subir de rango',
-                        ),
-                        _buildBenefitRow(
-                          'Consejos personalizados de fase de líneas, builds y teamfights',
-                        ),
-
-                        const SizedBox(height: 14),
-                        _buildSectionLabel(
                           icon: Icons.offline_pin_rounded,
                           color: AppTheme.hextechEmerald,
-                          label: 'Reels & Experiencia Sin Conexión',
+                          label: 'Videos Offline (100/día)',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
-                          'Videos sin conexión: caché inteligente de hasta 100 videos recientes',
+                          'Guarda hasta 100 videos recientes al día para ver Reels sin conexión',
                         ),
                         _buildBenefitRow(
-                          'Rotación automática que protege el espacio de tu teléfono',
+                          'Rotación automática inteligente que protege el espacio de tu teléfono',
                         ),
 
                         const SizedBox(height: 14),
                         _buildSectionLabel(
                           icon: Icons.bolt_rounded,
                           color: const Color(0xFFFB923C),
-                          label: 'Trivia Acelerada (Recarga en 3h)',
+                          label: 'Trivia Acelerada (24h → 3h)',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
@@ -642,31 +601,105 @@ class _StoreScreenState extends State<StoreScreen>
 
                         const SizedBox(height: 14),
                         _buildSectionLabel(
-                          icon: Icons.workspace_premium_rounded,
-                          color: AppTheme.hextechGold,
-                          label: 'Estatus & Evolución Continua',
+                          icon: Icons.rocket_launch_rounded,
+                          color: AppTheme.hextechPink,
+                          label: 'Acceso a "Impulsa tu Canal"',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
-                          'Insignia PRO destacada junto a tu nombre en la comunidad',
+                          'Conecta tus enlaces de Twitch, TikTok, Facebook, Kick y YouTube en tu perfil',
                         ),
                         _buildBenefitRow(
-                          'Acceso automático a todas las nuevas funciones que agreguemos al Pass',
+                          'Lleva tráfico real desde la comunidad de Drafting directo a tus canales',
+                        ),
+
+                        const SizedBox(height: 14),
+                        _buildSectionLabel(
+                          icon: Icons.workspace_premium_rounded,
+                          color: AppTheme.hextechGold,
+                          label: 'Insignia PRO & Evolución Continua',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBenefitRow(
+                          'Insignia dorada PRO destacada junto a tu nombre en tu perfil, Reels y comentarios',
+                        ),
+                        _buildBenefitRow(
+                          'Acceso automático a las próximas funciones PRO que agreguemos al Pass',
                         ),
                       ],
                     ),
                   ),
 
                   const SizedBox(height: 18),
-                  if (_hasUsedFreeTrial && !_hasActivePass)
-                    Text(
-                      'Tu cuenta ya utilizó la prueba gratuita de 7 días. Puedes suscribirte en cualquier momento y cancelar cuando quieras desde Google Play.',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
-                    ),
+                  Text(
+                    'Puedes cancelar o gestionar tu suscripción en cualquier momento desde Google Play.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+                  ),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildComingSoonBanner() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppTheme.hextechGold.withValues(alpha: 0.22),
+            AppTheme.surface,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppTheme.hextechGold.withValues(alpha: 0.65),
+          width: 1.4,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppTheme.hextechGold.withValues(alpha: 0.18),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.schedule_rounded,
+              color: AppTheme.hextechGold,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Se establecerá pronto',
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.hextechGold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Actualmente Drafting está en lanzamiento MVP gratuito para que pruebes la app sin costo. Los planes de suscripción se habilitarán muy pronto.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    color: Colors.white70,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

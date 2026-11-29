@@ -348,6 +348,7 @@ func Connect() {
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bio varchar(220) DEFAULT ''`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS twitch_url varchar(255) DEFAULT ''`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS tiktok_url varchar(255) DEFAULT ''`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS facebook_url varchar(255) DEFAULT ''`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS youtube_url varchar(255) DEFAULT ''`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS instagram_url varchar(255) DEFAULT ''`)
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS kick_url varchar(255) DEFAULT ''`)

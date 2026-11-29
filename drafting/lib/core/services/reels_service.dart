@@ -29,6 +29,7 @@ class ReelModel {
   final double trendScore;
   final String creatorUsername;
   final String creatorAvatar;
+  final bool creatorIsPro;
   final int creatorFollowersCount;
   final String moderationStatus;
   final String moderationReason;
@@ -70,6 +71,7 @@ class ReelModel {
     required this.trendScore,
     required this.creatorUsername,
     required this.creatorAvatar,
+    this.creatorIsPro = false,
     this.creatorFollowersCount = 0,
     this.moderationStatus = 'approved',
     this.moderationReason = '',
@@ -112,6 +114,7 @@ class ReelModel {
       trendScore: (json['trend_score'] as num?)?.toDouble() ?? 0.0,
       creatorUsername: json['creator_username']?.toString() ?? 'Invocador',
       creatorAvatar: json['creator_avatar']?.toString() ?? '',
+      creatorIsPro: json['creator_is_pro'] == true,
       creatorFollowersCount: (json['creator_followers_count'] as num?)?.toInt() ?? 0,
       moderationStatus: json['moderation_status']?.toString() ?? 'approved',
       moderationReason: json['moderation_reason']?.toString() ?? '',
@@ -176,6 +179,7 @@ class ReelModel {
       'trend_score': trendScore,
       'creator_username': creatorUsername,
       'creator_avatar': creatorAvatar,
+      'creator_is_pro': creatorIsPro,
       'creator_followers_count': currentFollowers,
       'moderation_status': moderationStatus,
       'is_boosted': isBoosted,
@@ -196,6 +200,7 @@ class ReelCommentModel {
   final String replyToUsername;
   final String username;
   final String profilePic;
+  final bool isPro;
   final String content;
   final DateTime createdAt;
 
@@ -207,6 +212,7 @@ class ReelCommentModel {
     this.replyToUsername = '',
     required this.username,
     required this.profilePic,
+    this.isPro = false,
     required this.content,
     required this.createdAt,
   });
@@ -228,6 +234,7 @@ class ReelCommentModel {
       replyToUsername: json['reply_to_username']?.toString() ?? '',
       username: json['username']?.toString() ?? 'Invocador',
       profilePic: json['profile_pic']?.toString() ?? '',
+      isPro: json['is_pro'] == true,
       content: json['content']?.toString() ?? '',
       createdAt: parsedDate,
     );
@@ -300,9 +307,11 @@ class CreatorSocialProfile {
   final String bio;
   final String twitchUrl;
   final String tiktokUrl;
+  final String facebookUrl;
   final String youtubeUrl;
   final String instagramUrl;
   final String kickUrl;
+  final bool isPro;
   final bool isFollowing;
 
   const CreatorSocialProfile({
@@ -312,9 +321,11 @@ class CreatorSocialProfile {
     this.bio = '',
     this.twitchUrl = '',
     this.tiktokUrl = '',
+    this.facebookUrl = '',
     this.youtubeUrl = '',
     this.instagramUrl = '',
     this.kickUrl = '',
+    this.isPro = false,
     this.isFollowing = false,
   });
 
@@ -326,9 +337,11 @@ class CreatorSocialProfile {
       bio: json['bio']?.toString() ?? '',
       twitchUrl: json['twitch_url']?.toString() ?? '',
       tiktokUrl: json['tiktok_url']?.toString() ?? '',
+      facebookUrl: json['facebook_url']?.toString() ?? '',
       youtubeUrl: json['youtube_url']?.toString() ?? '',
       instagramUrl: json['instagram_url']?.toString() ?? '',
       kickUrl: json['kick_url']?.toString() ?? '',
+      isPro: json['is_pro'] == true,
       isFollowing: json['is_following'] == true,
     );
   }
@@ -336,6 +349,7 @@ class CreatorSocialProfile {
   bool get hasAnySocialLink =>
       twitchUrl.isNotEmpty ||
       tiktokUrl.isNotEmpty ||
+      facebookUrl.isNotEmpty ||
       youtubeUrl.isNotEmpty ||
       instagramUrl.isNotEmpty ||
       kickUrl.isNotEmpty;

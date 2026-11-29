@@ -13,6 +13,18 @@ enum IapState {
   error,
 }
 
+class SubscriptionOfferInfo {
+  final bool hasIntroOffer;
+  final String introPrice;
+  final String regularPrice;
+
+  const SubscriptionOfferInfo({
+    required this.hasIntroOffer,
+    required this.introPrice,
+    required this.regularPrice,
+  });
+}
+
 class IapPurchaseResult {
   final bool success;
   final bool alreadyProcessed;
@@ -91,6 +103,12 @@ class InAppPurchaseService {
 
   final Map<String, ProductDetails> _products = {};
   Map<String, ProductDetails> get products => Map.unmodifiable(_products);
+
+  final Map<String, SubscriptionOfferInfo> _subscriptionOffers = {};
+
+  SubscriptionOfferInfo? getSubscriptionOfferInfo(String planId) {
+    return _subscriptionOffers[planId];
+  }
 
   // Callbacks para comunicar eventos a la UI
   final _purchaseResultController = StreamController<IapPurchaseResult>.broadcast();
@@ -175,13 +193,51 @@ class InAppPurchaseService {
           }
         }
 
-        // 2. Consultar suscripciones mensuales de forma independiente
+        // 2. Consultar suscripciones de forma independiente y detectar ofertas introductorias (ej. $0.25 -> $0.99)
         try {
           final ProductDetailsResponse subResponse = await _iap.queryProductDetails(subscriptionIds);
           if (subResponse.error == null) {
+            final grouped = <String, List<ProductDetails>>{};
             for (final product in subResponse.productDetails) {
-              _products[product.id] = product;
-              debugPrint('[IAP] Suscripción cargada: ${product.id} - ${product.title} - ${product.price}');
+              grouped.putIfAbsent(product.id, () => <ProductDetails>[]).add(product);
+            }
+
+            for (final entry in grouped.entries) {
+              final planId = entry.key;
+              final candidates = entry.value;
+              ProductDetails selected = candidates.first;
+              SubscriptionOfferInfo offerInfo = SubscriptionOfferInfo(
+                hasIntroOffer: false,
+                introPrice: selected.price,
+                regularPrice: selected.price,
+              );
+
+              for (final candidate in candidates) {
+                if (candidate is GooglePlayProductDetails &&
+                    candidate.subscriptionIndex != null &&
+                    candidate.productDetails.subscriptionOfferDetails != null) {
+                  final details = candidate.productDetails
+                      .subscriptionOfferDetails![candidate.subscriptionIndex!];
+                  final phases = details.pricingPhases;
+                  final hasMultiPhase = phases.length > 1 &&
+                      phases.first.priceAmountMicros < phases.last.priceAmountMicros;
+                  if (hasMultiPhase) {
+                    selected = candidate;
+                    offerInfo = SubscriptionOfferInfo(
+                      hasIntroOffer: true,
+                      introPrice: phases.first.formattedPrice,
+                      regularPrice: phases.last.formattedPrice,
+                    );
+                    break;
+                  }
+                }
+              }
+
+              _products[planId] = selected;
+              _subscriptionOffers[planId] = offerInfo;
+              debugPrint(
+                '[IAP] Suscripción cargada: $planId - intro=${offerInfo.hasIntroOffer} (${offerInfo.introPrice} -> ${offerInfo.regularPrice})',
+              );
             }
           }
         } catch (subErr) {
