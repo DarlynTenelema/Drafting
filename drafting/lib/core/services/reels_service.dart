@@ -479,10 +479,14 @@ class AdminPayoutModel {
 class ReelsFeedPage {
   final List<ReelModel> reels;
   final String? nextCursor;
+  final bool feedExhausted;
+  final String? seed;
 
   const ReelsFeedPage({
     required this.reels,
     this.nextCursor,
+    this.feedExhausted = false,
+    this.seed,
   });
 }
 
@@ -522,14 +526,25 @@ class ReelsService {
     String? category,
     String? gameMode,
     String? cursor,
+    String? seed,
+    List<String>? excludeIds,
     int limit = 10,
   }) async {
+    final cleanedExcludes = excludeIds
+        ?.map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(150)
+        .toList();
+
     final queryParams = <String, String>{
       'limit': limit.toString(),
       if (lang != null && lang.isNotEmpty) 'lang': lang,
       if (category != null && category.isNotEmpty) 'category': category,
       if (gameMode != null && gameMode.isNotEmpty) 'game_mode': gameMode,
       if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+      if (seed != null && seed.isNotEmpty) 'seed': seed,
+      if (cleanedExcludes != null && cleanedExcludes.isNotEmpty)
+        'exclude_ids': cleanedExcludes.join(','),
     };
 
     final uri = AppConfig.apiUri('/reels/feed').replace(queryParameters: queryParams);
@@ -543,9 +558,12 @@ class ReelsService {
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       final list = (data['reels'] as List?) ?? [];
       final rawCursor = data['next_cursor']?.toString();
+      final rawSeed = data['seed']?.toString();
       return ReelsFeedPage(
         reels: list.map((item) => ReelModel.fromJson(item as Map<String, dynamic>)).toList(),
         nextCursor: (rawCursor != null && rawCursor.isNotEmpty) ? rawCursor : null,
+        feedExhausted: data['feed_exhausted'] == true,
+        seed: (rawSeed != null && rawSeed.isNotEmpty) ? rawSeed : seed,
       );
     }
     throw ApiException(_extractError(resp, 'Error al cargar el feed'));
@@ -556,6 +574,8 @@ class ReelsService {
     String? category,
     String? gameMode,
     String? cursor,
+    String? seed,
+    List<String>? excludeIds,
     int limit = 10,
   }) async {
     final page = await getFeedPage(
@@ -563,6 +583,8 @@ class ReelsService {
       category: category,
       gameMode: gameMode,
       cursor: cursor,
+      seed: seed,
+      excludeIds: excludeIds,
       limit: limit,
     );
     return page.reels;

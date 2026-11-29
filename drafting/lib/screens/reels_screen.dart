@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +51,7 @@ class _ReelsScreenState extends State<ReelsScreen>
   final List<ReelModel> _reels = [];
   final Map<int, VideoPlayerController> _controllers = {};
   final Map<String, String> _viewTokens = {};
+  final Set<String> _impressionsSent = {};
   final Set<String> _verifiedViewsSent = {};
   final Map<String, int> _watchedAccumulatedMs = {};
   final Map<String, int> _lastObservedPosMs = {};
@@ -62,6 +64,12 @@ class _ReelsScreenState extends State<ReelsScreen>
   bool _isOpeningLandscape = false;
   bool _isOfflineMode = false;
   String? _nextCursor;
+  String _feedSeed = '';
+
+  String _generateFeedSeed() {
+    final rand = Random().nextInt(1 << 30);
+    return '${DateTime.now().microsecondsSinceEpoch}-$rand';
+  }
 
   @override
   void initState() {
@@ -210,7 +218,21 @@ class _ReelsScreenState extends State<ReelsScreen>
         _watchedAccumulatedMs[reel.id] = accumulated;
 
         final realPercent = ((accumulated / totalMs) * 100).round();
+
+        // Registrar impresión ligera tras 1.5s reales de reproducción para que el algoritmo
+        // recuerde que este video ya fue visto (sin contar como vista verificada monetizable).
+        if (accumulated >= 1500 && !_impressionsSent.contains(reel.id) && realPercent < 90) {
+          _impressionsSent.add(reel.id);
+          final watchedSec = (accumulated / 1000).round().clamp(1, 30);
+          ReelsService.recordView(
+            reel.id,
+            watchedSeconds: watchedSec,
+            watchedPercent: realPercent.clamp(10, 89),
+          );
+        }
+
         if (realPercent >= 90) {
+          _impressionsSent.add(reel.id);
           _verifiedViewsSent.add(reel.id);
           final watchedSec = (accumulated / 1000).round();
           ReelsService.recordView(
@@ -228,6 +250,7 @@ class _ReelsScreenState extends State<ReelsScreen>
   }
 
   Future<void> _fetchReels() async {
+    _feedSeed = _generateFeedSeed();
     setState(() {
       _isLoading = true;
       _hasError = false;
@@ -237,7 +260,7 @@ class _ReelsScreenState extends State<ReelsScreen>
     _disposeAllControllers();
 
     try {
-      final page = await ReelsService.getFeedPage();
+      final page = await ReelsService.getFeedPage(seed: _feedSeed);
 
       if (mounted) {
         setState(() {
@@ -245,6 +268,9 @@ class _ReelsScreenState extends State<ReelsScreen>
             ..clear()
             ..addAll(page.reels);
           _nextCursor = page.nextCursor;
+          if (page.seed != null && page.seed!.isNotEmpty) {
+            _feedSeed = page.seed!;
+          }
           _isLoading = false;
           _hasError = false;
           _isOfflineMode = false;
@@ -301,11 +327,16 @@ class _ReelsScreenState extends State<ReelsScreen>
     _isLoadingMore = true;
 
     try {
-      final page = await ReelsService.getFeedPage(cursor: _nextCursor);
+      final existingIds = _reels.map((r) => r.id).toList();
+      final page = await ReelsService.getFeedPage(
+        cursor: _nextCursor,
+        seed: _feedSeed,
+        excludeIds: existingIds,
+      );
       if (!mounted) return;
 
-      final existingIds = _reels.map((r) => r.id).toSet();
-      final fresh = page.reels.where((r) => !existingIds.contains(r.id)).toList();
+      final existingSet = existingIds.toSet();
+      final fresh = page.reels.where((r) => !existingSet.contains(r.id)).toList();
 
       setState(() {
         _reels.addAll(fresh);

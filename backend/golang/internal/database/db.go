@@ -343,6 +343,8 @@ func Connect() {
 	// Deduplicar vistas previas del mismo usuario antes de crear el índice único parcial
 	db.Exec(`DELETE FROM reel_views a USING reel_views b WHERE a.user_id IS NOT NULL AND a.reel_id = b.reel_id AND a.user_id = b.user_id AND a.ctid < b.ctid`)
 	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_reel_views_reel_user ON reel_views(reel_id, user_id) WHERE user_id IS NOT NULL`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_views_user_reel ON reel_views(user_id, reel_id) WHERE user_id IS NOT NULL`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reels_active_created ON reels(active, created_at DESC) WHERE deleted_at IS NULL`)
 
 	// Perfil social de creadores (Bio + Twitch/TikTok/YouTube/Instagram/Kick) y vistas verificadas históricas
 	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bio varchar(220) DEFAULT ''`)

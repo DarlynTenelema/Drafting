@@ -200,15 +200,19 @@ func StartReelsTrendWorker() {
 	}()
 }
 
-// GetReelsFeed entrega el feed de reels filtrado por idioma, categoría y paginado
+// GetReelsFeed entrega un feed dinámico estilo TikTok:
+// 1) Prioriza estrictamente videos NO vistos por el usuario (mezclando tendencia, frescura, afinidad y semilla de sesión).
+// 2) Solo si el usuario ya agotó todo el catálogo nuevo, recicla videos ya vistos en orden barajado por sesión.
 func GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	lang := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("lang")))
 	category := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("category")))
 	gameMode := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("game_mode")))
-	cursorStr := r.URL.Query().Get("cursor")
+	cursorStr := strings.TrimSpace(r.URL.Query().Get("cursor"))
 	limitStr := r.URL.Query().Get("limit")
+	rawSeed := r.URL.Query().Get("seed")
+	excludeIDs := parseFeedExcludeIDs(r.URL.Query().Get("exclude_ids"))
 
 	limit := 10
 	if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 30 {
@@ -217,161 +221,96 @@ func GetReelsFeed(w http.ResponseWriter, r *http.Request) {
 
 	currentUser := getOptionalUser(r)
 	blockedIDs := getBlockedUserIDsForViewer(currentUser)
-	cacheKey := buildReelsFeedCacheKey(lang, category, gameMode, cursorStr, limit)
+	seed := resolveFeedSeed(rawSeed, currentUser)
+	nowUTC := time.Now().UTC()
 
-	var reels []models.Reel
-	var nextCursor string
-	fromCache := false
-
-	// Usar caché compartida de 20s cuando el usuario no tiene creadores bloqueados (99% del tráfico en hora pico)
-	if len(blockedIDs) == 0 {
-		if cachedReels, cachedCursor, ok := getCachedFeedPage(cacheKey); ok {
-			reels = cachedReels
-			nextCursor = cachedCursor
-			fromCache = true
+	// Retrocompatibilidad para versiones antiguas de la app que paginan solo con cursor y sin exclude_ids
+	if cursorStr != "" && len(excludeIDs) == 0 && rawSeed == "" {
+		query := buildBaseReelsFeedQuery(lang, category, gameMode, blockedIDs, nil)
+		if currentUser != nil {
+			query = query.Where("NOT EXISTS (SELECT 1 FROM reel_views rv WHERE rv.reel_id = reels.id AND rv.user_id = ?)", currentUser.ID)
 		}
-	}
-
-	if !fromCache {
-		query := database.DB.Model(&models.Reel{}).
-			Where("active = ?", true).
-			Preload("Creator")
-
-		// Ocultar inmediatamente videos de creadores bloqueados por el usuario (requisito Play Store / App Store UGC)
-		if len(blockedIDs) > 0 {
-			query = query.Where("creator_id NOT IN ?", blockedIDs)
-		}
-
-		if lang != "" && lang != "all" {
-			query = query.Where("language = ? OR language = 'universal'", lang)
-		}
-
-		if category != "" && category != "todos" && category != "all" {
-			query = query.Where("LOWER(category) = ?", category)
-		}
-
-		if gameMode != "" && gameMode != "todos" && gameMode != "all" {
-			query = query.Where("LOWER(game_mode) = ?", gameMode)
-		}
-
-		if cursorStr != "" {
-			if cScore, cTime, cID, isComp, ok := decodeFeedCursor(cursorStr); ok {
-				if isComp {
-					query = query.Where(
-						"(trend_score < ?) OR (trend_score = ? AND created_at < ?) OR (trend_score = ? AND created_at = ? AND id < ?)",
-						cScore, cScore, cTime, cScore, cTime, cID,
-					)
-				} else {
-					query = query.Where("created_at < ?", cTime)
-				}
+		if cScore, cTime, cID, isComp, ok := decodeFeedCursor(cursorStr); ok {
+			if isComp {
+				query = query.Where(
+					"(trend_score < ?) OR (trend_score = ? AND created_at < ?) OR (trend_score = ? AND created_at = ? AND id < ?)",
+					cScore, cScore, cTime, cScore, cTime, cID,
+				)
+			} else {
+				query = query.Where("created_at < ?", cTime)
 			}
 		}
-
-		if err := query.Order("trend_score DESC, created_at DESC, id DESC").Limit(limit).Find(&reels).Error; err != nil {
+		var legacyReels []models.Reel
+		if err := query.Order("trend_score DESC, created_at DESC, id DESC").Limit(limit).Find(&legacyReels).Error; err != nil {
 			http.Error(w, `{"error":"Error al consultar el feed de reels"}`, http.StatusInternalServerError)
 			return
 		}
+		enrichReelsFeedMetadata(legacyReels, currentUser, nowUTC)
+		nextCursor := ""
+		if len(legacyReels) == limit {
+			last := legacyReels[len(legacyReels)-1]
+			nextCursor = encodeFeedCursor(last.TrendScore, last.CreatedAt, last.ID)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"reels":          legacyReels,
+			"next_cursor":    nextCursor,
+			"count":          len(legacyReels),
+			"feed_exhausted": false,
+			"seed":           seed,
+		})
+		return
+	}
+
+	// 1. Buscar pool diverso de videos NO vistos (tendencias + recientes + boost activos)
+	unseenCandidates, err := fetchDynamicUnseenCandidates(lang, category, gameMode, blockedIDs, excludeIDs, currentUser, limit, nowUTC)
+	if err != nil {
+		http.Error(w, `{"error":"Error al consultar el feed de reels"}`, http.StatusInternalServerError)
+		return
+	}
+
+	var reels []models.Reel
+	var nextCursor string
+	feedExhausted := false
+
+	if len(unseenCandidates) > 0 {
+		var affinity *userFeedAffinity
+		if currentUser != nil {
+			affinity = loadUserFeedAffinity(currentUser.ID)
+		}
+		reels = rankAndSelectUnseenReels(unseenCandidates, affinity, seed, limit, nowUTC)
 
 		if len(reels) > 0 {
-			creatorIDSet := make(map[uuid.UUID]struct{})
-			creatorIDs := make([]uuid.UUID, 0, len(reels))
-			for _, reel := range reels {
-				if _, exists := creatorIDSet[reel.CreatorID]; !exists {
-					creatorIDSet[reel.CreatorID] = struct{}{}
-					creatorIDs = append(creatorIDs, reel.CreatorID)
-				}
+			hasMoreUnseen := len(unseenCandidates) > len(reels)
+			// Si quedan más videos no vistos, o si esta página tuvo menos de `limit` (ej. catálogo pequeño
+			// donde el usuario podría querer hacer scroll al fallback de ya vistos), entregamos cursor.
+			if hasMoreUnseen || (currentUser != nil && len(reels) < limit) {
+				last := reels[len(reels)-1]
+				nextCursor = encodeFeedCursor(last.TrendScore, last.CreatedAt, last.ID)
 			}
-
-			// Conteo de seguidores reales por creador en una sola consulta agrupada
-			type followAgg struct {
-				FollowingID uuid.UUID
-				Cnt         int64
-			}
-			var followCounts []followAgg
-			database.DB.Model(&models.UserFollow{}).
-				Select("following_id, COUNT(*) as cnt").
-				Where("following_id IN ?", creatorIDs).
-				Group("following_id").
-				Scan(&followCounts)
-			followersMap := make(map[uuid.UUID]int64, len(followCounts))
-			for _, fc := range followCounts {
-				followersMap[fc.FollowingID] = fc.Cnt
-			}
-
-			nowUTC := time.Now().UTC()
-			for i := range reels {
-				resolveReelMediaURLs(&reels[i])
-				reels[i].IsBoosted = reels[i].BoostedUntil != nil && nowUTC.Before(reels[i].BoostedUntil.UTC())
-				reels[i].CreatorUsername = reels[i].Creator.Username
-				reels[i].CreatorAvatar = reels[i].Creator.ProfilePic
-				reels[i].CreatorIsPro = reels[i].Creator.HasActivePass(nowUTC)
-				reels[i].CreatorFollowersCount = followersMap[reels[i].CreatorID]
-				if reels[i].Orientation == "" {
-					reels[i].Orientation = detectVideoOrientation(reels[i].Width, reels[i].Height, "")
-				}
-				setCachedReelMeta(reels[i].ID, reels[i].CreatorID, reels[i].DurationSeconds)
-			}
-
+		}
+	} else {
+		// 2. Fallback: SOLO cuando no queda ningún video nuevo sin ver, reciclar videos ya vistos barajados por sesión
+		feedExhausted = true
+		seenCandidates, errSeen := fetchSeenFallbackCandidates(lang, category, gameMode, blockedIDs, excludeIDs, limit)
+		if errSeen != nil {
+			http.Error(w, `{"error":"Error al consultar el feed de reels"}`, http.StatusInternalServerError)
+			return
+		}
+		reels = shuffleSeenFallbackReels(seenCandidates, seed, limit)
+		if len(reels) > 0 && len(seenCandidates) > len(reels) {
 			last := reels[len(reels)-1]
 			nextCursor = encodeFeedCursor(last.TrendScore, last.CreatedAt, last.ID)
 		}
-
-		if len(blockedIDs) == 0 {
-			setCachedFeedPage(cacheKey, reels, nextCursor)
-		}
 	}
 
-	if len(reels) > 0 && currentUser != nil {
-		reelIDs := make([]uuid.UUID, len(reels))
-		creatorIDSet := make(map[uuid.UUID]struct{})
-		creatorIDs := make([]uuid.UUID, 0, len(reels))
-		for i, reel := range reels {
-			reelIDs[i] = reel.ID
-			if _, exists := creatorIDSet[reel.CreatorID]; !exists {
-				creatorIDSet[reel.CreatorID] = struct{}{}
-				creatorIDs = append(creatorIDs, reel.CreatorID)
-			}
-		}
-
-		likedMap := make(map[uuid.UUID]bool)
-		savedMap := make(map[uuid.UUID]bool)
-		followingMap := make(map[uuid.UUID]bool)
-
-		var likedIDs []uuid.UUID
-		database.DB.Model(&models.ReelLike{}).
-			Where("user_id = ? AND reel_id IN ?", currentUser.ID, reelIDs).
-			Pluck("reel_id", &likedIDs)
-		for _, id := range likedIDs {
-			likedMap[id] = true
-		}
-
-		var savedIDs []uuid.UUID
-		database.DB.Model(&models.ReelSave{}).
-			Where("user_id = ? AND reel_id IN ?", currentUser.ID, reelIDs).
-			Pluck("reel_id", &savedIDs)
-		for _, id := range savedIDs {
-			savedMap[id] = true
-		}
-
-		var followedCreatorIDs []uuid.UUID
-		database.DB.Model(&models.UserFollow{}).
-			Where("follower_id = ? AND following_id IN ?", currentUser.ID, creatorIDs).
-			Pluck("following_id", &followedCreatorIDs)
-		for _, cid := range followedCreatorIDs {
-			followingMap[cid] = true
-		}
-
-		for i := range reels {
-			reels[i].HasLiked = likedMap[reels[i].ID]
-			reels[i].HasSaved = savedMap[reels[i].ID]
-			reels[i].IsFollowing = followingMap[reels[i].CreatorID]
-		}
-	}
+	enrichReelsFeedMetadata(reels, currentUser, nowUTC)
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"reels":       reels,
-		"next_cursor": nextCursor,
-		"count":       len(reels),
+		"reels":          reels,
+		"next_cursor":    nextCursor,
+		"count":          len(reels),
+		"feed_exhausted": feedExhausted,
+		"seed":           seed,
 	})
 }
 

@@ -37,7 +37,7 @@ class DodgeGameEngine extends ChangeNotifier {
 
   // Tamaño compacto del jugador (44u)
   static const double playerHitboxRadius = 44.0;
-  static const double baseMoveSpeed = 405.0;
+  static const double baseMoveSpeed = 344.25;
 
   Offset playerPos = Offset.zero;
   Offset joystickVector = Offset.zero;

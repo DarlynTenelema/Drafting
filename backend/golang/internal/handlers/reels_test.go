@@ -239,3 +239,86 @@ func TestUploadQuotaDefaults(t *testing.T) {
 		t.Fatalf("expected global daily limit %d, got %d", DefaultMaxGlobalReelsPerDay, got)
 	}
 }
+
+func TestDynamicFeedRankingAndBoostPlacement(t *testing.T) {
+	now := time.Now().UTC()
+	future := now.Add(12 * time.Hour)
+	c1, c2, c3, cBoost := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	boostID := uuid.New()
+
+	candidates := []models.Reel{
+		{ID: uuid.New(), CreatorID: c1, TrendScore: 50, Category: "jugadas", GameMode: "wild_rift", CreatedAt: now.Add(-2 * time.Hour)},
+		{ID: uuid.New(), CreatorID: c2, TrendScore: 45, Category: "combos", GameMode: "wild_rift", CreatedAt: now.Add(-4 * time.Hour)},
+		{ID: uuid.New(), CreatorID: c3, TrendScore: 40, Category: "macro", GameMode: "lol_pc", CreatedAt: now.Add(-6 * time.Hour)},
+		{ID: boostID, CreatorID: cBoost, TrendScore: 10010, BoostedUntil: &future, Category: "jugadas", GameMode: "wild_rift", CreatedAt: now.Add(-1 * time.Hour)},
+	}
+
+	selected := rankAndSelectUnseenReels(candidates, nil, "session-alpha", 4, now)
+	if len(selected) != 4 {
+		t.Fatalf("expected 4 reels, got %d", len(selected))
+	}
+	// El video con boost no debe quedar clavado en posición 0 cuando hay videos orgánicos disponibles
+	if selected[0].ID == boostID {
+		t.Fatalf("expected boosted reel to be injected in slot 1 or 2, not pinned at index 0")
+	}
+	foundBoost := false
+	for _, r := range selected {
+		if r.ID == boostID {
+			foundBoost = true
+		}
+	}
+	if !foundBoost {
+		t.Fatalf("expected boosted reel to be included in feed")
+	}
+}
+
+func TestDynamicFeedCreatorDiversity(t *testing.T) {
+	cA, cB := uuid.New(), uuid.New()
+	ordered := []models.Reel{
+		{ID: uuid.New(), CreatorID: cA},
+		{ID: uuid.New(), CreatorID: cA},
+		{ID: uuid.New(), CreatorID: cB},
+		{ID: uuid.New(), CreatorID: cB},
+	}
+
+	got := applyCreatorDiversity(ordered, 4)
+	if len(got) != 4 {
+		t.Fatalf("expected 4 reels, got %d", len(got))
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i].CreatorID == got[i-1].CreatorID {
+			t.Fatalf("expected alternating creators, got consecutive %v at index %d", got[i].CreatorID, i)
+		}
+	}
+}
+
+func TestSeenFallbackShufflesAcrossSessions(t *testing.T) {
+	reels := []models.Reel{
+		{ID: uuid.MustParse("11111111-1111-1111-1111-111111111111"), CreatorID: uuid.New()},
+		{ID: uuid.MustParse("22222222-2222-2222-2222-222222222222"), CreatorID: uuid.New()},
+		{ID: uuid.MustParse("33333333-3333-3333-3333-333333333333"), CreatorID: uuid.New()},
+	}
+
+	seenOrders := make(map[string]bool)
+	for i := 0; i < 12; i++ {
+		seed := "session-" + uuid.New().String()
+		out := shuffleSeenFallbackReels(reels, seed, 3)
+		if len(out) != 3 {
+			t.Fatalf("expected 3 reels, got %d", len(out))
+		}
+		key := out[0].ID.String() + "|" + out[1].ID.String() + "|" + out[2].ID.String()
+		seenOrders[key] = true
+	}
+	if len(seenOrders) < 2 {
+		t.Fatalf("expected multiple distinct orders across sessions, got %d", len(seenOrders))
+	}
+}
+
+func TestParseFeedExcludeIDs(t *testing.T) {
+	id1 := uuid.New()
+	id2 := uuid.New()
+	parsed := parseFeedExcludeIDs(id1.String() + ", invalid-uuid, " + id2.String() + ", " + id1.String())
+	if len(parsed) != 2 {
+		t.Fatalf("expected 2 unique valid UUIDs, got %d", len(parsed))
+	}
+}
