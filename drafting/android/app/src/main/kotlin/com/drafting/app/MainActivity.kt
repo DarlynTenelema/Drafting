@@ -15,6 +15,7 @@ import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.os.Bundle
 import android.os.PowerManager
+import androidx.core.view.WindowCompat
 import android.content.pm.PackageManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -102,6 +103,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         savedInstanceState?.let {
             pendingBaseUrl = it.getString("pendingBaseUrl")
             pendingSessionToken = it.getString("pendingSessionToken")

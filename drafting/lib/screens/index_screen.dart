@@ -21,8 +21,8 @@ import '../shared/widgets/home_modals.dart';
 import '../shared/widgets/pro_badge.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tutorial_dialog.dart';
+import '../features/simulator/screens/simulator_hub_screen.dart';
 import 'coach_chat_screen.dart';
-import 'dodge_simulator_screen.dart';
 import 'donations_screen.dart';
 import 'events_screen.dart';
 import 'login_screen.dart';
@@ -64,9 +64,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   final GlobalKey<EventsScreenState> _eventsKey = GlobalKey<EventsScreenState>();
   Map<String, dynamic>? _liveEvent;
 
-  /// Control de visibilidad de la pestaña de Donaciones (oculto temporalmente para lanzamiento)
-  static const bool showDonationsTab = false;
-
   int _currentTab = 1; // 0: Reels, 1: Home, 2: Game 2D
 
   /// Sistema de Lazy Load y Priorización estilo SO:
@@ -74,13 +71,9 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   /// - Cuando el simulador 2D de alta prioridad está activo, todas las pantallas en segundo plano
   ///   congelan sus Tickers/Animaciones (0% uso de CPU/GPU en background).
   final Set<int> _visitedTabs = {1};
-  bool _isHighPriorityGameRunning = false;
-
-  bool get _isLocalModelSelected => true;
+  final bool _isHighPriorityGameRunning = false;
 
   int get _availableQueries => 9999;
-
-  String get _selectedModelDisplayName => 'Local ∞';
 
   @override
   void initState() {
@@ -1211,16 +1204,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     ]);
   }
 
-  /// Abre el Simulador 2D de Esquivo de Habilidades cambiando a la pestaña Game 2D
-  Future<void> _openDodgeSimulator() async {
-    HapticFeedback.mediumImpact();
-    if (!mounted) return;
-    setState(() {
-      _visitedTabs.add(2);
-      _currentTab = 2;
-    });
-  }
-
   void _showOtpChampionPickerModal() {
     HapticFeedback.selectionClick();
     showModalBottomSheet(
@@ -1292,18 +1275,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
               ),
               _buildPrioritizedTab(
                 2,
-                () => DodgeSimulatorScreen(
-                  isActive: _currentTab == 2,
+                () => SimulatorHubScreen(
                   userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
                       ? _user.userName!
                       : 'Invocador',
                   userPhotoUrl: _user.userPhotoUrl,
-                  onExit: () async {
-                    await _restorePortraitOrientation();
-                    if (mounted) {
-                      setState(() => _currentTab = 1);
-                    }
-                  },
                 ),
               ),
               if (AppConfig.enableCoachChat)
@@ -1325,8 +1301,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
 
   Widget _buildHomeContent() {
     final lang = LanguageService.instance;
-    final langOpt = lang.currentOption;
-    final userPhotoUrl = _user.userPhotoUrl;
 
     return Container(
       width: double.infinity,
@@ -2012,7 +1986,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildBottomNav() {
-    final lang = LanguageService.instance;
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.deepDarkBg,

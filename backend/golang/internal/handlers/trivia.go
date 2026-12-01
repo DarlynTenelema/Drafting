@@ -360,7 +360,7 @@ func GetTriviaQuestion(w http.ResponseWriter, r *http.Request) {
 
 	// Fallback a Base de Datos si no existe archivo JSON
 	var question models.TriviaQuestion
-	query := database.DB.Where("active = ? AND category = ? AND id NOT IN (SELECT question_id FROM trivia_user_progress WHERE user_id = ? AND is_correct = ?)",
+	query := database.DB.Where("active = ? AND category = ? AND id NOT IN (SELECT question_id FROM trivia_user_progresses WHERE user_id = ? AND is_correct = ?)",
 		true, category, user.ID, true,
 	).Order("RANDOM()").First(&question)
 
@@ -708,5 +708,3 @@ func AdminUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		"message": "Pregunta actualizada correctamente",
 	})
 }
-
-

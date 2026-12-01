@@ -91,7 +91,7 @@ func GoogleLogin(w http.ResponseWriter, r *http.Request) {
 			user.DeviceID = req.DeviceID
 		}
 		if err := database.DB.Save(&user).Error; err != nil {
-			http.Error(w, "Internal server error: failed to update session: " + err.Error(), http.StatusInternalServerError)
+			http.Error(w, "Internal server error: failed to update session: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 	}

@@ -18,12 +18,32 @@ type contextKey string
 
 const UserContextKey contextKey = "user"
 
-func GetUserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
+const defaultAuthorizedAdminEmail = "0805409802d@gmail.com"
+
+// UserFromContext extrae el usuario autenticado adjunto al contexto de la petición.
+func UserFromContext(ctx context.Context) (*models.User, bool) {
 	user, ok := ctx.Value(UserContextKey).(*models.User)
+	if !ok || user == nil {
+		return nil, false
+	}
+	return user, true
+}
+
+func GetUserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
+	user, ok := UserFromContext(ctx)
 	if !ok {
 		return uuid.Nil, false
 	}
 	return user.ID, true
+}
+
+// IsAdminEmail valida si el correo pertenece al administrador autorizado (case-insensitive).
+func IsAdminEmail(email string) bool {
+	adminEmail := strings.TrimSpace(config.GetEnv("ADMIN_EMAIL", defaultAuthorizedAdminEmail))
+	if adminEmail == "" {
+		adminEmail = defaultAuthorizedAdminEmail
+	}
+	return strings.EqualFold(strings.TrimSpace(email), adminEmail)
 }
 
 func IsGlobalFreeTrialActive() bool {
@@ -62,50 +82,50 @@ func IsGlobalFreeTrialActive() bool {
 	return !now.Before(start)
 }
 
+// authenticateBearer valida el encabezado Authorization Bearer y devuelve el usuario activo.
+func authenticateBearer(r *http.Request) (*models.User, int, string) {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		return nil, http.StatusUnauthorized, "Unauthorized"
+	}
+
+	sessionToken := strings.TrimPrefix(authHeader, "Bearer ")
+
+	sub, jti, err := auth.ValidateJWT(sessionToken)
+	if err != nil {
+		return nil, http.StatusUnauthorized, "Unauthorized: invalid token"
+	}
+
+	var user models.User
+	var dbErr error
+	if _, errUUID := uuid.Parse(sub); errUUID == nil {
+		dbErr = database.DB.Where("id = ?", sub).First(&user).Error
+	} else {
+		dbErr = database.DB.Where("google_id = ?", sub).First(&user).Error
+	}
+	if dbErr != nil {
+		return nil, http.StatusUnauthorized, "Unauthorized or session expired"
+	}
+
+	if user.SessionToken != jti {
+		return nil, http.StatusUnauthorized, "Session expired or logged in from another device"
+	}
+
+	if user.Banned {
+		return nil, http.StatusForbidden, "Tu cuenta ha sido bloqueada por violar las normas de la comunidad."
+	}
+
+	return &user, http.StatusOK, ""
+}
+
 func Auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		authHeader := r.Header.Get("Authorization")
-		if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		user, status, errMsg := authenticateBearer(r)
+		if user == nil {
+			http.Error(w, errMsg, status)
 			return
 		}
-
-		sessionToken := strings.TrimPrefix(authHeader, "Bearer ")
-
-		// Validate JWT and extract sub (userID or googleID)
-		sub, jti, err := auth.ValidateJWT(sessionToken)
-		if err != nil {
-			http.Error(w, "Unauthorized: invalid token", http.StatusUnauthorized)
-			return
-		}
-
-		var user models.User
-		// Find user by id (if UUID) or google_id (backward compatibility)
-		if _, errUuid := uuid.Parse(sub); errUuid == nil {
-			if err := database.DB.Where("id = ?", sub).First(&user).Error; err != nil {
-				http.Error(w, "Unauthorized or session expired", http.StatusUnauthorized)
-				return
-			}
-		} else {
-			if err := database.DB.Where("google_id = ?", sub).First(&user).Error; err != nil {
-				http.Error(w, "Unauthorized or session expired", http.StatusUnauthorized)
-				return
-			}
-		}
-
-		// Security Check: Verify jti matches to prevent revoked tokens from being used
-		if user.SessionToken != jti {
-			http.Error(w, "Session expired or logged in from another device", http.StatusUnauthorized)
-			return
-		}
-
-		// Security Check: Block banned accounts even if they hold a previously issued JWT
-		if user.Banned {
-			http.Error(w, "Tu cuenta ha sido bloqueada por violar las normas de la comunidad.", http.StatusForbidden)
-			return
-		}
-
-		ctx := context.WithValue(r.Context(), UserContextKey, &user)
+		ctx := context.WithValue(r.Context(), UserContextKey, user)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -114,23 +134,26 @@ func Auth(next http.Handler) http.Handler {
 // pero permite continuar como anónimo si no hay token o expiró.
 func OptionalAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		authHeader := r.Header.Get("Authorization")
-		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
-			sessionToken := strings.TrimPrefix(authHeader, "Bearer ")
-			if sub, jti, err := auth.ValidateJWT(sessionToken); err == nil {
-				var user models.User
-				var dbErr error
-				if _, errUuid := uuid.Parse(sub); errUuid == nil {
-					dbErr = database.DB.Where("id = ?", sub).First(&user).Error
-				} else {
-					dbErr = database.DB.Where("google_id = ?", sub).First(&user).Error
-				}
-				if dbErr == nil && user.SessionToken == jti && !user.Banned {
-					ctx := context.WithValue(r.Context(), UserContextKey, &user)
-					next.ServeHTTP(w, r.WithContext(ctx))
-					return
-				}
-			}
+		if user, _, _ := authenticateBearer(r); user != nil {
+			ctx := context.WithValue(r.Context(), UserContextKey, user)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RequireAdmin restringe la ruta al administrador autorizado (debe usarse después de Auth).
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := UserFromContext(r.Context())
+		if !ok {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if !IsAdminEmail(user.Email) {
+			http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
+			return
 		}
 		next.ServeHTTP(w, r)
 	})

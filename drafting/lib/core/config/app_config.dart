@@ -23,4 +23,13 @@ class AppConfig {
     final normalizedPath = path.startsWith('/') ? path : '/$path';
     return Uri.parse('$apiBaseUrl$normalizedPath');
   }
+
+  static Uri wsUri(String path, {Map<String, String>? queryParameters}) {
+    final httpUri = apiUri(path);
+    final wsScheme = httpUri.scheme == 'https' ? 'wss' : 'ws';
+    return httpUri.replace(
+      scheme: wsScheme,
+      queryParameters: queryParameters,
+    );
+  }
 }

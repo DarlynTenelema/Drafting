@@ -20,9 +20,6 @@
     <!-- Google Play In-App Billing -->
     <uses-permission android:name="com.android.vending.BILLING"/>
 
-    <!-- Permissions for Ad Networks & AdMob -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
-
     <!-- Camera permission for LoL PC monitor capture -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -75,10 +72,6 @@
         <meta-data
             android:name="com.google.android.gms.credentials.API_ENABLED"
             android:value="false" />
-        <!-- Google AdMob App ID -->
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-6984024121811101~1856225264"/>
 
         <!-- Firebase Cloud Messaging Default Channel & Icon -->
         <meta-data

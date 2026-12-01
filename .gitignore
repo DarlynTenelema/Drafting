@@ -92,14 +92,14 @@ comentarios/
 !README.md
 
 # --- 10. Reference Screenshots, Media, Python Cache & Local AI Weights ---
-Items/
-campeones/
-runas/
-Campeones_masterizados/
-Estadísticas_de_partida/
-Estadísticas_especiales/
-Estadísticas_generales/
-Historial_de_objetos/
+/Items/
+/campeones/
+/runas/
+/Campeones_masterizados/
+/Estadísticas_de_partida/
+/Estadísticas_especiales/
+/Estadísticas_generales/
+/Historial_de_objetos/
 *.mp4
 *.mov
 *.avi

@@ -705,7 +705,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: LanguageService.instance.languageNotifier,
-      builder: (context, _, __) {
+      builder: (context, _, _) {
         return Container(
           decoration: const BoxDecoration(gradient: AppTheme.screenBackgroundGradient),
           child: SafeArea(
@@ -1010,7 +1010,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
                   scrollDirection: Axis.horizontal,
                   shrinkWrap: true,
                   itemCount: msg.attachments.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (_, i) {
                     final att = msg.attachments[i];
                     return Stack(
@@ -1232,7 +1232,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _pendingAttachments.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
                 final att = _pendingAttachments[i];
                 return Stack(

@@ -395,4 +395,3 @@ func UpdateDonorProfile(w http.ResponseWriter, r *http.Request) {
 		"donor_profile": donor,
 	})
 }
-

@@ -52,4 +52,3 @@ func TestGetCommunityPollsWithoutDB(t *testing.T) {
 		t.Errorf("expected community polls JSON to include default options, got %s", body)
 	}
 }
-

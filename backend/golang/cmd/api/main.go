@@ -53,41 +53,10 @@ func main() {
 	// 3. Setup Router
 	r := chi.NewRouter()
 
-	// CORS middleware for Web Ecosystem & Mobile Clients (configurable via ALLOWED_ORIGINS, default "*")
+	// CORS, Request Logger y Recoverer
 	allowedOrigins := config.GetEnv("ALLOWED_ORIGINS", "*")
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			origin := r.Header.Get("Origin")
-			if allowedOrigins == "*" {
-				w.Header().Set("Access-Control-Allow-Origin", "*")
-			} else if origin != "" {
-				w.Header().Set("Access-Control-Allow-Origin", allowedOrigins)
-				w.Header().Set("Vary", "Origin")
-			}
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-CSRF-Token")
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	})
-
-	// Standard chi middlewares
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := time.Now()
-			ww := chimiddleware.NewWrapResponseWriter(w, r.ProtoMajor)
-			next.ServeHTTP(ww, r)
-			slog.Info("Request Handled",
-				"method", r.Method,
-				"path", r.URL.Path,
-				"status", ww.Status(),
-				"duration", time.Since(start).String(),
-			)
-		})
-	})
+	r.Use(middleware.CORS(allowedOrigins))
+	r.Use(middleware.RequestLogger)
 	r.Use(chimiddleware.Recoverer)
 
 	// Servidor de archivos multimedia locales (fallback cuando no se usa Cloudflare R2)
@@ -97,14 +66,6 @@ func main() {
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
-	})
-
-	// Google AdMob Verification (app-ads.txt) servido directamente desde Railway
-	r.Get("/app-ads.txt", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("google.com, pub-6984024121811101, DIRECT, f08c47fec0942fa0\n"))
 	})
 
 	// Landing / Root endpoint para calentamiento de servidor y verificación de dominio
@@ -133,6 +94,13 @@ func main() {
 
 		// Events, Live Stream Alerts & Official Social Networks Hub
 		r.Get("/events", handlers.GetEventsHub)
+
+		// Salas gratuitas de práctica Wombo Combo (5 jugadores + Maniquí en tiempo real)
+		r.Group(func(r chi.Router) {
+			r.Use(publicWriteRateLimit)
+			r.Post("/wombo/rooms", handlers.CreateWomboRoom)
+		})
+		r.Get("/ws/wombo/{code}", handlers.HandleWomboRoomWS)
 
 		// Public Ecosystem Routes (Web & App Phase 2: Streamers, Sponsors, Tournament C.L.A & Community)
 		r.Get("/ecosystem/overview", handlers.GetEcosystemOverview)

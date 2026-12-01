@@ -35,12 +35,12 @@ type PackConfig struct {
 
 // SubscriptionConfig define la configuración económica de cada suscripción mensual (legacy)
 type SubscriptionConfig struct {
-	ID               string  `json:"id"`
-	Name             string  `json:"name"`
-	PriceUSD         float64 `json:"price_usd"`
-	QueriesPerMonth  int     `json:"queries_per_month"`
-	Tag              string  `json:"tag"`
-	Description      string  `json:"description"`
+	ID              string  `json:"id"`
+	Name            string  `json:"name"`
+	PriceUSD        float64 `json:"price_usd"`
+	QueriesPerMonth int     `json:"queries_per_month"`
+	Tag             string  `json:"tag"`
+	Description     string  `json:"description"`
 }
 
 var AvailablePacks = map[string]PackConfig{

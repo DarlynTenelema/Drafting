@@ -65,9 +65,9 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            // Desactivar minificación de R8 para proteger plugins nativos, llamadas JNI y Play Services
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // Activar R8 (optimización + ofuscación DEX requerida por Google Play) con reglas JNI en proguard-rules.pro
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -89,7 +89,7 @@ dependencies {
     // OCR 100% offline (< 60 ms) para Visión Local del draft de Wild Rift
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // WR-VisionNet: Clasificador neuronal ONNX 100% offline (144 clases, 20 slots en 1 batch)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation("com.llamatik:library-android:0.15.0") {
         exclude(group = "androidx.lifecycle", module = "lifecycle-runtime-compose")
         exclude(group = "androidx.lifecycle", module = "lifecycle-runtime-compose-android")

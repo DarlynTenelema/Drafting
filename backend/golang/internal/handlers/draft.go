@@ -27,7 +27,7 @@ type DraftRequest struct {
 	AutofillRole     string `json:"autofill_role,omitempty"`
 	OtpChampions     string `json:"otp_champions,omitempty"`
 	Language         string `json:"language,omitempty"`
-	GameMode         string `json:"game_mode,omitempty"` // "wild_rift" o "lol_pc"
+	GameMode         string `json:"game_mode,omitempty"`  // "wild_rift" o "lol_pc"
 	ModelTier        string `json:"model_tier,omitempty"` // "classic", "flake", "aureon"
 	ExcludeChampions string `json:"exclude_champions,omitempty"`
 }

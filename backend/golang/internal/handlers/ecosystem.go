@@ -70,12 +70,12 @@ func GetEcosystemOverview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"stats": map[string]interface{}{
-			"active_players":     totalUsers,
-			"drafts_analyzed":    totalAnalyses,
+			"active_players":      totalUsers,
+			"drafts_analyzed":     totalAnalyses,
 			"affiliated_creators": totalStreamers,
-			"registered_teams":   totalTeams,
-			"registered_casters": totalCasters,
-			"community_votes":    totalVotes,
+			"registered_teams":    totalTeams,
+			"registered_casters":  totalCasters,
+			"community_votes":     totalVotes,
 		},
 		"featured_promotions": promotions,
 		"social_links": map[string]string{
@@ -265,17 +265,17 @@ func GetStreamersLeaderboard(w http.ResponseWriter, r *http.Request) {
 	publicList := make([]map[string]interface{}, 0, len(streamers))
 	for _, s := range streamers {
 		publicList = append(publicList, map[string]interface{}{
-			"id":               s.ID,
-			"name":             s.Name,
-			"platform":         s.Platform,
-			"channel_url":      s.ChannelURL,
-			"followers_count":  s.FollowersCount,
-			"promo_code":       s.PromoCode,
-			"wants_caster":     s.WantsCaster,
-			"commission_rate":  s.CommissionRate,
-			"total_referrals":  s.TotalReferrals,
-			"total_sales":      s.TotalSalesCount,
-			"created_at":       s.CreatedAt,
+			"id":              s.ID,
+			"name":            s.Name,
+			"platform":        s.Platform,
+			"channel_url":     s.ChannelURL,
+			"followers_count": s.FollowersCount,
+			"promo_code":      s.PromoCode,
+			"wants_caster":    s.WantsCaster,
+			"commission_rate": s.CommissionRate,
+			"total_referrals": s.TotalReferrals,
+			"total_sales":     s.TotalSalesCount,
+			"created_at":      s.CreatedAt,
 		})
 	}
 
@@ -743,4 +743,3 @@ func CreditStreamerCommissionIfApplicable(tx *gorm.DB, buyer *models.User, trans
 		})
 	}
 }
-

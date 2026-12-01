@@ -7,12 +7,12 @@ import (
 
 func TestPackResolutionAndEconomics(t *testing.T) {
 	testCases := []struct {
-		inputKey       string
-		expectedID     string
-		expectedPrice  float64
-		expectedTotal  int
-		expectedBonus  int
-		isStarter      bool
+		inputKey      string
+		expectedID    string
+		expectedPrice float64
+		expectedTotal int
+		expectedBonus int
+		isStarter     bool
 	}{
 		{"pack_classic_100", "pack_classic_100", 0.99, 100, 0, false},
 		{"pack_flake_50", "pack_flake_50", 0.99, 50, 0, false},
