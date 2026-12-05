@@ -10,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -41,6 +42,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -72,7 +74,11 @@ class CaptureService : Service() {
     private lateinit var floatingView: View
     private var dismissOverlayView: FrameLayout? = null
     private var dismissCircleView: TextView? = null
+    private var speakerCornerBadge: TextView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
+    private var pendingVoiceCardPeer: DraftRosterOcrParser.VoicePeerInfo? = null
+    private var pendingVoiceCardSync: DraftRosterOcrParser.DraftSyncResponse? = null
+    private val syncedVoicePeers = mutableListOf<DraftRosterOcrParser.VoicePeerInfo>()
 
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -307,11 +313,15 @@ class CaptureService : Service() {
         createNotificationChannel()
         initTts()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                buildNotification(),
+            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                VoiceCallManager.hasMicrophonePermission(applicationContext)
+            ) {
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
+            }
+            startForeground(NOTIFICATION_ID, buildNotification(), fgsType)
         } else {
             startForeground(NOTIFICATION_ID, buildNotification())
         }
@@ -355,6 +365,26 @@ class CaptureService : Service() {
             sessionToken = incomingSessionToken
             getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit().putString("session_token", incomingSessionToken).apply()
         }
+        // Conectar señalización ligera de voz (/ws/voice) para presencia online y pings en vivo
+        VoiceSignalClient.onPeerSyncedForCard = { roomId, peer ->
+            Handler(Looper.getMainLooper()).post {
+                showVoiceConfirmationCard(peer = peer, syncResponse = null, pendingRoomId = roomId)
+            }
+        }
+        VoiceCallManager.onActiveSpeakerChanged = { speakerName ->
+            Handler(Looper.getMainLooper()).post {
+                updateSpeakerCornerBadge(speakerName)
+            }
+        }
+        VoiceCallManager.onCallStateChanged = { connected ->
+            Handler(Looper.getMainLooper()).post {
+                updateVoiceOverlayButtons(connected)
+                if (!connected) {
+                    hideSpeakerCornerBadge()
+                }
+            }
+        }
+        VoiceSignalClient.connect(applicationContext, baseUrl, sessionToken)
         val incomingMainRole = intent.getStringExtra("mainRole")
         mainRole = if (!incomingMainRole.isNullOrBlank()) incomingMainRole else "Auto"
         secondaryRole = "Auto"
@@ -727,6 +757,12 @@ class CaptureService : Service() {
         val expandedContainer = floatingView.findViewById<LinearLayout>(R.id.expandedContainer)
         val btnCollapsedBubble = floatingView.findViewById<ImageButton>(R.id.btnCollapsedBubble)
         val btnCaptureGeneral = floatingView.findViewById<ImageButton>(R.id.btnCaptureGeneral)
+        val btnVoiceCall = floatingView.findViewById<ImageButton>(R.id.btnVoiceCall)
+        val voiceCardContainer = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)
+        val btnVoiceReject = floatingView.findViewById<Button>(R.id.btnVoiceReject)
+        val btnVoiceAccept = floatingView.findViewById<Button>(R.id.btnVoiceAccept)
+        val btnVoiceMute = floatingView.findViewById<Button>(R.id.btnVoiceMute)
+        val btnVoiceHangup = floatingView.findViewById<Button>(R.id.btnVoiceHangup)
         val btnRefreshDraft = floatingView.findViewById<ImageButton>(R.id.btnRefreshDraft)
         val btnTtsPlayPause = floatingView.findViewById<ImageButton>(R.id.btnTtsPlayPause)
         val btnHeaderTts = floatingView.findViewById<ImageButton>(R.id.btnHeaderTts)
@@ -751,6 +787,54 @@ class CaptureService : Service() {
             enableOverlayKeyboardFocus(false)
             seenChampionsInDraft.clear()
             captureScreenAndSend("draft", 0)
+        }
+
+        // Botón Independiente de Activar Llamada de Voz (Escanea Draft JSON exacto + Tarjeta Rechazar/Conectar)
+        btnVoiceCall?.setOnClickListener {
+            enableOverlayKeyboardFocus(false)
+            if (VoiceCallManager.isConnected) {
+                val card = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)
+                if (card?.visibility == View.VISIBLE) {
+                    card.visibility = View.GONE
+                } else {
+                    showActiveVoiceCallCard()
+                }
+            } else {
+                captureScreenForVoiceCall(0)
+            }
+        }
+
+        btnVoiceReject?.setOnClickListener {
+            floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+            pendingVoiceCardPeer = null
+            pendingVoiceCardSync = null
+            syncedVoicePeers.clear()
+            VoiceCallManager.clearPending()
+            Toast.makeText(applicationContext, "Llamada rechazada", Toast.LENGTH_SHORT).show()
+        }
+
+        btnVoiceAccept?.setOnClickListener {
+            acceptPendingVoiceCall()
+        }
+
+        btnVoiceMute?.setOnClickListener {
+            val muted = VoiceCallManager.toggleMute()
+            btnVoiceMute.text = if (muted) "Activar Mic" else "Silenciar"
+            Toast.makeText(
+                applicationContext,
+                if (muted) "🎙️ Micrófono silenciado" else "🎙️ Micrófono activo",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        btnVoiceHangup?.setOnClickListener {
+            VoiceCallManager.disconnect(reason = "normal", targetUserId = null)
+            floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+            hideSpeakerCornerBadge()
+            pendingVoiceCardPeer = null
+            pendingVoiceCardSync = null
+            syncedVoicePeers.clear()
+            Toast.makeText(applicationContext, "Llamada finalizada", Toast.LENGTH_SHORT).show()
         }
 
         // Botón de Reconsultar (Punto 1.2 y 1.6): NO toma otra captura, usa los datos que dejó la primera imagen
@@ -976,6 +1060,8 @@ class CaptureService : Service() {
 
         // Hacer arrastrable el botón de captura, el de reconsultar, la burbuja y el encabezado hacia el círculo (X)
         if (btnCaptureGeneral != null) setupDragWithDismiss(btnCaptureGeneral, params)
+        if (btnVoiceCall != null) setupDragWithDismiss(btnVoiceCall, params)
+        if (voiceCardContainer != null) setupDragWithDismiss(voiceCardContainer, params)
         if (btnRefreshDraft != null) setupDragWithDismiss(btnRefreshDraft, params)
         if (btnCollapsedBubble != null) setupDragWithDismiss(btnCollapsedBubble, params)
         floatingView.findViewById<TextView>(R.id.messageTitle)?.let { setupDragWithDismiss(it, params) }
@@ -1044,9 +1130,20 @@ class CaptureService : Service() {
                         if (!isDragging && abs(dx) < CLICK_DRAG_TOLERANCE && abs(dy) < CLICK_DRAG_TOLERANCE) {
                             v.performClick()
                         } else if (isInsideDismissCircle(event.rawX, event.rawY)) {
-                            // Retirar burbuja de la pantalla y borrar datos de la partida
-                            floatingView.visibility = View.GONE
-                            resetDraftMemoryAndUI(showToastMsg = true)
+                            // Si hay llamada activa, ocultar tarjetas/burbuja y dejar solo el indicador de quién habla en esquina
+                            if (VoiceCallManager.isConnected) {
+                                floatingView.visibility = View.GONE
+                                floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                                showSpeakerCornerBadge(VoiceCallManager.currentSpeakerName)
+                                Toast.makeText(
+                                    applicationContext,
+                                    "🎙️ Tarjetas ocultas. Llamada activa en segundo plano.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                floatingView.visibility = View.GONE
+                                resetDraftMemoryAndUI(showToastMsg = true)
+                            }
                         } else {
                             getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit()
                                 .putInt("overlay_pos_x", params.x)
@@ -1303,6 +1400,10 @@ class CaptureService : Service() {
             // Paso 1: Intentar Visión 100% Local (OCR + geometría de slots de Wild Rift)
             try {
                 if (capturedBitmap != null && !capturedBitmap.isRecycled) {
+                    // En paralelo y sin bloquear el análisis del draft, sincronizar nombres aliados para Chat de Voz
+                    if (gameMode == "wild_rift") {
+                        triggerVoiceDraftSyncInBackground(capturedBitmap)
+                    }
                     val localVision = LocalDraftVisionEngine.extractFromBitmap(
                         context = applicationContext,
                         bitmap = capturedBitmap,
@@ -2080,8 +2181,482 @@ class CaptureService : Service() {
         }
     }
 
+    private fun captureScreenForVoiceCall(retryCount: Int) {
+        val currentBase = baseUrl
+        val currentTok = sessionToken
+        if (currentBase.isNullOrBlank() || currentTok.isNullOrBlank()) {
+            Toast.makeText(applicationContext, "Inicia sesión para usar el chat de voz.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            if (syncVirtualDisplayOrientationIfNeeded() && retryCount < 3) {
+                Handler(Looper.getMainLooper()).postDelayed({ captureScreenForVoiceCall(retryCount + 1) }, 220)
+                return
+            }
+            val image = imageReader?.acquireLatestImage()
+            if (image == null) {
+                if (retryCount < 3) {
+                    Handler(Looper.getMainLooper()).postDelayed({ captureScreenForVoiceCall(retryCount + 1) }, 350)
+                } else {
+                    Toast.makeText(applicationContext, "No se pudo capturar el draft. Intenta de nuevo.", Toast.LENGTH_SHORT).show()
+                }
+                return
+            }
+            val planes = image.planes
+            if (planes.isEmpty()) {
+                image.close()
+                return
+            }
+            val buffer = planes[0].buffer
+            val pixelStride = planes[0].pixelStride
+            val rowStride = planes[0].rowStride
+            val imgWidth = image.width
+            val imgHeight = image.height
+            val rowPadding = rowStride - pixelStride * imgWidth
+            val bitmap = Bitmap.createBitmap(imgWidth + rowPadding / pixelStride, imgHeight, Bitmap.Config.ARGB_8888)
+            bitmap.copyPixelsFromBuffer(buffer)
+            image.close()
+
+            val rawCropped = Bitmap.createBitmap(bitmap, 0, 0, imgWidth, imgHeight)
+            bitmap.recycle()
+            val cropped = trimLetterboxBars(rawCropped).also { if (it !== rawCropped) rawCropped.recycle() }
+
+            Toast.makeText(applicationContext, "🎙️ Escaneando nombres exactos del draft...", Toast.LENGTH_SHORT).show()
+            triggerVoiceDraftSyncInBackground(cropped, fromCallButton = true)
+            cropped.recycle()
+        } catch (e: Throwable) {
+            Toast.makeText(applicationContext, "Error escaneando draft: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun triggerVoiceDraftSyncInBackground(sourceBitmap: Bitmap, fromCallButton: Boolean = false) {
+        val currentBase = baseUrl ?: return
+        val currentTok = sessionToken ?: return
+        if (currentBase.isBlank() || currentTok.isBlank()) return
+        if (VoiceCallManager.isConnected) return
+
+        // Copia segura para no competir con el recycle() del bitmap principal del draft
+        val safeCopy = try {
+            sourceBitmap.copy(Bitmap.Config.ARGB_8888, false)
+        } catch (_: Throwable) {
+            null
+        } ?: return
+
+        thread(name = "DraftVoiceRosterOCR") {
+            try {
+                val extracted = DraftRosterOcrParser.extractAlliedDraftSlots(safeCopy)
+                if (extracted.slots.size < 2) {
+                    if (fromCallButton) {
+                        Handler(Looper.getMainLooper()).post {
+                            Toast.makeText(
+                                applicationContext,
+                                "No se detectaron suficientes nombres en el draft.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    return@thread
+                }
+
+                DraftRosterOcrParser.syncDraftSlotsAsync(
+                    baseUrl = currentBase,
+                    sessionToken = currentTok,
+                    slots = extracted.slots
+                ) { res ->
+                    if (!res.ok) {
+                        if (fromCallButton) {
+                            Handler(Looper.getMainLooper()).post {
+                                Toast.makeText(applicationContext, res.error ?: "Error sincronizando voz", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        return@syncDraftSlotsAsync
+                    }
+                    if (res.synced) {
+                        // Mostrar tarjeta de confirmación (Rechazar / Conectar llamada) con color, puntos y campeón
+                        val mainPeer = res.peers.firstOrNull()
+                        Handler(Looper.getMainLooper()).post {
+                            showVoiceConfirmationCard(peer = mainPeer, syncResponse = res, pendingRoomId = res.roomId)
+                        }
+                    } else if (res.waiting) {
+                        VoiceCallManager.stagePendingRoom(
+                            roomId = res.roomId,
+                            livekitUrl = res.livekitUrl,
+                            livekitToken = res.livekitToken,
+                            baseUrl = currentBase,
+                            sessionToken = currentTok
+                        )
+                        if (fromCallButton || res.matchedCount > 0) {
+                            Handler(Looper.getMainLooper()).post {
+                                val msg = if (res.matchedCount > 0) {
+                                    "🎙️ Aviso enviado a ${res.matchedCount} aliado(s). Esperando su captura de draft..."
+                                } else {
+                                    "🎙️ Draft guardado. Esperando captura de tus aliados..."
+                                }
+                                Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                try {
+                    if (!safeCopy.isRecycled) safeCopy.recycle()
+                } catch (_: Throwable) {}
+            }
+        }
+    }
+
+    private fun colorHexForVoiceCard(colorCode: String): Pair<String, String> = when (colorCode.lowercase()) {
+        "green" -> "#10B981" to "VERDE"
+        "yellow" -> "#FACC15" to "AMARILLO"
+        "orange" -> "#F97316" to "NARANJA"
+        "red" -> "#EF4444" to "ROJO"
+        else -> "#38BDF8" to "AZUL"
+    }
+
+    private fun promoteForegroundForVoiceCall() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            VoiceCallManager.hasMicrophonePermission(applicationContext)
+        ) {
+            try {
+                startForeground(
+                    NOTIFICATION_ID,
+                    buildNotification(),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun loadChampionIconBitmap(championName: String): Bitmap? {
+        if (championName.isBlank()) return null
+        val slug = championName.lowercase(Locale.ROOT)
+            .replace("'", "")
+            .replace(".", "")
+            .replace(" ", "")
+            .replace("-", "")
+        if (slug.isBlank()) return null
+        return try {
+            assets.open("flutter_assets/assets/champions/$slug.webp").use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun renderVoicePeersList(inActiveCall: Boolean) {
+        if (!::floatingView.isInitialized) return
+        val container = floatingView.findViewById<LinearLayout>(R.id.voicePeersListContainer) ?: return
+        container.removeAllViews()
+
+        for (peer in syncedVoicePeers.take(4)) {
+            val (hex, _) = colorHexForVoiceCard(peer.cardColor)
+            val peerColor = Color.parseColor(hex)
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8, 6, 8, 6)
+                background = GradientDrawable().apply {
+                    cornerRadius = 14f
+                    setColor(Color.parseColor("#141C2B"))
+                    setStroke(2, peerColor)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = 6 }
+            }
+
+            // Ícono circular del campeón (o círculo neutro si aún no ha elegido campeón)
+            val iconBmp = loadChampionIconBitmap(peer.champion)
+            val avatarSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 32f, resources.displayMetrics
+            ).toInt()
+            if (iconBmp != null) {
+                val img = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(avatarSize, avatarSize)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setImageBitmap(iconBmp)
+                    clipToOutline = true
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setStroke(2, peerColor)
+                    }
+                }
+                row.addView(img)
+            } else {
+                val placeholder = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(avatarSize, avatarSize)
+                    gravity = Gravity.CENTER
+                    text = peer.nickname.take(1).uppercase(Locale.ROOT)
+                    setTextColor(Color.WHITE)
+                    textSize = 12f
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#1E293B"))
+                        setStroke(2, peerColor)
+                    }
+                }
+                row.addView(placeholder)
+            }
+
+            val infoCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = 8
+                    marginEnd = 4
+                }
+            }
+            val nameTv = TextView(this).apply {
+                text = if (peer.tag.isNotBlank()) "${peer.nickname}#${peer.tag}" else peer.nickname
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                maxLines = 1
+            }
+            val champLabel = peer.champion.ifBlank { "Sin campeón" }
+            val roleLabel = if (peer.role.isNotBlank()) " • ${peer.role}" else ""
+            val subTv = TextView(this).apply {
+                text = "${peer.voicePoints} pts • $champLabel$roleLabel"
+                setTextColor(peerColor)
+                textSize = 10f
+                maxLines = 1
+            }
+            infoCol.addView(nameTv)
+            infoCol.addView(subTv)
+            row.addView(infoCol)
+
+            // Botón individual para rechazar (antes de llamada) o desconectar a este usuario (en llamada)
+            val actionBtn = TextView(this).apply {
+                text = "✕"
+                setTextColor(Color.parseColor("#FCA5A5"))
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setPadding(14, 6, 14, 6)
+                background = GradientDrawable().apply {
+                    cornerRadius = 12f
+                    setColor(Color.parseColor("#3F1D24"))
+                }
+                setOnClickListener {
+                    if (inActiveCall && peer.userId.isNotBlank()) {
+                        VoiceCallManager.disconnectPeerLocally(peer.userId)
+                        Toast.makeText(
+                            applicationContext,
+                            "Desconectaste a ${peer.nickname} de tu llamada",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    syncedVoicePeers.removeAll { it.userId == peer.userId && it.nickname == peer.nickname }
+                    if (syncedVoicePeers.isEmpty() && !inActiveCall) {
+                        floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                    } else {
+                        renderVoicePeersList(inActiveCall)
+                    }
+                }
+            }
+            row.addView(actionBtn)
+            container.addView(row)
+        }
+    }
+
+    private fun showVoiceConfirmationCard(
+        peer: DraftRosterOcrParser.VoicePeerInfo?,
+        syncResponse: DraftRosterOcrParser.DraftSyncResponse?,
+        pendingRoomId: String
+    ) {
+        if (!::floatingView.isInitialized) return
+        if (syncResponse != null) {
+            pendingVoiceCardSync = syncResponse
+            syncedVoicePeers.clear()
+            syncedVoicePeers.addAll(syncResponse.peers)
+        } else if (peer != null) {
+            if (syncedVoicePeers.none { it.userId == peer.userId && it.nickname == peer.nickname }) {
+                syncedVoicePeers.add(peer)
+            }
+        }
+        val leadPeer = peer ?: syncedVoicePeers.firstOrNull()
+        pendingVoiceCardPeer = leadPeer
+
+        floatingView.visibility = View.VISIBLE
+        floatingView.findViewById<ImageButton>(R.id.btnCollapsedBubble)?.visibility = View.GONE
+        floatingView.findViewById<LinearLayout>(R.id.expandedContainer)?.visibility = View.VISIBLE
+
+        val card = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer) ?: return
+        val dot = floatingView.findViewById<View>(R.id.voiceCardColorDot)
+        val badge = floatingView.findViewById<TextView>(R.id.voiceCardBadge)
+        val title = floatingView.findViewById<TextView>(R.id.voiceCardTitle)
+        val subtitle = floatingView.findViewById<TextView>(R.id.voiceCardSubtitle)
+        val decisionRow = floatingView.findViewById<LinearLayout>(R.id.voiceDecisionRow)
+        val activeRow = floatingView.findViewById<LinearLayout>(R.id.voiceActiveControlsRow)
+
+        val (hex, label) = colorHexForVoiceCard(leadPeer?.cardColor ?: "blue")
+        val parsedColor = Color.parseColor(hex)
+        val dotDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(parsedColor)
+        }
+        dot?.background = dotDrawable
+        badge?.text = "$label • ${leadPeer?.voicePoints ?: 80}/100 pts"
+        badge?.setTextColor(parsedColor)
+
+        val count = syncedVoicePeers.size
+        title?.text = if (count > 1) {
+            "$count aliados en tu Draft"
+        } else if (leadPeer != null && leadPeer.tag.isNotBlank()) {
+            "${leadPeer.nickname}#${leadPeer.tag}"
+        } else {
+            leadPeer?.nickname ?: "Aliado sincronizado"
+        }
+        subtitle?.text = "Misma partida confirmada (≥90%) • Elige si conectarte"
+
+        renderVoicePeersList(inActiveCall = false)
+        decisionRow?.visibility = View.VISIBLE
+        activeRow?.visibility = View.GONE
+        card.visibility = View.VISIBLE
+    }
+
+    private fun showActiveVoiceCallCard() {
+        if (!::floatingView.isInitialized) return
+        val card = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer) ?: return
+        val title = floatingView.findViewById<TextView>(R.id.voiceCardTitle)
+        val subtitle = floatingView.findViewById<TextView>(R.id.voiceCardSubtitle)
+        val decisionRow = floatingView.findViewById<LinearLayout>(R.id.voiceDecisionRow)
+        val activeRow = floatingView.findViewById<LinearLayout>(R.id.voiceActiveControlsRow)
+        val btnMute = floatingView.findViewById<Button>(R.id.btnVoiceMute)
+
+        title?.text = "Llamada de Voz Activa"
+        val speaker = VoiceCallManager.currentSpeakerName
+        subtitle?.text = if (speaker.isNotBlank()) "Hablando: $speaker" else "Toca ✕ para desconectar a un jugador o arrastra a X"
+        btnMute?.text = if (VoiceCallManager.isMuted) "Activar Mic" else "Silenciar"
+        renderVoicePeersList(inActiveCall = true)
+        decisionRow?.visibility = View.GONE
+        activeRow?.visibility = View.VISIBLE
+        card.visibility = View.VISIBLE
+    }
+
+    private fun acceptPendingVoiceCall() {
+        val currentBase = baseUrl ?: ""
+        val currentTok = sessionToken ?: ""
+        if (!VoiceCallManager.hasMicrophonePermission(applicationContext)) {
+            Toast.makeText(
+                applicationContext,
+                "Activa el permiso de micrófono en Chat de Voz para conectarte.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        // Promocionar ForegroundService con MICROPHONE en Android 14+ antes de abrir LiveKit
+        promoteForegroundForVoiceCall()
+
+        val sync = pendingVoiceCardSync
+        if (sync != null && sync.livekitConfigured && sync.livekitToken.isNotBlank()) {
+            VoiceCallManager.connect(
+                context = applicationContext,
+                livekitUrl = sync.livekitUrl,
+                livekitToken = sync.livekitToken,
+                roomId = sync.roomId,
+                baseUrl = currentBase,
+                sessionToken = currentTok
+            ) { ok, msg ->
+                Handler(Looper.getMainLooper()).post {
+                    if (ok) {
+                        showActiveVoiceCallCard()
+                        Toast.makeText(applicationContext, "🎙️ Conectado a la llamada", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(applicationContext, "Error de voz: $msg", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        } else if (VoiceCallManager.pendingRoomId.isNotBlank()) {
+            VoiceCallManager.connectPendingIfMatches(applicationContext, VoiceCallManager.pendingRoomId) { ok, msg ->
+                Handler(Looper.getMainLooper()).post {
+                    if (ok) {
+                        showActiveVoiceCallCard()
+                        Toast.makeText(applicationContext, "🎙️ Conectado a la llamada", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(applicationContext, "Error de voz: $msg", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        } else {
+            Toast.makeText(applicationContext, "LiveKit no configurado en el servidor.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateVoiceOverlayButtons(connected: Boolean) {
+        if (!::floatingView.isInitialized) return
+        val btnVoice = floatingView.findViewById<ImageButton>(R.id.btnVoiceCall)
+        btnVoice?.setColorFilter(Color.parseColor(if (connected) "#22C55E" else "#10B981"))
+    }
+
+    private fun showSpeakerCornerBadge(speakerName: String) {
+        if (!::windowManager.isInitialized) return
+        if (speakerCornerBadge == null) {
+            val tv = TextView(this).apply {
+                setTextColor(Color.WHITE)
+                textSize = 11f
+                setPadding(22, 10, 22, 10)
+                background = GradientDrawable().apply {
+                    cornerRadius = 24f
+                    setColor(Color.parseColor("#CC090D16"))
+                    setStroke(2, Color.parseColor("#10B981"))
+                }
+                setOnClickListener {
+                    // Tocar el badge en esquina trae de vuelta los controles de llamada
+                    hideSpeakerCornerBadge()
+                    floatingView.visibility = View.VISIBLE
+                    showActiveVoiceCallCard()
+                }
+            }
+            val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                layoutFlag,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 18
+                y = 26
+            }
+            try {
+                windowManager.addView(tv, lp)
+                speakerCornerBadge = tv
+            } catch (_: Throwable) {}
+        }
+        updateSpeakerCornerBadge(speakerName)
+    }
+
+    private fun updateSpeakerCornerBadge(speakerName: String) {
+        val badge = speakerCornerBadge ?: return
+        badge.text = if (speakerName.isNotBlank()) "🎙️ $speakerName" else "🎙️ En llamada"
+    }
+
+    private fun hideSpeakerCornerBadge() {
+        val badge = speakerCornerBadge ?: return
+        speakerCornerBadge = null
+        try {
+            windowManager.removeView(badge)
+        } catch (_: Throwable) {}
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        VoiceSignalClient.onPeerSyncedForCard = null
+        VoiceCallManager.onActiveSpeakerChanged = null
+        VoiceCallManager.onCallStateChanged = null
+        hideSpeakerCornerBadge()
+        VoiceSignalClient.disconnect()
+        VoiceCallManager.disconnect(reason = "service_stopped")
         LocalLlmEngine.releaseModel()
         LocalBanVisionEngine.release()
         LocalVoiceEngine.release()

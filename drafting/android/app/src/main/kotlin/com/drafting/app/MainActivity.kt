@@ -83,6 +83,7 @@ class MainActivity : FlutterActivity() {
     private var pendingGameMode: String? = "wild_rift"
     private var pendingModelTier: String? = "local"
     private var awaitingOverlayPermission: Boolean = false
+    private var pendingOpenVoiceHub: Boolean = false
 
     private val resultReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -130,6 +131,22 @@ class MainActivity : FlutterActivity() {
             appUpdateManager = AppUpdateManagerFactory.create(applicationContext)
             appUpdateManager?.registerListener(installStateListener)
         } catch (_: Exception) {}
+
+        if (intent?.getBooleanExtra("open_voice_hub", false) == true) {
+            pendingOpenVoiceHub = true
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_voice_hub", false)) {
+            if (eventSink != null) {
+                eventSink?.success(mapOf("status" to "OPEN_VOICE_HUB", "code" to 220, "message" to ""))
+            } else {
+                pendingOpenVoiceHub = true
+            }
+        }
     }
 
     override fun onResume() {
@@ -192,6 +209,10 @@ class MainActivity : FlutterActivity() {
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     eventSink = events
+                    if (pendingOpenVoiceHub && events != null) {
+                        pendingOpenVoiceHub = false
+                        events.success(mapOf("status" to "OPEN_VOICE_HUB", "code" to 220, "message" to ""))
+                    }
                 }
                 override fun onCancel(arguments: Any?) {
                     eventSink = null
@@ -494,6 +515,39 @@ class MainActivity : FlutterActivity() {
                 val targetUrl = call.argument<String>("url") ?: ""
                 showNativeEventNotification(title, body, targetUrl)
                 result.success(true)
+            } else if (call.method == "showVoiceDraftPing") {
+                val hostNickname = call.argument<String>("hostNickname") ?: "Un aliado"
+                val hostCardColor = call.argument<String>("hostCardColor") ?: "blue"
+                VoiceHeadsUpNotifier.showDraftPing(applicationContext, hostNickname, hostCardColor)
+                result.success(true)
+            } else if (call.method == "connectVoiceRoom") {
+                val lkUrl = call.argument<String>("livekitUrl") ?: ""
+                val lkToken = call.argument<String>("livekitToken") ?: ""
+                val roomId = call.argument<String>("roomId") ?: ""
+                val baseUrl = call.argument<String>("baseUrl") ?: BuildConfig.BASE_URL
+                val sessionToken = call.argument<String>("sessionToken") ?: ""
+                VoiceCallManager.connect(
+                    context = applicationContext,
+                    livekitUrl = lkUrl,
+                    livekitToken = lkToken,
+                    roomId = roomId,
+                    baseUrl = baseUrl,
+                    sessionToken = sessionToken
+                ) { ok, msg ->
+                    runOnUiThread {
+                        result.success(mapOf("ok" to ok, "message" to msg))
+                    }
+                }
+            } else if (call.method == "toggleVoiceMute") {
+                val muted = VoiceCallManager.toggleMute()
+                result.success(muted)
+            } else if (call.method == "leaveVoiceRoom") {
+                val reason = call.argument<String>("reason") ?: "normal"
+                val targetUserId = call.argument<String>("targetUserId")
+                VoiceCallManager.disconnect(reason = reason, targetUserId = targetUserId)
+                result.success(true)
+            } else if (call.method == "getVoiceCallState") {
+                result.success(VoiceCallManager.getStateMap())
             } else if (call.method == "analyzeLocalDraft") {
                 val role = call.argument<String>("role") ?: "Mid"
                 val bans = call.argument<List<String>>("bans") ?: emptyList()

@@ -365,4 +365,21 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 		created_at timestamp with time zone DEFAULT NOW()
 	)`)
 	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_user_block_pair ON user_blocks(blocker_id, blocked_id)`)
+
+	// Sistema de Chat de Voz Wild Rift + Reputación por Tarjetas
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS wr_nickname varchar(64) DEFAULT ''`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS wr_tag varchar(16) DEFAULT ''`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS wr_nickname_norm varchar(80) DEFAULT ''`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS wr_alias varchar(40) DEFAULT ''`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS wr_alias_norm varchar(48) DEFAULT ''`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_opt_in boolean DEFAULT true`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_points integer DEFAULT 80`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_points_last_recovery_at timestamp with time zone`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_card_color varchar(16) DEFAULT 'blue'`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_strikes integer DEFAULT 0`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS voice_muted_until timestamp with time zone`)
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS fcm_token varchar(255) DEFAULT ''`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_users_wr_nickname_exact ON users(wr_nickname) WHERE wr_nickname <> ''`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_users_wr_nickname_norm ON users(wr_nickname_norm) WHERE wr_nickname_norm <> ''`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_users_wr_alias_norm ON users(wr_alias_norm) WHERE wr_alias_norm <> ''`)
 }

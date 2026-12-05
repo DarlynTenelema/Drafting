@@ -44,6 +44,14 @@ class PushNotificationService {
       // Manejar mensajes en primer plano (foreground)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         final data = message.data;
+        final msgType = (data['type'] ?? '').toString();
+        if (msgType == 'voice_invite' || msgType == 'voice_draft_ping') {
+          NativeService.showVoiceDraftPing(
+            hostNickname: (data['host_nickname'] ?? 'Un aliado').toString(),
+            hostCardColor: (data['host_card_color'] ?? 'blue').toString(),
+          );
+          return;
+        }
         final title = message.notification?.title ?? data['title'] ?? '🔴 ¡Drafting está en Directo!';
         final body = message.notification?.body ?? data['subtitle'] ?? data['body'] ?? 'Toca para unirte a la transmisión.';
         final actionUrl = (data['action_url'] ?? data['url'] ?? '').toString();

@@ -95,8 +95,9 @@ type fcmPayload struct {
 }
 
 type fcmMessage struct {
-	Topic        string            `json:"topic"`
-	Notification *fcmNotification `json:"notification,omitempty"`
+	Topic        string            `json:"topic,omitempty"`
+	Token        string            `json:"token,omitempty"`
+	Notification *fcmNotification  `json:"notification,omitempty"`
 	Data         map[string]string `json:"data,omitempty"`
 	Android      *fcmAndroid       `json:"android,omitempty"`
 }
@@ -196,4 +197,70 @@ func SendLiveStreamPush(title, body, actionURL, platform string, isLive bool) er
 
 	return nil
 }
+
+// SendVoiceInvitePush envía una notificación push de alta prioridad a un dispositivo específico
+// cuando un compañero de draft lo invita a una llamada de voz y no tiene el WebSocket abierto.
+func SendVoiceInvitePush(deviceToken, roomID, hostNickname, hostCardColor string) {
+	deviceToken = strings.TrimSpace(deviceToken)
+	if deviceToken == "" {
+		return
+	}
+
+	go func() {
+		if err := initFCMClient(); err != nil || fcmClient == nil || fcmProjectID == "" {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+
+		title := "🎙️ Invitación de Voz en Draft"
+		body := fmt.Sprintf("%s quiere coordinar la partida por voz contigo.", hostNickname)
+
+		payload := fcmPayload{
+			Message: fcmMessage{
+				Token: deviceToken,
+				Notification: &fcmNotification{
+					Title: title,
+					Body:  body,
+				},
+				Data: map[string]string{
+					"type":            "voice_invite",
+					"room_id":         roomID,
+					"host_nickname":   hostNickname,
+					"host_card_color": hostCardColor,
+				},
+				Android: &fcmAndroid{
+					Priority: "HIGH",
+					Notification: &fcmAndroidNotification{
+						ChannelID:            "DraftingLiveEventsChannel",
+						DefaultSound:         true,
+						NotificationPriority: "PRIORITY_MAX",
+					},
+				},
+			},
+		}
+
+		bodyBytes, err := json.Marshal(payload)
+		if err != nil {
+			return
+		}
+
+		url := fmt.Sprintf("https://fcm.googleapis.com/v1/projects/%s/messages:send", fcmProjectID)
+		req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(bodyBytes))
+		if err != nil {
+			return
+		}
+		req.Header.Set("Content-Type", "application/json; UTF-8")
+
+		resp, err := fcmClient.Do(req)
+		if err != nil {
+			slog.Warn("Error enviando push de invitación de voz", "error", err)
+			return
+		}
+		defer resp.Body.Close()
+		_, _ = io.ReadAll(resp.Body)
+	}()
+}
+
 

@@ -1,8 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Permissions for Foreground Service and Media Projection (Screen Capture) -->
+    <!-- Permissions for Foreground Service, Media Projection and Voice Chat -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     
     <!-- Permission for drawing the floating bubble -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
@@ -81,12 +84,12 @@
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />
 
-        <!-- Capture Service (Foreground Service for MediaProjection) -->
+        <!-- Capture Service (Foreground Service for MediaProjection + Voice Microphone) -->
         <service
             android:name=".CaptureService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|microphone" />
     </application>
     <queries>
         <intent>

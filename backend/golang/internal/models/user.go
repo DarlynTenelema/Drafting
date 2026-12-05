@@ -64,6 +64,21 @@ type User struct {
 	Banned                 bool           `gorm:"default:false" json:"banned"`
 	ModerationStrikes      int            `gorm:"default:0" json:"moderation_strikes"`
 	ReportTrustScore       float64        `gorm:"default:1.0" json:"report_trust_score"`
+
+	// Identidad Wild Rift y Sistema de Chat de Voz + Reputación por Tarjeta
+	WRNickname             string         `gorm:"type:varchar(64);default:''" json:"wr_nickname"`
+	WRTag                  string         `gorm:"type:varchar(16);default:''" json:"wr_tag"`
+	WRNicknameNorm         string         `gorm:"type:varchar(80);default:'';index" json:"-"`
+	WRAlias                string         `gorm:"type:varchar(40);default:''" json:"wr_alias"`
+	WRAliasNorm            string         `gorm:"type:varchar(48);default:''" json:"-"`
+	VoiceOptIn                bool       `gorm:"default:true" json:"voice_opt_in"`
+	VoicePoints               int        `gorm:"default:80" json:"voice_points"`
+	VoicePointsLastRecoveryAt *time.Time `json:"voice_points_last_recovery_at,omitempty"`
+	VoiceCardColor            string     `gorm:"type:varchar(16);default:'blue'" json:"voice_card_color"`
+	VoiceStrikes              int        `gorm:"default:0" json:"voice_strikes"`
+	VoiceMutedUntil           *time.Time `json:"voice_muted_until,omitempty"`
+	FCMToken                  string     `gorm:"type:varchar(255);default:''" json:"-"`
+
 	ActivePlan             *string        `gorm:"type:varchar(50);default:'freemium'" json:"active_plan"` // 'freemium', 'plus', 'pro'
 
 	// Consultas disponibles y sus fuentes (legacy / totales)

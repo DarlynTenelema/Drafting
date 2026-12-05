@@ -65,9 +65,10 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
       _openChampionSelect(roomCode: code);
     } catch (e) {
       if (!mounted) return;
+      final cleanMsg = e.toString().replaceFirst('Exception: ', '');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo crear la sala online: $e'),
+          content: Text('No se pudo crear la sala online: $cleanMsg'),
           backgroundColor: const Color(0xFFEF4444),
         ),
       );
@@ -262,12 +263,16 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                 size: 17,
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                'SALA ONLINE GRATUITA (HASTA 5 AMIGOS)',
-                                style: GoogleFonts.outfit(
-                                  color: const Color(0xFF00E5FF),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
+                              Expanded(
+                                child: Text(
+                                  'SALA ONLINE GRATUITA (HASTA 5 AMIGOS)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(
+                                    color: const Color(0xFF00E5FF),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             ],
@@ -418,12 +423,16 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
             children: [
               Icon(icon, color: badgeColor, size: 18),
               const SizedBox(width: 6),
-              Text(
-                badge,
-                style: GoogleFonts.outfit(
-                  color: badgeColor,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Text(
+                  badge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    color: badgeColor,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],

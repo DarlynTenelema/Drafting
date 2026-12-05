@@ -378,4 +378,61 @@ class NativeService {
     }
     return Map<String, dynamic>.from(res);
   }
+
+  /// Muestra un banner superior (estilo WhatsApp) cuando un aliado del draft invita a sincronizar voz.
+  static Future<void> showVoiceDraftPing({
+    required String hostNickname,
+    required String hostCardColor,
+  }) async {
+    try {
+      await _channel.invokeMethod('showVoiceDraftPing', {
+        'hostNickname': hostNickname,
+        'hostCardColor': hostCardColor,
+      });
+    } catch (e) {
+      debugPrint('Failed to show voice draft ping: $e');
+    }
+  }
+
+  /// Conecta el motor nativo de audio LiveKit (WebRTC) a una sala sincronizada.
+  static Future<Map<String, dynamic>> connectVoiceRoom({
+    required String livekitUrl,
+    required String livekitToken,
+    required String roomId,
+    required String baseUrl,
+    required String sessionToken,
+  }) async {
+    final Map<dynamic, dynamic>? res = await _channel.invokeMethod('connectVoiceRoom', {
+      'livekitUrl': livekitUrl,
+      'livekitToken': livekitToken,
+      'roomId': roomId,
+      'baseUrl': baseUrl,
+      'sessionToken': sessionToken,
+    });
+    return res == null ? {'ok': false, 'message': 'Sin respuesta nativa'} : Map<String, dynamic>.from(res);
+  }
+
+  static Future<bool> toggleVoiceMute() async {
+    final bool? muted = await _channel.invokeMethod<bool>('toggleVoiceMute');
+    return muted ?? false;
+  }
+
+  static Future<void> leaveVoiceRoom({String reason = 'normal', String? targetUserId}) async {
+    try {
+      await _channel.invokeMethod('leaveVoiceRoom', {
+        'reason': reason,
+        if (targetUserId != null) 'targetUserId': targetUserId,
+      });
+    } catch (e) {
+      debugPrint('Failed to leave voice room: $e');
+    }
+  }
+
+  static Future<Map<String, dynamic>> getVoiceCallState() async {
+    try {
+      final Map<dynamic, dynamic>? res = await _channel.invokeMethod('getVoiceCallState');
+      if (res != null) return Map<String, dynamic>.from(res);
+    } catch (_) {}
+    return {'isConnected': false, 'isMuted': false, 'roomId': '', 'participantCount': 0};
+  }
 }

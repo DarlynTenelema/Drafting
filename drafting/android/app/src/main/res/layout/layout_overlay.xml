@@ -274,6 +274,153 @@
                 android:contentDescription="Ajustar tamaño arrastrando" />
         </FrameLayout>
 
+        <!-- Tarjeta Flotante de Confirmación / Llamada de Voz (Rechazar / Conectar) -->
+        <LinearLayout
+            android:id="@+id/voiceCardContainer"
+            android:layout_width="256dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_gravity="center_vertical"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:background="@drawable/bg_hextech_panel"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <View
+                    android:id="@+id/voiceCardColorDot"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:background="@drawable/bg_circle_blue" />
+
+                <TextView
+                    android:id="@+id/voiceCardBadge"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:text="AZUL • 80 pts"
+                    android:textColor="#38BDF8"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/voiceCardCloseHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Arrastra a X"
+                    android:textColor="#94A3B8"
+                    android:textSize="9.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/voiceCardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Aliado detectado"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/voiceCardSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Sin campeón seleccionado"
+                android:textColor="#CBD5E1"
+                android:textSize="11.5sp"
+                android:maxLines="2"
+                android:ellipsize="end" />
+
+            <!-- Lista dinámica multi-aliado (hasta 4 compañeros con ícono de campeón, color y desconexión individual) -->
+            <LinearLayout
+                android:id="@+id/voicePeersListContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <!-- Botones de decisión previa: Rechazar / Conectar llamada -->
+            <LinearLayout
+                android:id="@+id/voiceDecisionRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnVoiceReject"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#334155"
+                    android:text="Rechazar"
+                    android:textAllCaps="false"
+                    android:textColor="#F8FAFC"
+                    android:textSize="11.5sp"
+                    android:padding="0dp" />
+
+                <Button
+                    android:id="@+id/btnVoiceAccept"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1.2"
+                    android:backgroundTint="#10B981"
+                    android:text="Conectar"
+                    android:textAllCaps="false"
+                    android:textColor="#04120B"
+                    android:textStyle="bold"
+                    android:textSize="11.5sp"
+                    android:padding="0dp" />
+            </LinearLayout>
+
+            <!-- Controles durante llamada activa: Silenciar / Colgar -->
+            <LinearLayout
+                android:id="@+id/voiceActiveControlsRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/btnVoiceMute"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:backgroundTint="#1E293B"
+                    android:text="Silenciar"
+                    android:textAllCaps="false"
+                    android:textColor="#38BDF8"
+                    android:textSize="11.5sp"
+                    android:padding="0dp" />
+
+                <Button
+                    android:id="@+id/btnVoiceHangup"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#EF4444"
+                    android:text="Colgar"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:textSize="11.5sp"
+                    android:padding="0dp" />
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- Columna de Controles Limpia y Automática (Sin botones de cerrar ni roles) -->
         <LinearLayout
             android:id="@+id/controlsContainer"
@@ -296,6 +443,21 @@
                 android:cropToPadding="true"
                 android:elevation="8dp"
                 android:contentDescription="Analizar Draft" />
+
+            <!-- Botón Independiente de Activar Llamada de Voz (Escanea Draft JSON + Conecta) -->
+            <ImageButton
+                android:id="@+id/btnVoiceCall"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_hextech_button"
+                android:src="@android:drawable/stat_sys_phone_call"
+                android:tint="#10B981"
+                android:scaleType="fitCenter"
+                android:padding="11dp"
+                android:cropToPadding="true"
+                android:elevation="8dp"
+                android:contentDescription="Activar llamada de voz" />
 
             <!-- Botón de Reconsultar Alternativas (Oculto al inicio; reemplaza al botón de captura tras la 1ra foto) -->
             <ImageButton

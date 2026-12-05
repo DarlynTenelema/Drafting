@@ -173,64 +173,70 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(_maxPicks, (idx) {
-                    final bool hasPick = idx < _selectedIds.length;
-                    final WomboChampionDef? champ = hasPick
-                        ? WomboChampionCatalog.byId(_selectedIds[idx])
-                        : null;
-                    return GestureDetector(
-                      onTap: champ == null
-                          ? null
-                          : () => setState(() => _inspectedChamp = champ),
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: const Color(0xFF1E293B),
-                                border: Border.all(
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(_maxPicks, (idx) {
+                      final bool hasPick = idx < _selectedIds.length;
+                      final WomboChampionDef? champ = hasPick
+                          ? WomboChampionCatalog.byId(_selectedIds[idx])
+                          : null;
+                      return GestureDetector(
+                        onTap: champ == null
+                            ? null
+                            : () => setState(() => _inspectedChamp = champ),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 5),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: const Color(0xFF1E293B),
+                                  border: Border.all(
+                                    color: champ != null
+                                        ? champ.themeColor
+                                        : Colors.white24,
+                                    width: 2.2,
+                                  ),
+                                ),
+                                child: champ != null
+                                    ? ClipOval(
+                                        child: Image.asset(
+                                          champ.assetPath,
+                                          cacheWidth: 96,
+                                          cacheHeight: 96,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Container(
+                                            color: champ.themeColor,
+                                          ),
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.add_rounded,
+                                        color: Colors.white24,
+                                      ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                champ?.name ?? 'Vacío',
+                                style: GoogleFonts.outfit(
                                   color: champ != null
-                                      ? champ.themeColor
-                                      : Colors.white24,
-                                  width: 2.2,
+                                      ? Colors.white
+                                      : Colors.white38,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              child: champ != null
-                                  ? ClipOval(
-                                      child: Image.asset(
-                                        champ.assetPath,
-                                        cacheWidth: 96,
-                                        cacheHeight: 96,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.add_rounded,
-                                      color: Colors.white24,
-                                    ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              champ?.name ?? 'Vacío',
-                              style: GoogleFonts.outfit(
-                                color: champ != null
-                                    ? Colors.white
-                                    : Colors.white38,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
                 if (!_isOnline) ...[
                   const SizedBox(height: 8),
@@ -353,7 +359,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                 crossAxisCount: 4,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
-                childAspectRatio: 0.86,
+                childAspectRatio: 0.72,
               ),
               itemCount: filtered.length,
               itemBuilder: (context, index) {
@@ -380,19 +386,19 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                         ClipOval(
                           child: Image.asset(
                             champ.assetPath,
-                            width: 46,
-                            height: 46,
+                            width: 42,
+                            height: 42,
                             cacheWidth: 96,
                             cacheHeight: 96,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
-                              width: 46,
-                              height: 46,
+                              width: 42,
+                              height: 42,
                               color: champ.themeColor,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
                         Text(
                           champ.name,
                           maxLines: 1,

@@ -1,0 +1,64 @@
+package voice
+
+import (
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func TestDraftRosterExactCaseSensitiveSyncAnd90PercentRoleSwap(t *testing.T) {
+	store := NewDraftSyncStore()
+	now := time.Now().UTC()
+
+	// Jugador A captura su draft real con nombres exactos + roles + campeones
+	slotsA := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "Sett Zed y Zeri", Role: "Baron", Champion: "K'Sante"},
+		{Nickname: "T1 ortega", Role: "Jungle", Champion: "Nocturne"},
+		{Nickname: "koko", Role: "Mid", Champion: "Aurora"},
+		{Nickname: "IDK MILOOO", Role: "Dragon", Champion: "Jhin"},
+		{Nickname: "PoCHo", Role: "Support", Champion: "Braum"},
+	}, nil)
+
+	roomID := uuid.New()
+	hostID := uuid.New()
+	store.RegisterLobby(roomID, "wr_test_room", hostID, slotsA, now)
+
+	// 1. Diferencia mínima en mayúsculas ("pocho" en vez de "PoCHo") -> NO debe coincidir (< 90%)
+	slotsWrongCase := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "Sett Zed y Zeri", Role: "Baron"},
+		{Nickname: "T1 ortega", Role: "Jungle"},
+		{Nickname: "koko", Role: "Mid"},
+		{Nickname: "IDK MILOOO", Role: "Dragon"},
+		{Nickname: "pocho", Role: "Support"},
+	}, nil)
+	if matched, _, ratio := store.FindMatchingLobby(slotsWrongCase, now.Add(10*time.Second)); matched != nil {
+		t.Fatalf("expected NO match when capitalization differs (PoCHo vs pocho), got ratio=%.3f", ratio)
+	}
+
+	// 2. Mismos 5 nicknames EXACTOS pero 2 jugadores cambiaron de línea (Baron <-> Mid) -> 94% (>= 90%, SÍ sincroniza)
+	slotsRoleSwap := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "Sett Zed y Zeri", Role: "Mid", Champion: "K'Sante"},
+		{Nickname: "T1 ortega", Role: "Jungle", Champion: "Nocturne"},
+		{Nickname: "koko", Role: "Baron", Champion: "Aurora"},
+		{Nickname: "IDK MILOOO", Role: "Dragon", Champion: "Jhin"},
+		{Nickname: "PoCHo", Role: "Support", Champion: "Braum"},
+	}, nil)
+	matched, ov, ratio := store.FindMatchingLobby(slotsRoleSwap, now.Add(15*time.Second))
+	if matched == nil || matched.RoomID != roomID || ov != 5 || ratio < MinDraftMatchRatio {
+		t.Fatalf("expected match >= 90%% with role swap, got matched=%v ov=%d ratio=%.3f", matched, ov, ratio)
+	}
+
+	// 3. Escala a 5 jugadores: B, C, D, E se unen todos a la misma sala
+	for i := 0; i < 4; i++ {
+		members, _ := store.AddMember(roomID, uuid.New(), slotsRoleSwap, now.Add(20*time.Second))
+		if len(members) != i+2 {
+			t.Fatalf("expected %d members, got %d", i+2, len(members))
+		}
+	}
+
+	// 4. Un 6to jugador ya no puede entrar porque el lobby alcanzó 5/5
+	if fullMatch, _, _ := store.FindMatchingLobby(slotsRoleSwap, now.Add(25*time.Second)); fullMatch != nil {
+		t.Fatalf("expected full 5/5 lobby not to match a 6th player")
+	}
+}

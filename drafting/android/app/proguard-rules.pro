@@ -49,3 +49,9 @@
 -keep class androidx.credentials.** { *; }
 -dontwarn com.google.android.gms.**
 -dontwarn com.google.android.play.core.**
+
+# LiveKit Android SDK & WebRTC JNI
+-keep class io.livekit.** { *; }
+-keep class livekit.org.webrtc.** { *; }
+-dontwarn io.livekit.**
+-dontwarn livekit.org.webrtc.**

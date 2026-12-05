@@ -6,6 +6,18 @@ import '../../theme/app_theme.dart';
 class AppSnackBar {
   AppSnackBar._();
 
+  static void show(
+    BuildContext context,
+    String message, {
+    bool isError = false,
+  }) {
+    if (isError) {
+      showError(context, message);
+    } else {
+      showSuccess(context, message);
+    }
+  }
+
   static void showSuccess(
     BuildContext context,
     String message, {

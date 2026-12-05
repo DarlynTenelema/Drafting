@@ -94,9 +94,29 @@ class WomboRoomClient {
   /// Solicita al backend Go la creación de una sala nueva en memoria y devuelve su código corto.
   static Future<String> createRoom() async {
     final uri = AppConfig.apiUri('/wombo/rooms');
-    final response = await http.post(uri).timeout(const Duration(seconds: 8));
+    http.Response? response;
+    Object? lastErr;
+
+    // 1 reintento automático para tolerar cold-starts del servidor en Railway
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await http.post(uri).timeout(const Duration(seconds: 15));
+        break;
+      } on TimeoutException catch (e) {
+        lastErr = e;
+      } on SocketException catch (e) {
+        lastErr = e;
+      }
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+      }
+    }
+
+    if (response == null) {
+      throw Exception('Sin conexión o el servidor tardó demasiado ($lastErr)');
+    }
     if (response.statusCode != 200) {
-      throw Exception('No se pudo crear la sala (${response.statusCode})');
+      throw Exception('Error del servidor (${response.statusCode})');
     }
     final Map<String, dynamic> decoded =
         jsonDecode(response.body) as Map<String, dynamic>;

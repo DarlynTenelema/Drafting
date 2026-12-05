@@ -94,4 +94,6 @@ dependencies {
         exclude(group = "androidx.lifecycle", module = "lifecycle-runtime-compose")
         exclude(group = "androidx.lifecycle", module = "lifecycle-runtime-compose-android")
     }
+    // Chat de Voz en Tiempo Real (WebRTC SFU audio-only para Wild Rift, incluye OkHttp WebSocket)
+    implementation("io.livekit:livekit-android:2.13.0")
 }

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
@@ -31,6 +32,7 @@ import 'manual_draft_screen.dart';
 import 'reels_screen.dart';
 import 'store_screen.dart';
 import 'trivia_screen.dart';
+import 'voice_hub_screen.dart';
 
 class IndexScreen extends StatefulWidget {
   final String sessionToken;
@@ -194,6 +196,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
+        );
+      } else if (code == 220) {
+        // Notificación de Chat de Voz tocada: abrir VoiceHubScreen directamente
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
         );
       }
     });
@@ -1129,6 +1136,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         await HomeModals.showBatteryOptimizationDialog(context);
       }
 
+      // Solicitar permiso de micrófono de forma no bloqueante para habilitar el botón flotante de Llamada
+      try {
+        final micStatus = await Permission.microphone.status;
+        if (!micStatus.isGranted && !micStatus.isPermanentlyDenied) {
+          await Permission.microphone.request();
+        }
+      } catch (_) {}
+
       bool started = await NativeService.startCaptureService(
         baseUrl: AppConfig.apiBaseUrl,
         sessionToken: _sessionToken,
@@ -1353,6 +1368,32 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.2,
                           color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: AppTheme.hextechGold.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppTheme.hextechGold.withValues(alpha: 0.45),
+                              width: 1.1,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.headset_mic_rounded,
+                            color: AppTheme.hextechGold,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ],

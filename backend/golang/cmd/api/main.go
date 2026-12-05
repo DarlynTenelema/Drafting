@@ -102,6 +102,9 @@ func main() {
 		})
 		r.Get("/ws/wombo/{code}", handlers.HandleWomboRoomWS)
 
+		// WebSocket autenticado de señalización y presencia para Chat de Voz (Wild Rift)
+		r.Get("/ws/voice", handlers.HandleVoiceSignalWS)
+
 		// Public Ecosystem Routes (Web & App Phase 2: Streamers, Sponsors, Tournament C.L.A & Community)
 		r.Get("/ecosystem/overview", handlers.GetEcosystemOverview)
 		r.Get("/ecosystem/streamers/stats", handlers.GetStreamerStats)
@@ -202,6 +205,18 @@ func main() {
 			r.Get("/reels/me/liked", handlers.GetMyLikedReels)
 			r.Get("/reels/me/saved", handlers.GetMySavedReels)
 			r.Get("/reels/me/payouts", handlers.GetMyPayoutRequests)
+
+			// Chat de Voz para Wild Rift (Match desde Draft, Salas LiveKit, Reputación de Tarjetas y Moderación IA)
+			r.Get("/voice/profile", handlers.GetVoiceProfile)
+			r.Put("/voice/profile", handlers.UpdateVoiceProfile)
+			r.Post("/voice/match-players", handlers.MatchDraftPlayers)
+			r.Post("/voice/sync-draft", handlers.SyncDraftVoiceLobby)
+			r.Post("/voice/rooms", handlers.CreateVoiceRoom)
+			r.Post("/voice/rooms/{room_id}/respond", handlers.RespondVoiceInvite)
+			r.Post("/voice/rooms/{room_id}/leave", handlers.LeaveVoiceRoom)
+			r.Post("/voice/rooms/{room_id}/disconnect-peer", handlers.DisconnectVoicePeer)
+			r.Post("/voice/rooms/{room_id}/rate", handlers.RateVoicePeer)
+			r.Post("/voice/moderation/strike", handlers.ReportVoiceModerationStrike)
 		})
 	}
 
