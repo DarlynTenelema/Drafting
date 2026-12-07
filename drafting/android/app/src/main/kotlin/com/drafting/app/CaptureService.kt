@@ -2892,7 +2892,8 @@ class CaptureService : Service() {
             livekitToken = lkToken,
             roomId = roomId,
             baseUrl = baseUrl ?: "",
-            sessionToken = sessionToken ?: ""
+            sessionToken = sessionToken ?: "",
+            requireMutualAllow = true
         ) { ok, msg ->
             Handler(Looper.getMainLooper()).post {
                 if (!ok) {

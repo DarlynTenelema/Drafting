@@ -77,14 +77,19 @@ func adjustUserVoicePoints(db *gorm.DB, userID uuid.UUID, delta int) (int, strin
 		base = voice.VoicePointsDefault
 	}
 	now := time.Now().UTC()
-	base, _, _ = voice.ApplyDailyRecovery(base, u.VoicePointsLastRecoveryAt, now)
+	base, _, recoveredTs := voice.ApplyDailyRecovery(base, u.VoicePointsLastRecoveryAt, now)
 	next := voice.ClampVoicePoints(base + delta)
 	color := voice.CardColorForPoints(next)
 	updates := map[string]any{
 		"voice_points":     next,
 		"voice_card_color": color,
 	}
-	if u.VoicePointsLastRecoveryAt == nil {
+	// Reiniciar el reloj de recuperación diaria cuando:
+	// - Nunca tuvo timestamp
+	// - Se aplicó recuperación diaria
+	// - Acaba de bajar por debajo de 80 (evita recuperar meses acumulados de golpe)
+	droppedBelowCap := base >= voice.VoicePointsRecoveryCap && next < voice.VoicePointsRecoveryCap
+	if u.VoicePointsLastRecoveryAt == nil || recoveredTs || droppedBelowCap {
 		updates["voice_points_last_recovery_at"] = now
 	}
 	_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error
@@ -1183,11 +1188,15 @@ func LeaveVoiceRoom(w http.ResponseWriter, r *http.Request) {
 			voice.EvaluateMatchScore(&rep)
 			_ = db.Save(&rep).Error
 		}
-		// Partida completada (>= 15 min) sin strikes IA ni colgadas grupales -> +1 punto
+		// Partida completada (>= 15 min) sin strikes IA ni colgadas de compañeros -> +1 punto
 		// Remake (< 3:30 min) -> 0 cambio
-		pointsDelta = voice.CalculateMatchPointsDelta(durationSec, 0, rep.AIModerationStrikes)
-		if pointsDelta != 0 {
-			adjustUserVoicePoints(db, user.ID, pointsDelta)
+		// Si compañeros ya lo desconectaron (PeersHungUpOnUser > 0), sus -1 ya se descontaron al desconectarlo,
+		// así que no recibe +1 ni se duplica la penalización.
+		if rep.PeersHungUpOnUser == 0 {
+			pointsDelta = voice.CalculateMatchPointsDelta(durationSec, 0, rep.AIModerationStrikes)
+			if pointsDelta != 0 {
+				adjustUserVoicePoints(db, user.ID, pointsDelta)
+			}
 		}
 	}
 
@@ -1372,6 +1381,9 @@ func RateVoicePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := time.Now().UTC()
+	var prevRating models.VoicePeerRating
+	hadPrev := db.First(&prevRating, "room_id = ? AND from_user_id = ? AND target_id = ?", roomID, user.ID, req.TargetUserID).Error == nil
+
 	rating := models.VoicePeerRating{
 		ID:         uuid.New(),
 		RoomID:     roomID,
@@ -1419,10 +1431,23 @@ func RateVoicePeer(w http.ResponseWriter, r *http.Request) {
 		_ = db.Save(&targetRep).Error
 	}
 
-	if sentiment == "positive" {
-		adjustUserVoicePoints(db, req.TargetUserID, 1)
-	} else {
-		adjustUserVoicePoints(db, req.TargetUserID, -1)
+	// Idempotencia anti-abuso: solo ajustar puntos si es nueva calificación o si cambió de sentimiento
+	ratingDelta := 0
+	if !hadPrev {
+		if sentiment == "positive" {
+			ratingDelta = 1
+		} else {
+			ratingDelta = -1
+		}
+	} else if prevRating.Sentiment != sentiment {
+		if sentiment == "positive" {
+			ratingDelta = 2
+		} else {
+			ratingDelta = -2
+		}
+	}
+	if ratingDelta != 0 {
+		adjustUserVoicePoints(db, req.TargetUserID, ratingDelta)
 	}
 	targetSummary, _ := syncUserPointsAndReputation(db, req.TargetUserID)
 	writeJSON(w, http.StatusOK, map[string]any{

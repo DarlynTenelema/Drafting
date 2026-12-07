@@ -11,7 +11,6 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
@@ -78,14 +77,13 @@ object VoiceSignalClient {
         webSocket = null
     }
 
-    private fun buildWsUrl(httpBase: String, token: String): String {
+    private fun buildWsUrl(httpBase: String): String {
         val wsBase = when {
             httpBase.startsWith("https://") -> "wss://" + httpBase.removePrefix("https://")
             httpBase.startsWith("http://") -> "ws://" + httpBase.removePrefix("http://")
             else -> "wss://$httpBase"
         }
-        val encoded = URLEncoder.encode(token, "UTF-8")
-        return "$wsBase/ws/voice?token=$encoded"
+        return "$wsBase/ws/voice"
     }
 
     private fun openSocket() {
@@ -94,7 +92,7 @@ object VoiceSignalClient {
             webSocket?.cancel()
         } catch (_: Throwable) {}
 
-        val wsUrl = buildWsUrl(currentBaseUrl, currentToken)
+        val wsUrl = buildWsUrl(currentBaseUrl)
         val request = Request.Builder()
             .url(wsUrl)
             .addHeader("Authorization", "Bearer $currentToken")

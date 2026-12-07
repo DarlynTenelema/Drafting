@@ -233,7 +233,7 @@ func SendVoiceInvitePush(deviceToken, roomID, hostNickname, hostCardColor string
 				Android: &fcmAndroid{
 					Priority: "HIGH",
 					Notification: &fcmAndroidNotification{
-						ChannelID:            "DraftingLiveEventsChannel",
+						ChannelID:            "DraftingVoicePingChannel",
 						DefaultSound:         true,
 						NotificationPriority: "PRIORITY_MAX",
 					},

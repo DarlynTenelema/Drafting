@@ -1,0 +1,14 @@
+{
+  "name": "drafting-temp-voice-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TEMPORAL: Bot de prueba bidireccional (WebSocket + HTTP + LiveKit WebRTC audio) para validar el Chat de Voz de Drafting. Borra esta carpeta cuando termines de probar.",
+  "type": "module",
+  "scripts": {
+    "start": "node bot.mjs"
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "^0.13.12",
+    "ws": "^8.18.0"
+  }
+}

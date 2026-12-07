@@ -21,9 +21,10 @@ object VoiceDraftCropSync {
 
     private const val TAG = "VoiceDraftCropSync"
 
-    // Coordenadas calibradas sobre captura real de Wild Rift (solo columna de nombres aliados)
-    private const val CROP_X_START = 0.11f
-    private const val CROP_X_END = 0.31f
+    // Coordenadas calibradas sobre captura real de Wild Rift (solo columna de nombres aliados).
+    // Margen horizontal ligeramente ampliado (0.09..0.34) para tolerar pantallas 16:9, 20:9 y 21:9 sin cortar letras.
+    private const val CROP_X_START = 0.09f
+    private const val CROP_X_END = 0.34f
     private const val CROP_Y_START = 0.11f
     private const val CROP_Y_END = 0.81f
 

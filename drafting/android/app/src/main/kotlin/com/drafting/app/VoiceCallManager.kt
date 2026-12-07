@@ -97,6 +97,9 @@ object VoiceCallManager {
     private val allowedPeerIds = CopyOnWriteArraySet<String>()
     private val rejectedPeerIds = CopyOnWriteArraySet<String>()
 
+    @Volatile
+    private var requireMutualAllow: Boolean = false
+
     fun allowPeerAudio(peerUserId: String) {
         val clean = peerUserId.trim()
         if (clean.isBlank()) return
@@ -122,12 +125,13 @@ object VoiceCallManager {
     fun clearRejectedPeers() {
         allowedPeerIds.clear()
         rejectedPeerIds.clear()
+        requireMutualAllow = false
     }
 
     private fun shouldSubscribeToPeer(peerId: String): Boolean {
         if (peerId in rejectedPeerIds) return false
-        // Si ya estamos usando consentimiento mutuo por pares, exigir que el par esté en allowedPeerIds
-        if (allowedPeerIds.isNotEmpty()) return peerId in allowedPeerIds
+        // Si estamos usando consentimiento mutuo por pares, exigir que el par esté explícitamente en allowedPeerIds
+        if (requireMutualAllow || allowedPeerIds.isNotEmpty()) return peerId in allowedPeerIds
         return true
     }
 
@@ -206,6 +210,7 @@ object VoiceCallManager {
         roomId: String,
         baseUrl: String,
         sessionToken: String,
+        requireMutualAllow: Boolean = false,
         onResult: ((Boolean, String) -> Unit)? = null
     ) {
         if (livekitUrl.isBlank() || livekitToken.isBlank()) {
@@ -221,6 +226,7 @@ object VoiceCallManager {
             disconnect(reason = "switched_room")
         }
 
+        this.requireMutualAllow = requireMutualAllow
         appContextRef = context.applicationContext
         lastBaseUrl = baseUrl
         lastSessionToken = sessionToken
@@ -240,18 +246,19 @@ object VoiceCallManager {
                     )
                 )
 
+                // autoSubscribe = false evita fugas de audio hacia pares no aceptados o rechazados
                 room.connect(
                     url = livekitUrl,
                     token = livekitToken,
                     options = ConnectOptions(
-                        autoSubscribe = true,
+                        autoSubscribe = false,
                         audio = true,
                         video = false
                     )
                 )
                 room.localParticipant.setMicrophoneEnabled(true)
 
-                // Respetar consentimiento mutuo por par y rechazos manuales
+                // Suscribirse manualmente solo a los participantes permitidos por consentimiento mutuo
                 syncParticipantAudioSubscriptions(room)
 
                 activeRoom = room
