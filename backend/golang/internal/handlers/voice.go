@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -589,7 +590,8 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt:       now,
 	}
 	if err := db.Create(&room).Error; err != nil {
-		http.Error(w, "Error creando lobby de sincronización", http.StatusInternalServerError)
+		slog.Error("Error creando lobby de sincronización de voz", "user_id", user.ID, "error", err)
+		http.Error(w, fmt.Sprintf("Error creando lobby de sincronización: %v", err), http.StatusInternalServerError)
 		return
 	}
 

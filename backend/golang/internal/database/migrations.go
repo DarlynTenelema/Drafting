@@ -382,4 +382,79 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_users_wr_nickname_exact ON users(wr_nickname) WHERE wr_nickname <> ''`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_users_wr_nickname_norm ON users(wr_nickname_norm) WHERE wr_nickname_norm <> ''`)
 	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_users_wr_alias_norm ON users(wr_alias_norm) WHERE wr_alias_norm <> ''`)
+
+	// Garantizar tablas de Chat de Voz (idempotentes, independientes de AutoMigrate)
+	db.Exec(`CREATE TABLE IF NOT EXISTS voice_rooms (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		livekit_room_name varchar(96) NOT NULL UNIQUE,
+		host_user_id uuid NOT NULL,
+		status varchar(24) NOT NULL DEFAULT 'pending',
+		max_participants integer NOT NULL DEFAULT 5,
+		started_at timestamp with time zone,
+		ended_at timestamp with time zone,
+		created_at timestamp with time zone DEFAULT NOW(),
+		updated_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_rooms_host ON voice_rooms(host_user_id, created_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_rooms_status ON voice_rooms(status, created_at DESC)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS voice_room_participants (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		room_id uuid NOT NULL REFERENCES voice_rooms(id) ON DELETE CASCADE,
+		user_id uuid NOT NULL,
+		status varchar(24) NOT NULL DEFAULT 'invited',
+		joined_at timestamp with time zone,
+		left_at timestamp with time zone,
+		duration_seconds integer NOT NULL DEFAULT 0,
+		was_early_hangup boolean NOT NULL DEFAULT false,
+		hangup_reason varchar(32) DEFAULT '',
+		hangup_target_user_id uuid,
+		created_at timestamp with time zone DEFAULT NOW(),
+		updated_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_voice_participant_room_user ON voice_room_participants(room_id, user_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_participant_user ON voice_room_participants(user_id, created_at DESC)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS voice_match_reputations (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		user_id uuid NOT NULL,
+		room_id uuid NOT NULL,
+		room_size integer NOT NULL DEFAULT 2,
+		duration_seconds integer NOT NULL DEFAULT 0,
+		was_early_hangup boolean NOT NULL DEFAULT false,
+		peers_hung_up_on_user integer NOT NULL DEFAULT 0,
+		negative_ratings integer NOT NULL DEFAULT 0,
+		positive_ratings integer NOT NULL DEFAULT 0,
+		ai_moderation_strikes integer NOT NULL DEFAULT 0,
+		bad_score numeric(5,2) NOT NULL DEFAULT 0,
+		is_bad_match boolean NOT NULL DEFAULT false,
+		created_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_rep_user_created ON voice_match_reputations(user_id, created_at DESC)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_voice_rep_user_room ON voice_match_reputations(user_id, room_id)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS voice_peer_ratings (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		room_id uuid NOT NULL,
+		from_user_id uuid NOT NULL,
+		target_id uuid NOT NULL,
+		sentiment varchar(16) NOT NULL,
+		reason varchar(32) DEFAULT '',
+		created_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_voice_rating_pair ON voice_peer_ratings(room_id, from_user_id, target_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_rating_target ON voice_peer_ratings(target_id, created_at DESC)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS voice_moderation_events (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		user_id uuid NOT NULL,
+		room_id uuid,
+		category varchar(48) NOT NULL,
+		severity varchar(16) NOT NULL DEFAULT 'medium',
+		confidence numeric(4,3) NOT NULL DEFAULT 0,
+		transcript_snippet varchar(240) DEFAULT '',
+		source varchar(24) NOT NULL DEFAULT 'local_ai',
+		created_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_mod_events_user ON voice_moderation_events(user_id, created_at DESC)`)
 }
