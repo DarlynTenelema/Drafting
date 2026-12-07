@@ -395,6 +395,7 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 		created_at timestamp with time zone DEFAULT NOW(),
 		updated_at timestamp with time zone DEFAULT NOW()
 	)`)
+	db.Exec(`ALTER TABLE voice_rooms DROP COLUMN IF EXISTS live_kit_room_name`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_rooms_host ON voice_rooms(host_user_id, created_at DESC)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_rooms_status ON voice_rooms(status, created_at DESC)`)
 
