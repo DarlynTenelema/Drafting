@@ -695,9 +695,9 @@ class CaptureService : Service() {
     private fun isInsideDismissCircle(rawX: Float, rawY: Float): Boolean {
         val metrics = resources.displayMetrics
         val centerX = metrics.widthPixels / 2f
-        val centerY = metrics.heightPixels - dpToPx(70).toFloat()
+        val centerY = metrics.heightPixels - dpToPx(64).toFloat()
         val distance = hypot((rawX - centerX).toDouble(), (rawY - centerY).toDouble())
-        return distance <= dpToPx(68)
+        return distance <= dpToPx(48)
     }
 
     private fun enableOverlayKeyboardFocus(focusable: Boolean) {
@@ -1058,10 +1058,10 @@ class CaptureService : Service() {
 
         refreshOverlayTexts()
 
-        // Hacer arrastrable el botón de captura, el de reconsultar, la burbuja y el encabezado hacia el círculo (X)
+        // Hacer arrastrable los botones de control y el encabezado (NO todo voiceCardContainer para no interferir con Conectar/Rechazar)
         if (btnCaptureGeneral != null) setupDragWithDismiss(btnCaptureGeneral, params)
         if (btnVoiceCall != null) setupDragWithDismiss(btnVoiceCall, params)
-        if (voiceCardContainer != null) setupDragWithDismiss(voiceCardContainer, params)
+        floatingView.findViewById<TextView>(R.id.voiceCardBadge)?.let { setupDragWithDismiss(it, params) }
         if (btnRefreshDraft != null) setupDragWithDismiss(btnRefreshDraft, params)
         if (btnCollapsedBubble != null) setupDragWithDismiss(btnCollapsedBubble, params)
         floatingView.findViewById<TextView>(R.id.messageTitle)?.let { setupDragWithDismiss(it, params) }
@@ -1092,10 +1092,10 @@ class CaptureService : Service() {
             private var initialTouchX: Float = 0f
             private var initialTouchY: Float = 0f
             private var isDragging = false
-            private val CLICK_DRAG_TOLERANCE = dpToPx(8).toFloat()
+            private val CLICK_DRAG_TOLERANCE = dpToPx(14).toFloat()
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
-                when (event.action) {
+                when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         initialX = params.x
                         initialY = params.y
@@ -1112,8 +1112,11 @@ class CaptureService : Service() {
                             dismissOverlayView?.visibility = View.VISIBLE
                         }
                         if (isDragging) {
-                            params.x = initialX + dx.toInt()
-                            params.y = initialY + dy.toInt()
+                            val metrics = resources.displayMetrics
+                            val maxX = (metrics.widthPixels - dpToPx(56)).coerceAtLeast(0)
+                            val maxY = (metrics.heightPixels - dpToPx(56)).coerceAtLeast(0)
+                            params.x = (initialX + dx.toInt()).coerceIn(0, maxX)
+                            params.y = (initialY + dy.toInt()).coerceIn(0, maxY)
                             try {
                                 windowManager.updateViewLayout(floatingView, params)
                             } catch (_: Exception) {}
@@ -1121,7 +1124,13 @@ class CaptureService : Service() {
                         }
                         return true
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    MotionEvent.ACTION_CANCEL -> {
+                        dismissOverlayView?.visibility = View.GONE
+                        updateDismissCircleHighlight(false)
+                        isDragging = false
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
                         dismissOverlayView?.visibility = View.GONE
                         updateDismissCircleHighlight(false)
 
@@ -1129,7 +1138,7 @@ class CaptureService : Service() {
                         val dy = event.rawY - initialTouchY
                         if (!isDragging && abs(dx) < CLICK_DRAG_TOLERANCE && abs(dy) < CLICK_DRAG_TOLERANCE) {
                             v.performClick()
-                        } else if (isInsideDismissCircle(event.rawX, event.rawY)) {
+                        } else if (isDragging && isInsideDismissCircle(event.rawX, event.rawY)) {
                             // Si hay llamada activa, ocultar tarjetas/burbuja y dejar solo el indicador de quién habla en esquina
                             if (VoiceCallManager.isConnected) {
                                 floatingView.visibility = View.GONE
@@ -1144,7 +1153,7 @@ class CaptureService : Service() {
                                 floatingView.visibility = View.GONE
                                 resetDraftMemoryAndUI(showToastMsg = true)
                             }
-                        } else {
+                        } else if (isDragging) {
                             getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit()
                                 .putInt("overlay_pos_x", params.x)
                                 .putInt("overlay_pos_y", params.y).apply()
@@ -1842,6 +1851,7 @@ class CaptureService : Service() {
         if (!::floatingView.isInitialized) return
         val expandedContainer = floatingView.findViewById<LinearLayout>(R.id.expandedContainer) ?: return
         val messageContainer = floatingView.findViewById<FrameLayout>(R.id.messageContainer) ?: return
+        val voiceCardContainer = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)
         val controlsContainer = floatingView.findViewById<LinearLayout>(R.id.controlsContainer) ?: return
         val metrics = resources.displayMetrics
         val screenWidth = metrics.widthPixels
@@ -1852,6 +1862,14 @@ class CaptureService : Service() {
         expandedContainer.removeAllViews()
         if (params.x < screenWidth / 2) {
             expandedContainer.addView(controlsContainer)
+            if (voiceCardContainer != null) {
+                expandedContainer.addView(voiceCardContainer)
+                (voiceCardContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.marginStart = marginPx
+                    lp.marginEnd = 0
+                    voiceCardContainer.layoutParams = lp
+                }
+            }
             expandedContainer.addView(messageContainer)
             val layoutParams = messageContainer.layoutParams as LinearLayout.LayoutParams
             layoutParams.marginStart = marginPx
@@ -1859,6 +1877,14 @@ class CaptureService : Service() {
             messageContainer.layoutParams = layoutParams
         } else {
             expandedContainer.addView(messageContainer)
+            if (voiceCardContainer != null) {
+                expandedContainer.addView(voiceCardContainer)
+                (voiceCardContainer.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.marginStart = 0
+                    lp.marginEnd = marginPx
+                    voiceCardContainer.layoutParams = lp
+                }
+            }
             expandedContainer.addView(controlsContainer)
             val layoutParams = messageContainer.layoutParams as LinearLayout.LayoutParams
             layoutParams.marginStart = 0
@@ -2646,11 +2672,12 @@ class CaptureService : Service() {
         val currentBase = baseUrl ?: ""
         val currentTok = sessionToken ?: ""
         if (!VoiceCallManager.hasMicrophonePermission(applicationContext)) {
-            Toast.makeText(
-                applicationContext,
-                "Activa el permiso de micrófono en Chat de Voz para conectarte.",
-                Toast.LENGTH_LONG
-            ).show()
+            showVoiceStatusCard(
+                badgeText = "PERMISO DE MICRÓFONO",
+                titleText = "Activa el micrófono",
+                subtitleText = "Abre Chat de Voz en Drafting y acepta el permiso de micrófono para conectarte.",
+                accentHex = "#F59E0B"
+            )
             return
         }
 
@@ -2659,6 +2686,12 @@ class CaptureService : Service() {
 
         val sync = pendingVoiceCardSync
         if (sync != null && sync.livekitConfigured && sync.livekitToken.isNotBlank()) {
+            showVoiceStatusCard(
+                badgeText = "CONECTANDO AUDIO",
+                titleText = "Entrando a la llamada...",
+                subtitleText = "Conectando con LiveKit SFU...",
+                accentHex = "#10B981"
+            )
             VoiceCallManager.connect(
                 context = applicationContext,
                 livekitUrl = sync.livekitUrl,
@@ -2670,25 +2703,44 @@ class CaptureService : Service() {
                 Handler(Looper.getMainLooper()).post {
                     if (ok) {
                         showActiveVoiceCallCard()
-                        Toast.makeText(applicationContext, "🎙️ Conectado a la llamada", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(applicationContext, "Error de voz: $msg", Toast.LENGTH_SHORT).show()
+                        showVoiceStatusCard(
+                            badgeText = "ERROR DE VOZ",
+                            titleText = "No se pudo conectar",
+                            subtitleText = msg.take(140),
+                            accentHex = "#EF4444"
+                        )
                     }
                 }
             }
         } else if (VoiceCallManager.pendingRoomId.isNotBlank()) {
+            showVoiceStatusCard(
+                badgeText = "CONECTANDO AUDIO",
+                titleText = "Entrando a la llamada...",
+                subtitleText = "Conectando con LiveKit SFU...",
+                accentHex = "#10B981"
+            )
             VoiceCallManager.connectPendingIfMatches(applicationContext, VoiceCallManager.pendingRoomId) { ok, msg ->
                 Handler(Looper.getMainLooper()).post {
                     if (ok) {
                         showActiveVoiceCallCard()
-                        Toast.makeText(applicationContext, "🎙️ Conectado a la llamada", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(applicationContext, "Error de voz: $msg", Toast.LENGTH_SHORT).show()
+                        showVoiceStatusCard(
+                            badgeText = "ERROR DE VOZ",
+                            titleText = "No se pudo conectar",
+                            subtitleText = msg.take(140),
+                            accentHex = "#EF4444"
+                        )
                     }
                 }
             }
         } else {
-            Toast.makeText(applicationContext, "LiveKit no configurado en el servidor.", Toast.LENGTH_SHORT).show()
+            showVoiceStatusCard(
+                badgeText = "LIVEKIT PENDIENTE",
+                titleText = "Audio no disponible",
+                subtitleText = "No se recibió token de LiveKit del servidor.",
+                accentHex = "#F59E0B"
+            )
         }
     }
 
