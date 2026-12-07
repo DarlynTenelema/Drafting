@@ -433,7 +433,7 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
                     _buildIdentityForm(),
                     const SizedBox(height: 16),
                     _buildDraftSyncCard(),
-                    if (kDebugMode) ...[
+                    if (kDebugMode || AppConfig.apiBaseUrl.contains('staging')) ...[
                       const SizedBox(height: 16),
                       _buildMockTestLabCard(),
                     ],
@@ -927,7 +927,7 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.45)),
       ),
