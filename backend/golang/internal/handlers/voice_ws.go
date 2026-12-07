@@ -54,7 +54,7 @@ func HandleVoiceSignalWS(w http.ResponseWriter, r *http.Request) {
 	if uid, parseErr := uuid.Parse(sub); parseErr == nil {
 		err = db.Where("id = ?", uid).First(&user).Error
 	} else {
-		err = db.Where("email = ?", sub).First(&user).Error
+		err = db.Where("google_id = ? OR email = ?", sub, sub).First(&user).Error
 	}
 	if err != nil || user.Banned {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)

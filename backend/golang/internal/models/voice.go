@@ -26,7 +26,7 @@ const (
 // VoiceRoom representa una sala efímera de chat de voz (2 a 5 jugadores de Wild Rift).
 type VoiceRoom struct {
 	ID              uuid.UUID  `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	LiveKitRoomName string     `gorm:"type:varchar(96);uniqueIndex;not null" json:"livekit_room_name"`
+	LiveKitRoomName string     `gorm:"column:livekit_room_name;type:varchar(96);uniqueIndex;not null" json:"livekit_room_name"`
 	HostUserID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"host_user_id"`
 	Status          string     `gorm:"type:varchar(24);not null;default:'pending';index" json:"status"`
 	MaxParticipants int        `gorm:"not null;default:5" json:"max_participants"`
@@ -72,7 +72,7 @@ type VoiceMatchReputation struct {
 	PeersHungUpOnUser  int       `gorm:"not null;default:0" json:"peers_hung_up_on_user"`
 	NegativeRatings    int       `gorm:"not null;default:0" json:"negative_ratings"`
 	PositiveRatings    int       `gorm:"not null;default:0" json:"positive_ratings"`
-	AIModerationStrikes int      `gorm:"not null;default:0" json:"ai_moderation_strikes"`
+	AIModerationStrikes int      `gorm:"column:ai_moderation_strikes;not null;default:0" json:"ai_moderation_strikes"`
 	BadScore           float64   `gorm:"type:numeric(5,2);not null;default:0" json:"bad_score"`
 	IsBadMatch         bool      `gorm:"not null;default:false" json:"is_bad_match"`
 	CreatedAt          time.Time `gorm:"index:idx_voice_rep_user_created" json:"created_at"`
