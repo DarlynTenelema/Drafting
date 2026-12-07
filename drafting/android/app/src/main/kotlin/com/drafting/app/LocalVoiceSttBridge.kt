@@ -25,6 +25,15 @@ object LocalVoiceSttBridge {
     private const val TAG = "LocalVoiceSttBridge"
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /**
+     * Desactivado por defecto en producción: abrir `SpeechRecognizer` de Android en paralelo
+     * mientras LiveKit WebRTC usa el micrófono en `MODE_IN_COMMUNICATION` provoca conflictos
+     * de `AudioRecord` (cortes de audio o beeps) en Xiaomi/Samsung/Motorola.
+     * La moderación diferida (`LocalVoiceModerationEngine`) permanece activa y lista para
+     * recibir transcripciones desde un AudioSink propio + ASR offline (Sherpa-ONNX).
+     */
+    const val ENABLE_CONCURRENT_ANDROID_STT: Boolean = false
+
     private var recognizer: SpeechRecognizer? = null
     private var appContext: Context? = null
 
@@ -38,6 +47,10 @@ object LocalVoiceSttBridge {
     private const val MAX_CONSECUTIVE_ERRORS = 4
 
     fun start(context: Context) {
+        if (!ENABLE_CONCURRENT_ANDROID_STT) {
+            Log.i(TAG, "STT concurrente con SpeechRecognizer desactivado para proteger el audio WebRTC de LiveKit.")
+            return
+        }
         appContext = context.applicationContext
         active = true
         pausedByMute = false

@@ -71,6 +71,27 @@ class VoiceService {
     return VoiceDraftSyncResult.fromJson(map);
   }
 
+  /// Envía el recorte 1:1 (PNG sin pérdida) de la columna izquierda a Gemini 2.5 Flash en el backend.
+  Future<VoiceDraftSyncResult> syncDraftCrop(
+    String cropImageBase64, {
+    String imageMime = 'image/png',
+  }) async {
+    final res = await ApiClient.post(
+      '/voice/sync-draft',
+      body: {
+        'crop_image_base64': cropImageBase64,
+        'image_mime': imageMime,
+      },
+      authenticated: true,
+    );
+    if (res.statusCode != 200) {
+      final msg = res.body.trim().isNotEmpty ? res.body.trim() : 'Error leyendo nombres con Gemini 2.5 Flash';
+      throw ApiException(msg, statusCode: res.statusCode);
+    }
+    final map = jsonDecode(res.body) as Map<String, dynamic>;
+    return VoiceDraftSyncResult.fromJson(map);
+  }
+
   Future<void> leaveRoom(String roomId, {String reason = 'normal', String? targetUserId}) async {
     final body = <String, dynamic>{
       'reason': reason,

@@ -188,6 +188,7 @@ class VoiceDraftSyncResult {
   final String livekitUrl;
   final String livekitToken;
   final bool livekitConfigured;
+  final List<String> detectedPlayers;
   final List<VoicePeerCard> peers;
 
   const VoiceDraftSyncResult({
@@ -197,6 +198,7 @@ class VoiceDraftSyncResult {
     required this.livekitUrl,
     required this.livekitToken,
     required this.livekitConfigured,
+    this.detectedPlayers = const [],
     required this.peers,
   });
 
@@ -204,6 +206,7 @@ class VoiceDraftSyncResult {
     final rawList = (json['participants'] as List?) ??
         (json['candidates_notified'] as List?) ??
         const [];
+    final rawDetected = (json['detected_players'] as List?) ?? const [];
     return VoiceDraftSyncResult(
       synced: json['synced'] == true,
       waiting: json['waiting'] == true,
@@ -211,6 +214,7 @@ class VoiceDraftSyncResult {
       livekitUrl: (json['livekit_url'] ?? '').toString(),
       livekitToken: (json['livekit_token'] ?? '').toString(),
       livekitConfigured: json['livekit_configured'] == true,
+      detectedPlayers: rawDetected.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
       peers: rawList
           .whereType<Map<String, dynamic>>()
           .map(VoicePeerCard.fromJson)

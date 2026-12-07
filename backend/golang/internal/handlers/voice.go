@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"backend/internal/database"
+	"backend/internal/gemini"
 	"backend/internal/models"
 	"backend/internal/moderation"
 	"backend/internal/notifications"
@@ -242,8 +243,10 @@ func UpdateVoiceProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 type matchDraftPlayersReq struct {
-	Players []string                `json:"players"`
-	Slots   []voice.DraftRosterSlot `json:"slots"`
+	Players         []string                `json:"players"`
+	Slots           []voice.DraftRosterSlot `json:"slots"`
+	CropImageBase64 string                  `json:"crop_image_base64"`
+	ImageMime       string                  `json:"image_mime"`
 }
 
 type matchedPlayerCard struct {
@@ -403,10 +406,30 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "JSON inválido", http.StatusBadRequest)
 		return
 	}
+
+	// Si llega el recorte 1:1 de la columna izquierda, extraer los nicknames exactos con Gemini 2.5 Flash
+	if len(req.Slots) == 0 && len(req.Players) == 0 && strings.TrimSpace(req.CropImageBase64) != "" {
+		extracted, _, err := gemini.ExtractVoiceDraftRoster(r.Context(), req.CropImageBase64, req.ImageMime)
+		if err != nil {
+			http.Error(w, fmt.Sprintf("No se pudieron leer los nombres del draft: %v", err), http.StatusBadGateway)
+			return
+		}
+		for _, s := range extracted {
+			req.Slots = append(req.Slots, voice.DraftRosterSlot{
+				Nickname: s.Nickname,
+				Champion: s.Champion,
+			})
+		}
+	}
+
 	rosterSlots := voice.BuildExactRosterSlots(req.Slots, req.Players)
 	if len(rosterSlots) < 2 {
 		http.Error(w, "Se requieren al menos 2 nombres exactos del draft para sincronizar", http.StatusBadRequest)
 		return
+	}
+	detectedNames := make([]string, 0, len(rosterSlots))
+	for _, sl := range rosterSlots {
+		detectedNames = append(detectedNames, sl.Nickname)
 	}
 
 	db := database.GetDB()
@@ -480,13 +503,16 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 					"synced":       true,
 				})
 
-				// Devolver tarjetas completas de los compañeros sincronizados para decidir Rechazar / Conectar
+				// Devolver tarjetas completas de los compañeros sincronizados (excluyendo al propio usuario)
 				var peerUsers []models.User
-				if len(memberIDs) > 0 {
-					db.Where("id IN ?", memberIDs).Find(&peerUsers)
+				if len(others) > 0 {
+					db.Where("id IN ?", others).Find(&peerUsers)
 				}
 				peers := make([]map[string]any, 0, len(peerUsers))
 				for _, p := range peerUsers {
+					if p.ID == user.ID {
+						continue
+					}
 					pSum, _ := syncUserPointsAndReputation(db, p.ID)
 					sInfo := slotSnapshot[p.WRNickname]
 					peers = append(peers, map[string]any{
@@ -506,6 +532,7 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 					"waiting":            false,
 					"matched_names":      overlap,
 					"match_ratio":        matchRatio,
+					"detected_players":   detectedNames,
 					"room_id":            room.ID,
 					"livekit_room_name":  room.LiveKitRoomName,
 					"livekit_url":        lkURL,
@@ -623,6 +650,7 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"synced":              false,
 		"waiting":             true,
+		"detected_players":    detectedNames,
 		"room_id":             room.ID,
 		"livekit_room_name":   lkRoomName,
 		"livekit_url":         lkURL,

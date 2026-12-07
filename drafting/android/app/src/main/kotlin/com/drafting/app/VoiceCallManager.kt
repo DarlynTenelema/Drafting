@@ -22,6 +22,7 @@ import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.concurrent.thread
 
 /**
@@ -89,6 +90,36 @@ object VoiceCallManager {
     // Callbacks hacia CaptureService para actualizar UI flotante e indicador de esquina
     var onActiveSpeakerChanged: ((String) -> Unit)? = null
     var onCallStateChanged: ((Boolean) -> Unit)? = null
+
+    // Jugadores que el usuario eligió RECHAZAR manualmente para esta sala (solo silenciados de su lado;
+    // jamás se banea ni se expulsa a nadie del grupo).
+    private val rejectedPeerIds = CopyOnWriteArraySet<String>()
+
+    fun markPeerRejectedLocally(peerUserId: String) {
+        if (peerUserId.isNotBlank()) {
+            rejectedPeerIds.add(peerUserId.trim())
+        }
+    }
+
+    fun clearRejectedPeers() {
+        rejectedPeerIds.clear()
+    }
+
+    private fun muteRejectedParticipantTracks(room: Room, onlyPeerId: String? = null) {
+        if (rejectedPeerIds.isEmpty()) return
+        try {
+            for (remote in room.remoteParticipants.values) {
+                val id = remote.identity?.value ?: continue
+                if (onlyPeerId != null && id != onlyPeerId) continue
+                if (id !in rejectedPeerIds) continue
+                remote.audioTrackPublications.forEach { (pub, _) ->
+                    (pub as? RemoteTrackPublication)?.setSubscribed(false)
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "No se pudo aplicar silencio local a peer rechazado: ${e.message}")
+        }
+    }
 
     fun hasMicrophonePermission(context: Context): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -195,6 +226,9 @@ object VoiceCallManager {
                 )
                 room.localParticipant.setMicrophoneEnabled(true)
 
+                // Respetar decisiones manuales de "Rechazar" previas a la conexión
+                muteRejectedParticipantTracks(room)
+
                 activeRoom = room
                 activeRoomId = roomId
                 isConnected = true
@@ -212,11 +246,24 @@ object VoiceCallManager {
                         when (event) {
                             is RoomEvent.ActiveSpeakersChanged -> {
                                 val names = event.speakers
+                                    .filter { p -> (p.identity?.value ?: "") !in rejectedPeerIds }
                                     .mapNotNull { p -> p.name?.takeIf { it.isNotBlank() } ?: p.identity?.value }
                                     .distinct()
                                 val display = names.take(2).joinToString(", ")
                                 currentSpeakerName = display
                                 onActiveSpeakerChanged?.invoke(display)
+                            }
+                            is RoomEvent.TrackPublished -> {
+                                val peerId = event.participant.identity?.value
+                                if (!peerId.isNullOrBlank() && peerId in rejectedPeerIds) {
+                                    event.publication.setSubscribed(false)
+                                }
+                            }
+                            is RoomEvent.TrackSubscribed -> {
+                                val peerId = event.participant.identity?.value
+                                if (!peerId.isNullOrBlank() && peerId in rejectedPeerIds) {
+                                    event.publication.setSubscribed(false)
+                                }
                             }
                             is RoomEvent.Disconnected -> {
                                 currentSpeakerName = ""
@@ -264,19 +311,11 @@ object VoiceCallManager {
         val roomId = activeRoomId
         if (peerUserId.isBlank()) return false
 
-        // 1. Dejar de recibir audio de ese participante en LiveKit inmediatamente
+        // 1. Marcar como rechazado localmente y dejar de recibir audio de ese participante en LiveKit inmediatamente
+        rejectedPeerIds.add(peerUserId.trim())
         if (room != null) {
             scope.launch {
-                try {
-                    val target = room.remoteParticipants.values.firstOrNull {
-                        it.identity?.value == peerUserId
-                    }
-                    target?.audioTrackPublications?.forEach { (pub, _) ->
-                        (pub as? RemoteTrackPublication)?.setSubscribed(false)
-                    }
-                } catch (e: Throwable) {
-                    Log.w(TAG, "No se pudo silenciar track remoto de $peerUserId: ${e.message}")
-                }
+                muteRejectedParticipantTracks(room, onlyPeerId = peerUserId.trim())
             }
         }
 
@@ -304,6 +343,7 @@ object VoiceCallManager {
         isConnected = false
         isMuted = false
         currentSpeakerName = ""
+        clearRejectedPeers()
         clearPending()
 
         onActiveSpeakerChanged?.invoke("")

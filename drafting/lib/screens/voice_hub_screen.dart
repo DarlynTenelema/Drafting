@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -37,6 +42,18 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
   bool _inCall = false;
   bool _isMuted = false;
   int _callParticipants = 0;
+
+  // Laboratorio de pruebas Debug/Mock con captura real 1:1 (paso a paso)
+  Uint8List? _mockCropBytes;
+  String _mockCropInfo = '';
+  bool _testingGeminiCrop = false;
+  int _mockStep = 0; // 0: inicio, 1: recorte, 2: match 90% + notificaciones, 3: tarjetas aceptar/rechazar, 4: llamada activa
+  final Map<String, String> _mockPeerDecisions = {}; // userId -> 'accepted' | 'rejected'
+  bool _mockCallActive = false;
+  bool _mockCallMuted = false;
+  bool _mockHideCards = false;
+  String _mockActiveSpeaker = '';
+  List<VoicePeerCard> _mockPeers = const [];
 
   @override
   void initState() {
@@ -214,6 +231,167 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
     }
   }
 
+  Future<Uint8List> _buildMockRosterCrop1to1() async {
+    final raw = await rootBundle.load('assets/images/mock_draft_voice.jpg');
+    final codec = await ui.instantiateImageCodec(raw.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    final src = frame.image;
+
+    final x0 = (src.width * 0.11).round();
+    final x1 = (src.width * 0.31).round();
+    final y0 = (src.height * 0.11).round();
+    final y1 = (src.height * 0.81).round();
+    final cropW = (x1 - x0).clamp(1, src.width);
+    final cropH = (y1 - y0).clamp(1, src.height);
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawImageRect(
+      src,
+      Rect.fromLTWH(x0.toDouble(), y0.toDouble(), cropW.toDouble(), cropH.toDouble()),
+      Rect.fromLTWH(0, 0, cropW.toDouble(), cropH.toDouble()),
+      Paint(),
+    );
+    final cropped = await recorder.endRecording().toImage(cropW, cropH);
+    final byteData = await cropped.toByteData(format: ui.ImageByteFormat.png);
+    src.dispose();
+    cropped.dispose();
+
+    final pngBytes = byteData!.buffer.asUint8List();
+    if (mounted) {
+      setState(() {
+        _mockCropBytes = pngBytes;
+        _mockCropInfo = '${cropW}×${cropH}px PNG 1:1 (${(pngBytes.length / 1024).toStringAsFixed(1)} KB • 1 tile)';
+      });
+    }
+    return pngBytes;
+  }
+
+  Future<void> _runGeminiCropTest() async {
+    if (_testingGeminiCrop) return;
+    setState(() => _testingGeminiCrop = true);
+    try {
+      final pngBytes = _mockCropBytes ?? await _buildMockRosterCrop1to1();
+      final res = await VoiceService.instance.syncDraftCrop(
+        base64Encode(pngBytes),
+        imageMime: 'image/png',
+      );
+      if (!mounted) return;
+      setState(() => _lastSync = res);
+      final names = res.detectedPlayers.join(', ');
+      AppSnackBar.show(
+        context,
+        names.isNotEmpty
+            ? 'Gemini 2.5 Flash leyó: $names'
+            : 'Recorte enviado (${res.peers.length} aliados)',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(context, e.message, isError: true);
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(context, 'Error en prueba de recorte: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _testingGeminiCrop = false);
+    }
+  }
+
+  Future<void> _startMockStepByStep() async {
+    await _buildMockRosterCrop1to1();
+    if (!mounted) return;
+    setState(() {
+      _mockStep = 1;
+      _mockCallActive = false;
+      _mockCallMuted = false;
+      _mockHideCards = false;
+      _mockActiveSpeaker = '';
+      _mockPeerDecisions.clear();
+      _mockPeers = const [
+        VoicePeerCard(
+          userId: 'mock-1',
+          wrNickname: 'XxtheyearxX',
+          wrTag: 'LAN',
+          cardColor: 'green',
+          voicePoints: 92,
+          champion: 'Lee Sin',
+          role: 'Jungle',
+          profilePic: '',
+          isOnline: true,
+        ),
+        VoicePeerCard(
+          userId: 'mock-2',
+          wrNickname: 'MadnessTartaros',
+          wrTag: 'LAN',
+          cardColor: 'blue',
+          voicePoints: 80,
+          champion: 'Galio',
+          role: 'Mid',
+          profilePic: '',
+          isOnline: true,
+        ),
+        VoicePeerCard(
+          userId: 'mock-3',
+          wrNickname: 'Adrianotwog',
+          wrTag: 'LAN',
+          cardColor: 'yellow',
+          voicePoints: 54,
+          champion: 'Senna',
+          role: 'Support',
+          profilePic: '',
+          isOnline: true,
+        ),
+        VoicePeerCard(
+          userId: 'mock-4',
+          wrNickname: 'Paladyn',
+          wrTag: 'LAN',
+          cardColor: 'red',
+          voicePoints: 15,
+          champion: "Kai'Sa",
+          role: 'Dragon',
+          profilePic: '',
+          isOnline: true,
+        ),
+      ];
+    });
+    AppSnackBar.show(context, 'Paso 1: Recorte 1:1 listo (sin pérdida de nitidez)');
+  }
+
+  void _advanceMockToMatchStep() {
+    setState(() => _mockStep = 2);
+    AppSnackBar.show(context, 'Paso 2: Notificaciones enviadas y coincidencia 100% (≥90%) verificada');
+  }
+
+  void _advanceMockToCardsStep() {
+    setState(() => _mockStep = 3);
+    AppSnackBar.show(context, 'Paso 3: Decide manualmente Aceptar o Rechazar cada tarjeta');
+  }
+
+  void _startMockCall() {
+    final accepted = _mockPeers.where((p) => _mockPeerDecisions[p.userId] == 'accepted').toList();
+    if (accepted.isEmpty) {
+      AppSnackBar.show(context, 'Acepta al menos a 1 jugador para probar la llamada Mock.', isError: true);
+      return;
+    }
+    setState(() {
+      _mockStep = 4;
+      _mockCallActive = true;
+      _mockCallMuted = false;
+      _mockHideCards = false;
+      _mockActiveSpeaker = accepted.first.wrNickname;
+    });
+    AppSnackBar.show(context, 'Paso 4: Conectado en llamada Mock con ${accepted.length} aliado(s)');
+  }
+
+  void _hangUpMockCall() {
+    setState(() {
+      _mockCallActive = false;
+      _mockHideCards = false;
+      _mockActiveSpeaker = '';
+      _mockStep = 3;
+    });
+    AppSnackBar.show(context, 'Llamada Mock finalizada');
+  }
+
   @override
   Widget build(BuildContext context) {
     final cardStyle = VoiceCardStyle.fromCode(_profile?.cardColor ?? 'blue');
@@ -255,6 +433,10 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
                     _buildIdentityForm(),
                     const SizedBox(height: 16),
                     _buildDraftSyncCard(),
+                    if (kDebugMode) ...[
+                      const SizedBox(height: 16),
+                      _buildMockTestLabCard(),
+                    ],
                     if (_lastSync != null) ...[
                       const SizedBox(height: 16),
                       _buildSyncResultCard(_lastSync!),
@@ -675,6 +857,13 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
               ),
             ),
           ],
+          if (res.detectedPlayers.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Detectados por Gemini 2.5 Flash: ${res.detectedPlayers.join(" • ")}',
+              style: const TextStyle(color: AppTheme.hextechGold, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 10),
           if (res.peers.isEmpty)
             const Text(
@@ -727,6 +916,381 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
                 ),
               );
             }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMockTestLabCard() {
+    final acceptedPeers = _mockPeers.where((p) => _mockPeerDecisions[p.userId] == 'accepted').toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.darkCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.science_rounded, color: AppTheme.hextechGold, size: 18),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Simulador Paso a Paso (Mock + Recorte 1:1)',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Prueba cada paso del flujo completo en tu teléfono sin necesidad de 5 cuentas reales.',
+            style: TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _startMockStepByStep,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.hextechGold,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: Text(
+                    _mockStep == 0 ? 'Iniciar Prueba Mock' : 'Reiniciar Mock',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _testingGeminiCrop ? null : _runGeminiCropTest,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: AppTheme.primary),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: _testingGeminiCrop
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.cloud_upload_rounded, size: 16),
+                  label: const Text('Probar API Real', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
+
+          // PASO 1: Recorte 1:1
+          if (_mockStep >= 1 && _mockCropBytes != null) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'PASO 1 • Recorte 1:1 (x:11%..31%, y:11%..81%)',
+              style: TextStyle(color: AppTheme.hextechGold, fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(_mockCropBytes!, height: 180, fit: BoxFit.contain),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Center(
+              child: Text(
+                _mockCropInfo,
+                style: const TextStyle(color: AppTheme.hextechEmerald, fontSize: 11),
+              ),
+            ),
+            if (_mockStep == 1) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _advanceMockToMatchStep,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Siguiente → Leer Nombres y Notificar (Paso 2)', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ],
+
+          // PASO 2: Lectura + Notificación + Coincidencia >= 90%
+          if (_mockStep >= 2) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.primary.withValues(alpha: 0.4)),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'PASO 2 • Nombres Exactos + Match 100% (≥90%)',
+                    style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    '• Detectados: XxtheyearxX, MadnessTartaros, Adrianotwog, Paladyn, Sett Zed y Zeris\n'
+                    '• Notificación enviada a 4 jugadores encontrados en BD.\n'
+                    '• Captura mutua verificada: 5/5 nombres exactos (ignora cambios de campeón/rol).',
+                    style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+            if (_mockStep == 2) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _advanceMockToCardsStep,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Siguiente → Ver Tarjetas por Conducta (Paso 3)', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ],
+
+          // PASO 3: Tarjetas con colores y botones manuales Aceptar / Rechazar
+          if (_mockStep >= 3 && !_mockHideCards) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'PASO 3 • Elige manualmente a quién Aceptar o Rechazar (sin baneos)',
+              style: TextStyle(color: AppTheme.hextechGold, fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            ..._mockPeers.map((peer) {
+              final style = VoiceCardStyle.fromCode(peer.cardColor);
+              final decision = _mockPeerDecisions[peer.userId];
+              final isAccepted = decision == 'accepted';
+              final isRejected = decision == 'rejected';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: style.color.withValues(alpha: isRejected ? 0.04 : 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isRejected ? Colors.white24 : style.color,
+                    width: isAccepted ? 1.8 : 1.1,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(style.icon, color: style.color, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${peer.wrNickname} (${peer.champion})',
+                                style: TextStyle(
+                                  color: isRejected ? Colors.white38 : Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  decoration: isRejected ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                              Text(
+                                '${peer.voicePoints}/100 pts • ${style.label}',
+                                style: TextStyle(color: style.color, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _mockPeerDecisions[peer.userId] = 'rejected';
+                                if (_mockActiveSpeaker == peer.wrNickname) {
+                                  final rem = _mockPeers
+                                      .where((p) => _mockPeerDecisions[p.userId] == 'accepted')
+                                      .toList();
+                                  _mockActiveSpeaker = rem.isNotEmpty ? rem.first.wrNickname : '';
+                                }
+                              });
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: isRejected ? Colors.white : AppTheme.hextechCrimson,
+                              backgroundColor: isRejected ? AppTheme.hextechCrimson.withValues(alpha: 0.35) : null,
+                              side: const BorderSide(color: AppTheme.hextechCrimson),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            icon: const Icon(Icons.close_rounded, size: 15),
+                            label: Text(isRejected ? 'Rechazado' : 'Rechazar', style: const TextStyle(fontSize: 11)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              setState(() => _mockPeerDecisions[peer.userId] = 'accepted');
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isAccepted ? AppTheme.hextechEmerald : AppTheme.primary,
+                              foregroundColor: isAccepted ? Colors.black : Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            icon: const Icon(Icons.check_rounded, size: 15),
+                            label: Text(
+                              isAccepted ? 'Aceptado' : 'Aceptar',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+            if (!_mockCallActive) ...[
+              const SizedBox(height: 4),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _startMockCall,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.hextechEmerald,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.call_rounded, size: 18),
+                  label: Text(
+                    'Conectar Llamada Mock (${acceptedPeers.length} aceptados)',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ],
+
+          // PASO 4: Llamada Mock Activa + Modo Ocultar Tarjetas (Badge de esquina)
+          if (_mockStep == 4 && _mockCallActive) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.hextechEmerald.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.hextechEmerald, width: 1.4),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.graphic_eq_rounded, color: AppTheme.hextechEmerald, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'PASO 4 • En llamada (${acceptedPeers.length} conectados)',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _mockHideCards = !_mockHideCards),
+                        child: Text(
+                          _mockHideCards ? 'Mostrar tarjetas' : 'Ocultar (X)',
+                          style: const TextStyle(color: AppTheme.hextechGold, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.hextechEmerald),
+                    ),
+                    child: Text(
+                      '🎙️ Hablando ahora: ${_mockActiveSpeaker.isNotEmpty ? _mockActiveSpeaker : "Silencio"}',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (acceptedPeers.length > 1)
+                        OutlinedButton(
+                          onPressed: () {
+                            final idx = acceptedPeers.indexWhere((p) => p.wrNickname == _mockActiveSpeaker);
+                            final next = acceptedPeers[(idx + 1) % acceptedPeers.length];
+                            setState(() => _mockActiveSpeaker = next.wrNickname);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white38),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          ),
+                          child: const Text('Cambiar hablante', style: TextStyle(fontSize: 11)),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _mockCallMuted = !_mockCallMuted),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _mockCallMuted ? AppTheme.hextechAmber : Colors.white,
+                          side: BorderSide(color: _mockCallMuted ? AppTheme.hextechAmber : Colors.white38),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        ),
+                        icon: Icon(_mockCallMuted ? Icons.mic_off_rounded : Icons.mic_rounded, size: 14),
+                        label: Text(_mockCallMuted ? 'Silenciado' : 'Silenciar Mic', style: const TextStyle(fontSize: 11)),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: _hangUpMockCall,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.hextechCrimson,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        ),
+                        icon: const Icon(Icons.call_end_rounded, size: 14),
+                        label: const Text('Colgar', style: TextStyle(fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

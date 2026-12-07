@@ -76,9 +76,9 @@ class CaptureService : Service() {
     private var dismissCircleView: TextView? = null
     private var speakerCornerBadge: TextView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
-    private var pendingVoiceCardPeer: DraftRosterOcrParser.VoicePeerInfo? = null
-    private var pendingVoiceCardSync: DraftRosterOcrParser.DraftSyncResponse? = null
-    private val syncedVoicePeers = mutableListOf<DraftRosterOcrParser.VoicePeerInfo>()
+    private var pendingVoiceCardPeer: VoiceDraftCropSync.VoicePeerInfo? = null
+    private var pendingVoiceCardSync: VoiceDraftCropSync.DraftSyncResponse? = null
+    private val syncedVoicePeers = mutableListOf<VoiceDraftCropSync.VoicePeerInfo>()
 
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
@@ -2242,15 +2242,16 @@ class CaptureService : Service() {
             null
         } ?: return
 
-        thread(name = "DraftVoiceRosterOCR") {
+        thread(name = "DraftVoiceCropSync") {
+            var cropBitmap: Bitmap? = null
             try {
-                val extracted = DraftRosterOcrParser.extractAlliedDraftSlots(safeCopy)
-                if (extracted.slots.size < 2) {
+                cropBitmap = VoiceDraftCropSync.cropAlliedRosterRegion(safeCopy)
+                if (cropBitmap == null) {
                     if (fromCallButton) {
                         Handler(Looper.getMainLooper()).post {
                             Toast.makeText(
                                 applicationContext,
-                                "No se detectaron suficientes nombres en el draft.",
+                                "No se pudo recortar la columna de nombres del draft.",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -2258,18 +2259,21 @@ class CaptureService : Service() {
                     return@thread
                 }
 
-                DraftRosterOcrParser.syncDraftSlotsAsync(
+                VoiceDraftCropSync.syncDraftCropAsync(
                     baseUrl = currentBase,
                     sessionToken = currentTok,
-                    slots = extracted.slots
+                    cropBitmap = cropBitmap
                 ) { res ->
+                    try {
+                        if (cropBitmap != null && !cropBitmap.isRecycled) cropBitmap.recycle()
+                    } catch (_: Throwable) {}
                     if (!res.ok) {
                         if (fromCallButton) {
                             Handler(Looper.getMainLooper()).post {
                                 Toast.makeText(applicationContext, res.error ?: "Error sincronizando voz", Toast.LENGTH_SHORT).show()
                             }
                         }
-                        return@syncDraftSlotsAsync
+                        return@syncDraftCropAsync
                     }
                     if (res.synced) {
                         // Mostrar tarjeta de confirmación (Rechazar / Conectar llamada) con color, puntos y campeón
@@ -2298,6 +2302,9 @@ class CaptureService : Service() {
                     }
                 }
             } catch (_: Throwable) {
+                try {
+                    if (cropBitmap != null && !cropBitmap.isRecycled) cropBitmap.recycle()
+                } catch (_: Throwable) {}
             } finally {
                 try {
                     if (!safeCopy.isRecycled) safeCopy.recycle()
@@ -2447,6 +2454,14 @@ class CaptureService : Service() {
                             "Desconectaste a ${peer.nickname} de tu llamada",
                             Toast.LENGTH_SHORT
                         ).show()
+                    } else if (!inActiveCall && peer.userId.isNotBlank()) {
+                        // Decisión manual del usuario antes de conectar: no escuchar a este jugador al entrar a la sala
+                        VoiceCallManager.markPeerRejectedLocally(peer.userId)
+                        Toast.makeText(
+                            applicationContext,
+                            "Rechazaste a ${peer.nickname} (no lo escucharás al conectar)",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                     syncedVoicePeers.removeAll { it.userId == peer.userId && it.nickname == peer.nickname }
                     if (syncedVoicePeers.isEmpty() && !inActiveCall) {
@@ -2462,12 +2477,13 @@ class CaptureService : Service() {
     }
 
     private fun showVoiceConfirmationCard(
-        peer: DraftRosterOcrParser.VoicePeerInfo?,
-        syncResponse: DraftRosterOcrParser.DraftSyncResponse?,
+        peer: VoiceDraftCropSync.VoicePeerInfo?,
+        syncResponse: VoiceDraftCropSync.DraftSyncResponse?,
         pendingRoomId: String
     ) {
         if (!::floatingView.isInitialized) return
         if (syncResponse != null) {
+            VoiceCallManager.clearRejectedPeers()
             pendingVoiceCardSync = syncResponse
             syncedVoicePeers.clear()
             syncedVoicePeers.addAll(syncResponse.peers)

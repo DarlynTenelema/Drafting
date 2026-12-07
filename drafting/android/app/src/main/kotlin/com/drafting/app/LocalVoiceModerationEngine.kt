@@ -161,17 +161,56 @@ object LocalVoiceModerationEngine {
         // 3. Buscar insultos personales directos
         for (term in mediumSeverityTerms) {
             if (norm.contains(term)) {
+                // Si la frase mezcla jerga legítima del juego, intentar desambiguar post-partida
+                // con el Micro-SLM local si ya está cargado en RAM (0% lag en partida, $0 cloud).
+                if (hasGamerContext) {
+                    val slmDecision = disambiguateWithLocalSlmIfLoaded(raw)
+                    if (slmDecision == false) {
+                        return ModerationVerdict(false, "", "low", 0.0, "")
+                    }
+                    // Si el SLM no está cargado o no confirma toxicidad personal, mantener por debajo
+                    // del umbral 0.70 del backend para evitar falsos positivos con jerga gamer.
+                    val conf = if (slmDecision == true) 0.85 else 0.55
+                    return ModerationVerdict(
+                        flagged = conf >= 0.70,
+                        category = "severe_offensive",
+                        severity = "medium",
+                        confidence = conf,
+                        snippet = raw.take(180)
+                    )
+                }
                 return ModerationVerdict(
                     flagged = true,
                     category = "severe_offensive",
                     severity = "medium",
-                    confidence = if (hasGamerContext) 0.80 else 0.90,
+                    confidence = 0.90,
                     snippet = raw.take(180)
                 )
             }
         }
 
         return ModerationVerdict(false, "", "low", 0.0, "")
+    }
+
+    /**
+     * Usa el Micro-SLM local (si ya está cargado en RAM tras la partida) para distinguir
+     * si una frase ambigua es jerga de Wild Rift ("GAMEPLAY") o un insulto personal ("TOXIC").
+     * Devuelve null si el SLM no está cargado.
+     */
+    private fun disambiguateWithLocalSlmIfLoaded(utterance: String): Boolean? {
+        val backend = LocalLlmEngine.slmBackend ?: return null
+        if (!backend.isLoaded()) return null
+        return try {
+            val sys = "Classify the Wild Rift voice chat line. Reply ONLY one word: GAMEPLAY if it is normal game callout/jargon, or TOXIC if it is a direct personal insult."
+            val out = backend.generate(sys, utterance.take(160), 6)?.uppercase(Locale.ROOT)?.trim() ?: return null
+            when {
+                out.contains("TOXIC") -> true
+                out.contains("GAMEPLAY") -> false
+                else -> null
+            }
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun severityRank(s: String): Int = when (s) {

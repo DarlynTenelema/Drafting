@@ -62,3 +62,34 @@ func TestDraftRosterExactCaseSensitiveSyncAnd90PercentRoleSwap(t *testing.T) {
 		t.Fatalf("expected full 5/5 lobby not to match a 6th player")
 	}
 }
+
+func TestDraftRosterSyncOnlyNamesIgnoresChampionAndRoleChanges(t *testing.T) {
+	store := NewDraftSyncStore()
+	now := time.Now().UTC()
+
+	// Roster real de la captura de prueba del usuario (incluyendo nombres con mayúsculas/minúsculas y espacios)
+	slotsA := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "XxtheyearxX", Champion: "Lee Sin"},
+		{Nickname: "MadnessTartaros", Champion: "Galio"},
+		{Nickname: "Adrianotwog", Champion: "Senna"},
+		{Nickname: "Paladyn", Champion: "Kai'Sa"},
+		{Nickname: "Sett Zed y Zeris", Champion: "Renekton"},
+	}, nil)
+
+	roomID := uuid.New()
+	store.RegisterLobby(roomID, "wr_real_test", uuid.New(), slotsA, now)
+
+	// Jugador B captura en otro momento (cambiaron campeones y roles), pero los 5 nicknames son EXACTOS -> 100% MATCH
+	slotsB := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "XxtheyearxX", Champion: "Viego"},
+		{Nickname: "MadnessTartaros", Champion: ""},
+		{Nickname: "Adrianotwog", Champion: "Thresh"},
+		{Nickname: "Paladyn", Champion: "Jinx"},
+		{Nickname: "Sett Zed y Zeris", Champion: "Aatrox"},
+	}, nil)
+
+	matched, ov, ratio := store.FindMatchingLobby(slotsB, now.Add(20*time.Second))
+	if matched == nil || matched.RoomID != roomID || ov != 5 || ratio != 1.0 {
+		t.Fatalf("expected exact 5/5 match ignoring champion changes, got matched=%v ov=%d ratio=%.3f", matched, ov, ratio)
+	}
+}

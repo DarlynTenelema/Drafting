@@ -6,10 +6,13 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'theme/app_theme.dart';
 import 'screens/dodge_simulator_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/voice_hub_screen.dart';
 import 'core/services/api_client.dart';
 import 'core/services/iap_service.dart';
 import 'core/services/language_service.dart';
 import 'core/services/push_notification_service.dart';
+
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   if (kReleaseMode) {
@@ -77,6 +80,11 @@ Future<void> _initializeBackgroundServices() async {
 
   // 4. Inicializar Notificaciones Push en Tiempo Real (Firebase Cloud Messaging)
   try {
+    PushNotificationService.instance.setVoiceHubHandler(() {
+      appNavigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
+      );
+    });
     await PushNotificationService.instance.initialize();
   } catch (_) {}
 }
@@ -87,6 +95,7 @@ class DraftingApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: 'Draft',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,

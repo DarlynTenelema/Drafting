@@ -53,7 +53,7 @@ object VoiceSignalClient {
     private var reconnectAttempt: Int = 0
 
     // Callback hacia CaptureService para mostrar la tarjeta de confirmación (Rechazar / Conectar)
-    var onPeerSyncedForCard: ((roomId: String, peer: DraftRosterOcrParser.VoicePeerInfo) -> Unit)? = null
+    var onPeerSyncedForCard: ((roomId: String, peer: VoiceDraftCropSync.VoicePeerInfo) -> Unit)? = null
 
     fun connect(context: Context, baseUrl: String?, sessionToken: String?) {
         if (baseUrl.isNullOrBlank() || sessionToken.isNullOrBlank()) return
@@ -142,7 +142,7 @@ object VoiceSignalClient {
 
                 "voice_participant_joined" -> {
                     val roomId = payload.optString("room_id", "")
-                    val peer = DraftRosterOcrParser.VoicePeerInfo(
+                    val peer = VoiceDraftCropSync.VoicePeerInfo(
                         userId = payload.optString("user_id", ""),
                         nickname = payload.optString("wr_nickname", "Aliado"),
                         tag = payload.optString("wr_tag", ""),

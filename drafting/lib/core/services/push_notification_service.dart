@@ -11,8 +11,17 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await Firebase.initializeApp();
   } catch (_) {}
 
-  // Si la notificación contiene un evento o directo y no vino con display automático
+  // Si la notificación contiene una invitación de voz o un evento y no vino con display automático
   final data = message.data;
+  final msgType = (data['type'] ?? '').toString();
+  if (message.notification == null && (msgType == 'voice_invite' || msgType == 'voice_draft_ping')) {
+    await NativeService.showVoiceDraftPing(
+      hostNickname: (data['host_nickname'] ?? 'Un aliado').toString(),
+      hostCardColor: (data['host_card_color'] ?? 'blue').toString(),
+    );
+    return;
+  }
+
   final title = message.notification?.title ?? data['title'] ?? '🔴 ¡Drafting está en Directo!';
   final body = message.notification?.body ?? data['subtitle'] ?? data['body'] ?? 'Toca para unirte ahora mismo.';
   final actionUrl = (data['action_url'] ?? data['url'] ?? '').toString();
@@ -34,6 +43,16 @@ class PushNotificationService {
   static const String topicAllUsers = 'all_users';
 
   bool _initialized = false;
+  bool _pendingOpenVoiceHub = false;
+  VoidCallback? _onOpenVoiceHub;
+
+  void setVoiceHubHandler(VoidCallback handler) {
+    _onOpenVoiceHub = handler;
+    if (_pendingOpenVoiceHub) {
+      _pendingOpenVoiceHub = false;
+      handler();
+    }
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -89,6 +108,15 @@ class PushNotificationService {
 
   void _handleNotificationClick(RemoteMessage message) {
     final data = message.data;
+    final msgType = (data['type'] ?? '').toString();
+    if (msgType == 'voice_invite' || msgType == 'voice_draft_ping') {
+      if (_onOpenVoiceHub != null) {
+        _onOpenVoiceHub!.call();
+      } else {
+        _pendingOpenVoiceHub = true;
+      }
+      return;
+    }
     final actionUrl = (data['action_url'] ?? data['url'] ?? '').toString().trim();
     if (actionUrl.isNotEmpty) {
       NativeService.openExternalUrl(actionUrl);

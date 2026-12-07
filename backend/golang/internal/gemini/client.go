@@ -1380,3 +1380,117 @@ Rules:
 	}
 	return state, tokens, nil
 }
+
+// VoiceDraftSlot representa un jugador aliado extraído por Gemini 2.5 Flash desde el recorte 1:1.
+type VoiceDraftSlot struct {
+	Nickname string `json:"nickname"`
+	Champion string `json:"champion,omitempty"`
+}
+
+type voiceRosterResponse struct {
+	Players []VoiceDraftSlot `json:"players"`
+}
+
+// ExtractVoiceDraftRoster usa Gemini 2.5 Flash estándar (sin thinking) sobre un recorte 1:1
+// de la columna izquierda del draft de Wild Rift para extraer los nicknames EXACTOS
+// (cualquier alfabeto: latino, ruso, chino, japonés, coreano, símbolos, mayúsculas/minúsculas)
+// y el campeón seleccionado (solo informativo para la tarjeta).
+func ExtractVoiceDraftRoster(ctx context.Context, base64Image string, mimeType string) ([]VoiceDraftSlot, int32, error) {
+	if aiClient == nil {
+		return nil, 0, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+
+	rawB64 := strings.TrimSpace(base64Image)
+	if idx := strings.Index(rawB64, ","); idx >= 0 && strings.HasPrefix(rawB64, "data:") {
+		rawB64 = rawB64[idx+1:]
+	}
+	imgData, err := base64.StdEncoding.DecodeString(rawB64)
+	if err != nil || len(imgData) == 0 {
+		return nil, 0, fmt.Errorf("formato de imagen inválido")
+	}
+
+	mime := strings.TrimSpace(strings.ToLower(mimeType))
+	if mime != "image/png" && mime != "image/jpeg" && mime != "image/webp" {
+		mime = "image/png"
+	}
+
+	const rosterPrompt = `You are an ultra-precise OCR engine for League of Legends: Wild Rift champion select.
+This image is a 1:1 unscaled crop of the LEFT allied team column (up to 5 rows, top to bottom).
+Each row shows:
+- Optional UPPERCASE champion name on top (e.g. LEE SIN, GALIO, KAI'SA, RENEKTON) or a status like "Seleccionando..."
+- The player's EXACT nickname directly below the champion name (sometimes wrapped onto 2 lines if long).
+
+Return ONLY valid JSON with this exact schema:
+{"players":[{"nickname":"ExactPlayerName","champion":"ChampionNameOrEmpty"}]}
+
+STRICT RULES:
+1. Preserve EVERY character of each nickname EXACTLY as rendered: uppercase, lowercase, spaces, numbers, symbols, accents, Cyrillic, Chinese, Japanese, Korean, etc.
+2. If a long nickname wraps across 2 lines in the same row (for example "Sett Zed y Zeri" + "s" directly underneath), join it into the single nickname without adding stray characters.
+3. NEVER put champion names, lane/role names (Baron, Jungle, Mid, Dragon, Support, Barón, Jungla, Central, Apoyo), or UI labels ("Seleccionando", "Picking", "Nivel de maestría") inside "nickname".
+4. "champion" is optional display metadata: use the champion name in title case (e.g. "Lee Sin", "Kai'Sa") or "" if not picked yet.
+5. Output up to 5 players in top-to-bottom order. No explanations.`
+
+	contents := []*genai.Content{
+		{
+			Role: "user",
+			Parts: []*genai.Part{
+				{Text: rosterPrompt},
+				{InlineData: &genai.Blob{Data: imgData, MIMEType: mime}},
+			},
+		},
+	}
+
+	thinkingBudget := int32(0)
+	temp := float32(0.0)
+	cfg := &genai.GenerateContentConfig{
+		Temperature:      &temp,
+		MaxOutputTokens:  256,
+		ResponseMIMEType: "application/json",
+		ThinkingConfig: &genai.ThinkingConfig{
+			ThinkingBudget: &thinkingBudget,
+		},
+	}
+
+	resp, err := aiClient.Models.GenerateContent(ctx, "gemini-2.5-flash", contents, cfg)
+	if err != nil || resp == nil {
+		return nil, 0, fmt.Errorf("falló lectura de nicknames con Gemini 2.5 Flash: %w", err)
+	}
+
+	var tokens int32
+	if resp.UsageMetadata != nil {
+		tokens = resp.UsageMetadata.TotalTokenCount
+		log.Printf("📊 [voice-roster / gemini-2.5-flash] Tokens - Prompt: %d, Salida: %d, Total: %d",
+			resp.UsageMetadata.PromptTokenCount,
+			resp.UsageMetadata.CandidatesTokenCount,
+			resp.UsageMetadata.TotalTokenCount,
+		)
+	}
+
+	cleanJSON := strings.TrimSpace(resp.Text())
+	cleanJSON = strings.TrimPrefix(cleanJSON, "```json")
+	cleanJSON = strings.TrimPrefix(cleanJSON, "```")
+	cleanJSON = strings.TrimSuffix(cleanJSON, "```")
+	cleanJSON = strings.TrimSpace(cleanJSON)
+
+	var parsed voiceRosterResponse
+	if err := json.Unmarshal([]byte(cleanJSON), &parsed); err != nil {
+		log.Printf("⚠️ [voice-roster] JSON inválido de gemini-2.5-flash: %q | err=%v", cleanJSON, err)
+		return nil, tokens, fmt.Errorf("JSON de roster inválido: %w", err)
+	}
+
+	out := make([]VoiceDraftSlot, 0, 5)
+	for _, p := range parsed.Players {
+		nick := strings.TrimSpace(p.Nickname)
+		if len([]rune(nick)) < 2 {
+			continue
+		}
+		out = append(out, VoiceDraftSlot{
+			Nickname: nick,
+			Champion: strings.TrimSpace(p.Champion),
+		})
+		if len(out) >= 5 {
+			break
+		}
+	}
+	return out, tokens, nil
+}

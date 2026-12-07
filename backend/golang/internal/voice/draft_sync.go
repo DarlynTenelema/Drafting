@@ -85,33 +85,24 @@ func BuildExactRosterSlots(slots []DraftRosterSlot, fallbackPlayers []string) []
 	return out
 }
 
-// ComputeRosterSimilarity calcula la similitud [0.0..1.0] entre dos capturas del draft:
-// - Los nicknames deben coincidir de forma ESTRICTA (mayúsculas, minúsculas, números y símbolos).
-// - El peso es 85% nicknames exactos + 15% roles:
-//   * Si los 5 nicknames coinciden exactamente y 1-2 jugadores cambiaron de línea/rol -> ~94% (>= 90%, MATCH).
-//   * Si falta o difiere incluso 1 nickname (ej. "PoCHo" vs "pocho") -> <= 80% (< 90%, NO MATCH).
-// - Si ninguno trae roles (fallback manual), evalúa 100% sobre nicknames exactos (>= 90%).
+// ComputeRosterSimilarity calcula la similitud [0.0..1.0] entre dos capturas del draft
+// basándose EXCLUSIVAMENTE en los nicknames exactos (sin depender de roles ni campeones,
+// ya que los jugadores pueden cambiar de línea o campeón durante el draft):
+// - Cada nickname debe coincidir de forma ESTRICTA (mayúsculas, minúsculas, números, espacios y símbolos).
+// - Si los 5 nicknames coinciden exactamente -> 1.00 (>= 0.90, MATCH).
+// - Si falta o difiere incluso 1 nickname (ej. "PoCHo" vs "pocho") -> <= 0.80 (< 0.90, NO MATCH).
 func ComputeRosterSimilarity(a, b []DraftRosterSlot) (ratio float64, matchedNicknames int) {
 	if len(a) < 2 || len(b) < 2 {
 		return 0, 0
 	}
 
 	mapB := make(map[string]DraftRosterSlot, len(b))
-	hasRolesB := false
 	for _, sb := range b {
 		mapB[sb.Nickname] = sb
-		if sb.Role != "" {
-			hasRolesB = true
-		}
 	}
 
-	hasRolesA := false
 	exactNicks := 0
-	exactRoles := 0
 	for _, sa := range a {
-		if sa.Role != "" {
-			hasRolesA = true
-		}
 		sb, ok := mapB[sa.Nickname]
 		if !ok {
 			continue
@@ -121,9 +112,6 @@ func ComputeRosterSimilarity(a, b []DraftRosterSlot) (ratio float64, matchedNick
 			continue
 		}
 		exactNicks++
-		if sa.Role != "" && sb.Role != "" && sa.Role == sb.Role {
-			exactRoles++
-		}
 	}
 
 	denom := len(a)
@@ -131,13 +119,6 @@ func ComputeRosterSimilarity(a, b []DraftRosterSlot) (ratio float64, matchedNick
 		denom = len(b)
 	}
 	nickRatio := float64(exactNicks) / float64(denom)
-
-	if hasRolesA && hasRolesB {
-		roleRatio := float64(exactRoles) / float64(denom)
-		score := 0.85*nickRatio + 0.15*roleRatio
-		return math.Round(score*1000) / 1000, exactNicks
-	}
-
 	return math.Round(nickRatio*1000) / 1000, exactNicks
 }
 
