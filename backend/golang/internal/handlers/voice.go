@@ -497,6 +497,7 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 					"user_id":      user.ID,
 					"wr_nickname":  displayName,
 					"wr_tag":       user.WRTag,
+					"profile_pic":  user.ProfilePic,
 					"card_color":   userCard,
 					"voice_points": userSummary.VoicePoints,
 					"champion":     mySlotInfo.Champion,
@@ -616,7 +617,10 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 	hostSlot := slotByNick[user.WRNickname]
 	pingPayload := map[string]any{
 		"room_id":         room.ID,
+		"host_user_id":    user.ID,
 		"host_nickname":   displayName,
+		"host_tag":        user.WRTag,
+		"host_pic":        user.ProfilePic,
 		"host_card_color": userCard,
 		"host_points":     userSummary.VoicePoints,
 		"host_champion":   hostSlot.Champion,
@@ -625,11 +629,13 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 		"created_at":      now,
 	}
 
+	notifiedIDs := make([]uuid.UUID, 0, len(candidates))
 	notifiedCards := make([]map[string]any, 0, len(candidates))
 	for _, c := range candidates {
 		if blockedSet[c.ID] || isUserVoiceMuted(&c, now) {
 			continue
 		}
+		notifiedIDs = append(notifiedIDs, c.ID)
 		deliveredWS := voice.Hub.SendToUser(c.ID, "voice_draft_ping", pingPayload)
 		if !deliveredWS && c.FCMToken != "" {
 			notifications.SendVoiceInvitePush(c.FCMToken, room.ID.String(), displayName, userCard)
@@ -640,6 +646,7 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 			"user_id":      c.ID,
 			"wr_nickname":  c.WRNickname,
 			"wr_tag":       c.WRTag,
+			"profile_pic":  c.ProfilePic,
 			"card_color":   cSum.CardColor,
 			"voice_points": cSum.VoicePoints,
 			"champion":     cSlot.Champion,
@@ -648,6 +655,16 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 			"delivered_ws": deliveredWS,
 		})
 	}
+	voice.DraftSync.SetLobbyPingMeta(room.ID, voice.DraftHostCardInfo{
+		UserID:      user.ID,
+		Nickname:    displayName,
+		Tag:         user.WRTag,
+		ProfilePic:  user.ProfilePic,
+		CardColor:   userCard,
+		VoicePoints: userSummary.VoicePoints,
+		Champion:    hostSlot.Champion,
+		Role:        hostSlot.Role,
+	}, notifiedIDs)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"synced":              false,
@@ -660,6 +677,136 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 		"livekit_configured":  lkConfigured,
 		"candidates_notified": notifiedCards,
 		"candidates_count":    len(notifiedCards),
+	})
+}
+
+// GetPendingVoicePings devuelve las tarjetas al 50% pendientes de los últimos 90 segundos
+// para usuarios que acaban de activar la burbuja flotante después de recibir una notificación.
+func GetPendingVoicePings(w http.ResponseWriter, r *http.Request) {
+	user, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	pings := voice.DraftSync.PendingPingsForUser(user.ID, time.Now().UTC())
+	writeJSON(w, http.StatusOK, map[string]any{
+		"pings": pings,
+		"count": len(pings),
+	})
+}
+
+type pairDecisionReq struct {
+	TargetUserID uuid.UUID `json:"target_user_id"`
+	Action       string    `json:"action"` // "accept" | "reject"
+}
+
+// SubmitVoicePairDecision gestiona el consentimiento mutuo bidireccional (A ↔ B):
+// - Si ambos pulsan "accept" -> emite `voice_pair_connected` a ambos con sus tokens LiveKit.
+// - Si cualquiera pulsa "reject" -> emite `voice_pair_rejected` a ambos para bloquear el par en ambos sentidos.
+// - Si solo uno ha pulsado "accept" -> responde "waiting_peer" sin abrir audio todavía.
+func SubmitVoicePairDecision(w http.ResponseWriter, r *http.Request) {
+	user, ok := requireUser(w, r)
+	if !ok {
+		return
+	}
+	roomID, ok := parseUUIDParam(w, r, "room_id", "room_id inválido")
+	if !ok {
+		return
+	}
+	var req pairDecisionReq
+	if err := decodeJSON(r, &req); err != nil {
+		http.Error(w, "JSON inválido", http.StatusBadRequest)
+		return
+	}
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	if req.TargetUserID == uuid.Nil || req.TargetUserID == user.ID || (action != "accept" && action != "reject") {
+		http.Error(w, "target_user_id y action ('accept'|'reject') son obligatorios", http.StatusBadRequest)
+		return
+	}
+
+	now := time.Now().UTC()
+	mutualAccepted, rejected, lkRoomName, exists := voice.DraftSync.SetPairDecision(roomID, user.ID, req.TargetUserID, action, now)
+	if !exists {
+		var room models.VoiceRoom
+		if err := database.GetDB().First(&room, "id = ?", roomID).Error; err != nil {
+			http.Error(w, "Lobby no encontrado o expirado", http.StatusNotFound)
+			return
+		}
+		lkRoomName = room.LiveKitRoomName
+		rejected = action == "reject"
+	}
+
+	displayName := user.WRNickname
+	if displayName == "" {
+		displayName = user.Username
+	}
+
+	if rejected {
+		voice.Hub.SendToUser(req.TargetUserID, "voice_pair_rejected", map[string]any{
+			"room_id":      roomID,
+			"peer_user_id": user.ID,
+			"wr_nickname":  displayName,
+		})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":              true,
+			"status":          "rejected",
+			"mutual_accepted": false,
+			"rejected":        true,
+		})
+		return
+	}
+
+	if mutualAccepted {
+		myTok, lkURL, lkConfigured, err := voice.GenerateLiveKitToken(lkRoomName, user.ID.String(), displayName, 2*time.Hour)
+		if err != nil {
+			http.Error(w, "Error generando token LiveKit", http.StatusInternalServerError)
+			return
+		}
+
+		// Generar token también para el compañero y notificarle que el consentimiento mutuo se completó
+		var targetUser models.User
+		targetName := "Aliado"
+		if err := database.GetDB().Select("id, wr_nickname, username").First(&targetUser, "id = ?", req.TargetUserID).Error; err == nil {
+			if targetUser.WRNickname != "" {
+				targetName = targetUser.WRNickname
+			} else if targetUser.Username != "" {
+				targetName = targetUser.Username
+			}
+		}
+		targetTok, _, _, _ := voice.GenerateLiveKitToken(lkRoomName, req.TargetUserID.String(), targetName, 2*time.Hour)
+
+		voice.Hub.SendToUser(req.TargetUserID, "voice_pair_connected", map[string]any{
+			"room_id":            roomID,
+			"peer_user_id":       user.ID,
+			"wr_nickname":        displayName,
+			"livekit_url":        lkURL,
+			"livekit_token":      targetTok,
+			"livekit_configured": lkConfigured,
+		})
+
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                 true,
+			"status":             "connected",
+			"mutual_accepted":    true,
+			"rejected":           false,
+			"room_id":            roomID,
+			"livekit_url":        lkURL,
+			"livekit_token":      myTok,
+			"livekit_configured": lkConfigured,
+		})
+		return
+	}
+
+	// Solo este jugador ha aceptado; notificar discretamente al otro y esperar su confirmación
+	voice.Hub.SendToUser(req.TargetUserID, "voice_pair_waiting", map[string]any{
+		"room_id":      roomID,
+		"peer_user_id": user.ID,
+		"wr_nickname":  displayName,
+	})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"status":          "waiting_peer",
+		"mutual_accepted": false,
+		"rejected":        false,
 	})
 }
 

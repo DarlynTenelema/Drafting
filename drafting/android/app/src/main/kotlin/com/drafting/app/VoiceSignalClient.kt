@@ -52,8 +52,12 @@ object VoiceSignalClient {
     private var appContext: Context? = null
     private var reconnectAttempt: Int = 0
 
-    // Callback hacia CaptureService para mostrar la tarjeta de confirmación (Rechazar / Conectar)
+    // Callbacks hacia CaptureService para las tarjetas independientes (50% -> 100% -> Consentimiento mutuo)
+    var onDraftPingReceived: ((roomId: String, host: VoiceDraftCropSync.VoicePeerInfo) -> Unit)? = null
     var onPeerSyncedForCard: ((roomId: String, peer: VoiceDraftCropSync.VoicePeerInfo) -> Unit)? = null
+    var onPairConnected: ((roomId: String, peerUserId: String, lkUrl: String, lkToken: String, lkConfigured: Boolean) -> Unit)? = null
+    var onPairRejected: ((roomId: String, peerUserId: String) -> Unit)? = null
+    var onPairWaiting: ((roomId: String, peerUserId: String) -> Unit)? = null
 
     fun connect(context: Context, baseUrl: String?, sessionToken: String?) {
         if (baseUrl.isNullOrBlank() || sessionToken.isNullOrBlank()) return
@@ -135,9 +139,26 @@ object VoiceSignalClient {
 
             when (type) {
                 "voice_draft_ping", "voice_invite" -> {
+                    val roomId = payload.optString("room_id", "")
                     val hostNick = payload.optString("host_nickname", "Un aliado")
                     val hostCard = payload.optString("host_card_color", "blue")
                     VoiceHeadsUpNotifier.showDraftPing(ctx, hostNick, hostCard)
+
+                    val hostPeer = VoiceDraftCropSync.VoicePeerInfo(
+                        userId = payload.optString("host_user_id", ""),
+                        nickname = hostNick,
+                        tag = payload.optString("host_tag", ""),
+                        cardColor = hostCard,
+                        voicePoints = payload.optInt("host_points", 80),
+                        champion = payload.optString("host_champion", ""),
+                        role = payload.optString("host_role", ""),
+                        profilePic = payload.optString("host_pic", "")
+                    )
+                    if (roomId.isNotBlank()) {
+                        mainHandler.post {
+                            onDraftPingReceived?.invoke(roomId, hostPeer)
+                        }
+                    }
                 }
 
                 "voice_participant_joined" -> {
@@ -149,17 +170,46 @@ object VoiceSignalClient {
                         cardColor = payload.optString("card_color", "blue"),
                         voicePoints = payload.optInt("voice_points", 80),
                         champion = payload.optString("champion", ""),
-                        role = payload.optString("role", "")
+                        role = payload.optString("role", ""),
+                        profilePic = payload.optString("profile_pic", "")
                     )
 
-                    if (VoiceCallManager.isConnected && roomId == VoiceCallManager.activeRoomId) {
-                        mainHandler.post {
-                            Toast.makeText(ctx, "🎙️ ${peer.nickname} entró a la llamada", Toast.LENGTH_SHORT).show()
-                        }
-                    } else if (roomId.isNotBlank() && roomId == VoiceCallManager.pendingRoomId) {
-                        // Mostrar tarjeta de confirmación (Rechazar / Conectar llamada) con color y campeón
+                    if (roomId.isNotBlank()) {
                         mainHandler.post {
                             onPeerSyncedForCard?.invoke(roomId, peer)
+                        }
+                    }
+                }
+
+                "voice_pair_connected" -> {
+                    val roomId = payload.optString("room_id", "")
+                    val peerUserId = payload.optString("peer_user_id", "")
+                    val lkUrl = payload.optString("livekit_url", "")
+                    val lkToken = payload.optString("livekit_token", "")
+                    val lkConfigured = payload.optBoolean("livekit_configured", false)
+                    if (roomId.isNotBlank() && peerUserId.isNotBlank()) {
+                        mainHandler.post {
+                            onPairConnected?.invoke(roomId, peerUserId, lkUrl, lkToken, lkConfigured)
+                        }
+                    }
+                }
+
+                "voice_pair_rejected" -> {
+                    val roomId = payload.optString("room_id", "")
+                    val peerUserId = payload.optString("peer_user_id", "")
+                    if (peerUserId.isNotBlank()) {
+                        mainHandler.post {
+                            onPairRejected?.invoke(roomId, peerUserId)
+                        }
+                    }
+                }
+
+                "voice_pair_waiting" -> {
+                    val roomId = payload.optString("room_id", "")
+                    val peerUserId = payload.optString("peer_user_id", "")
+                    if (peerUserId.isNotBlank()) {
+                        mainHandler.post {
+                            onPairWaiting?.invoke(roomId, peerUserId)
                         }
                     }
                 }

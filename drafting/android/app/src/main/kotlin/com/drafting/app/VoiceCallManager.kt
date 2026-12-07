@@ -91,33 +91,58 @@ object VoiceCallManager {
     var onActiveSpeakerChanged: ((String) -> Unit)? = null
     var onCallStateChanged: ((Boolean) -> Unit)? = null
 
-    // Jugadores que el usuario eligió RECHAZAR manualmente para esta sala (solo silenciados de su lado;
-    // jamás se banea ni se expulsa a nadie del grupo).
+    // Consentimiento mutuo por par:
+    // - `allowedPeerIds`: pares con consentimiento mutuo A <-> B.
+    // - `rejectedPeerIds`: pares rechazados en cualquier dirección (bloqueo bidireccional de audio, sin baneos).
+    private val allowedPeerIds = CopyOnWriteArraySet<String>()
     private val rejectedPeerIds = CopyOnWriteArraySet<String>()
 
+    fun allowPeerAudio(peerUserId: String) {
+        val clean = peerUserId.trim()
+        if (clean.isBlank()) return
+        rejectedPeerIds.remove(clean)
+        allowedPeerIds.add(clean)
+        val room = activeRoom ?: return
+        scope.launch {
+            syncParticipantAudioSubscriptions(room, onlyPeerId = clean)
+        }
+    }
+
     fun markPeerRejectedLocally(peerUserId: String) {
-        if (peerUserId.isNotBlank()) {
-            rejectedPeerIds.add(peerUserId.trim())
+        val clean = peerUserId.trim()
+        if (clean.isBlank()) return
+        allowedPeerIds.remove(clean)
+        rejectedPeerIds.add(clean)
+        val room = activeRoom ?: return
+        scope.launch {
+            syncParticipantAudioSubscriptions(room, onlyPeerId = clean)
         }
     }
 
     fun clearRejectedPeers() {
+        allowedPeerIds.clear()
         rejectedPeerIds.clear()
     }
 
-    private fun muteRejectedParticipantTracks(room: Room, onlyPeerId: String? = null) {
-        if (rejectedPeerIds.isEmpty()) return
+    private fun shouldSubscribeToPeer(peerId: String): Boolean {
+        if (peerId in rejectedPeerIds) return false
+        // Si ya estamos usando consentimiento mutuo por pares, exigir que el par esté en allowedPeerIds
+        if (allowedPeerIds.isNotEmpty()) return peerId in allowedPeerIds
+        return true
+    }
+
+    private fun syncParticipantAudioSubscriptions(room: Room, onlyPeerId: String? = null) {
         try {
             for (remote in room.remoteParticipants.values) {
                 val id = remote.identity?.value ?: continue
                 if (onlyPeerId != null && id != onlyPeerId) continue
-                if (id !in rejectedPeerIds) continue
+                val allow = shouldSubscribeToPeer(id)
                 remote.audioTrackPublications.forEach { (pub, _) ->
-                    (pub as? RemoteTrackPublication)?.setSubscribed(false)
+                    (pub as? RemoteTrackPublication)?.setSubscribed(allow)
                 }
             }
         } catch (e: Throwable) {
-            Log.w(TAG, "No se pudo aplicar silencio local a peer rechazado: ${e.message}")
+            Log.w(TAG, "No se pudo sincronizar suscripción de audio: ${e.message}")
         }
     }
 
@@ -226,8 +251,8 @@ object VoiceCallManager {
                 )
                 room.localParticipant.setMicrophoneEnabled(true)
 
-                // Respetar decisiones manuales de "Rechazar" previas a la conexión
-                muteRejectedParticipantTracks(room)
+                // Respetar consentimiento mutuo por par y rechazos manuales
+                syncParticipantAudioSubscriptions(room)
 
                 activeRoom = room
                 activeRoomId = roomId
@@ -246,7 +271,7 @@ object VoiceCallManager {
                         when (event) {
                             is RoomEvent.ActiveSpeakersChanged -> {
                                 val names = event.speakers
-                                    .filter { p -> (p.identity?.value ?: "") !in rejectedPeerIds }
+                                    .filter { p -> shouldSubscribeToPeer(p.identity?.value ?: "") }
                                     .mapNotNull { p -> p.name?.takeIf { it.isNotBlank() } ?: p.identity?.value }
                                     .distinct()
                                 val display = names.take(2).joinToString(", ")
@@ -255,13 +280,13 @@ object VoiceCallManager {
                             }
                             is RoomEvent.TrackPublished -> {
                                 val peerId = event.participant.identity?.value
-                                if (!peerId.isNullOrBlank() && peerId in rejectedPeerIds) {
-                                    (event.publication as? RemoteTrackPublication)?.setSubscribed(false)
+                                if (!peerId.isNullOrBlank()) {
+                                    (event.publication as? RemoteTrackPublication)?.setSubscribed(shouldSubscribeToPeer(peerId))
                                 }
                             }
                             is RoomEvent.TrackSubscribed -> {
                                 val peerId = event.participant.identity?.value
-                                if (!peerId.isNullOrBlank() && peerId in rejectedPeerIds) {
+                                if (!peerId.isNullOrBlank() && !shouldSubscribeToPeer(peerId)) {
                                     (event.publication as? RemoteTrackPublication)?.setSubscribed(false)
                                 }
                             }
@@ -312,10 +337,11 @@ object VoiceCallManager {
         if (peerUserId.isBlank()) return false
 
         // 1. Marcar como rechazado localmente y dejar de recibir audio de ese participante en LiveKit inmediatamente
+        allowedPeerIds.remove(peerUserId.trim())
         rejectedPeerIds.add(peerUserId.trim())
         if (room != null) {
             scope.launch {
-                muteRejectedParticipantTracks(room, onlyPeerId = peerUserId.trim())
+                syncParticipantAudioSubscriptions(room, onlyPeerId = peerUserId.trim())
             }
         }
 

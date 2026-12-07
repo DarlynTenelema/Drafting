@@ -75,6 +75,7 @@ class CaptureService : Service() {
     private var dismissOverlayView: FrameLayout? = null
     private var dismissCircleView: TextView? = null
     private var speakerCornerBadge: TextView? = null
+    private var voiceCardsOverlay: VoiceCardsOverlayController? = null
     private var overlayParams: WindowManager.LayoutParams? = null
     private var pendingVoiceCardPeer: VoiceDraftCropSync.VoicePeerInfo? = null
     private var pendingVoiceCardSync: VoiceDraftCropSync.DraftSyncResponse? = null
@@ -365,10 +366,32 @@ class CaptureService : Service() {
             sessionToken = incomingSessionToken
             getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit().putString("session_token", incomingSessionToken).apply()
         }
-        // Conectar señalización ligera de voz (/ws/voice) para presencia online y pings en vivo
+        // Conectar señalización ligera de voz (/ws/voice) para tarjetas 50% -> 100% y consentimiento mutuo
+        VoiceSignalClient.onDraftPingReceived = { roomId, hostPeer ->
+            Handler(Looper.getMainLooper()).post {
+                voiceCardsOverlay?.showPreview50(roomId, hostPeer)
+            }
+        }
         VoiceSignalClient.onPeerSyncedForCard = { roomId, peer ->
             Handler(Looper.getMainLooper()).post {
-                showVoiceConfirmationCard(peer = peer, syncResponse = null, pendingRoomId = roomId)
+                floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                voiceCardsOverlay?.showVerified100(roomId, peer)
+            }
+        }
+        VoiceSignalClient.onPairWaiting = { _, peerUserId ->
+            Handler(Looper.getMainLooper()).post {
+                voiceCardsOverlay?.markPeerWantsToConnect(peerUserId)
+            }
+        }
+        VoiceSignalClient.onPairRejected = { _, peerUserId ->
+            Handler(Looper.getMainLooper()).post {
+                VoiceCallManager.markPeerRejectedLocally(peerUserId)
+                voiceCardsOverlay?.removeCard(peerUserId)
+            }
+        }
+        VoiceSignalClient.onPairConnected = { roomId, peerUserId, lkUrl, lkToken, lkConfigured ->
+            Handler(Looper.getMainLooper()).post {
+                handleMutualPairConnected(roomId, peerUserId, lkUrl, lkToken, lkConfigured)
             }
         }
         VoiceCallManager.onActiveSpeakerChanged = { speakerName ->
@@ -385,6 +408,16 @@ class CaptureService : Service() {
             }
         }
         VoiceSignalClient.connect(applicationContext, baseUrl, sessionToken)
+        // Recuperar tarjetas al 50% pendientes si el usuario activó la burbuja tras recibir el push
+        if (!baseUrl.isNullOrBlank() && !sessionToken.isNullOrBlank()) {
+            VoiceDraftCropSync.fetchPendingPingsAsync(baseUrl!!, sessionToken!!) { pings ->
+                Handler(Looper.getMainLooper()).post {
+                    for (p in pings) {
+                        voiceCardsOverlay?.showPreview50(p.roomId, p.host)
+                    }
+                }
+            }
+        }
         val incomingMainRole = intent.getStringExtra("mainRole")
         mainRole = if (!incomingMainRole.isNullOrBlank()) incomingMainRole else "Auto"
         secondaryRole = "Auto"
@@ -750,6 +783,28 @@ class CaptureService : Service() {
         }
 
         setupDismissTargetOverlay(layoutFlag)
+
+        voiceCardsOverlay?.clearAll()
+        voiceCardsOverlay = VoiceCardsOverlayController(
+            context = this,
+            windowManager = windowManager,
+            onAcceptClicked = { roomId, peer -> submitVoicePairDecision(roomId, peer, "accept") },
+            onRejectClicked = { roomId, peer -> submitVoicePairDecision(roomId, peer, "reject") },
+            onDisconnectPeerClicked = { _, peer ->
+                if (peer.userId.isNotBlank()) {
+                    VoiceCallManager.disconnectPeerLocally(peer.userId)
+                }
+            },
+            onToggleMuteClicked = { VoiceCallManager.toggleMute() },
+            onHideCardsClicked = {
+                showSpeakerCornerBadge(VoiceCallManager.currentSpeakerName)
+            },
+            onHangupAllClicked = {
+                VoiceCallManager.disconnect(reason = "normal", targetUserId = null)
+                voiceCardsOverlay?.clearAll()
+                hideSpeakerCornerBadge()
+            }
+        )
 
         val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
         floatingView = inflater.inflate(R.layout.layout_overlay, null)
@@ -2330,10 +2385,20 @@ class CaptureService : Service() {
                         return@syncDraftCropAsync
                     }
                     if (res.synced) {
-                        // Mostrar tarjeta de confirmación (Rechazar / Conectar llamada) con color, puntos y campeón
-                        val mainPeer = res.peers.firstOrNull()
+                        // Coincidencia >= 90% confirmada: mostrar tarjetas individuales a la derecha al 100% con (Rechazar) (Conectar)
                         Handler(Looper.getMainLooper()).post {
-                            showVoiceConfirmationCard(peer = mainPeer, syncResponse = res, pendingRoomId = res.roomId)
+                            floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                            for (peer in res.peers) {
+                                voiceCardsOverlay?.showVerified100(res.roomId, peer)
+                            }
+                            if (res.peers.isEmpty()) {
+                                showVoiceStatusCard(
+                                    badgeText = "SALA SINCRONIZADA",
+                                    titleText = "Esperando aliados",
+                                    subtitleText = "Tu partida coincidió (≥90%). En cuanto un aliado capture, aparecerá su tarjeta.",
+                                    accentHex = "#10B981"
+                                )
+                            }
                         }
                     } else if (res.waiting) {
                         VoiceCallManager.stagePendingRoom(
@@ -2345,22 +2410,25 @@ class CaptureService : Service() {
                         )
                         if (fromCallButton || res.matchedCount > 0) {
                             Handler(Looper.getMainLooper()).post {
-                                val namesLine = if (res.detectedPlayers.isNotEmpty()) {
-                                    "Leídos: ${res.detectedPlayers.joinToString(", ")}"
+                                // Mostrar tarjetas al 50% de opacidad (sin botones) de los aliados encontrados en BD
+                                if (res.peers.isNotEmpty()) {
+                                    floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                                    for (peer in res.peers) {
+                                        voiceCardsOverlay?.showPreview50(res.roomId, peer)
+                                    }
                                 } else {
-                                    "Draft registrado en servidor."
+                                    val namesLine = if (res.detectedPlayers.isNotEmpty()) {
+                                        "Leídos: ${res.detectedPlayers.joinToString(", ")}"
+                                    } else {
+                                        "Draft registrado en servidor."
+                                    }
+                                    showVoiceStatusCard(
+                                        badgeText = "EN ESPERA • MATCH ≥90%",
+                                        titleText = "Draft guardado",
+                                        subtitleText = "Esperando captura de tus aliados...\n$namesLine",
+                                        accentHex = "#10B981"
+                                    )
                                 }
-                                val statusLine = if (res.matchedCount > 0) {
-                                    "Aviso enviado a ${res.matchedCount} aliado(s). Esperando su captura..."
-                                } else {
-                                    "Esperando que otro aliado de tu partida tome captura..."
-                                }
-                                showVoiceStatusCard(
-                                    badgeText = "EN ESPERA • MATCH ≥90%",
-                                    titleText = if (res.matchedCount > 0) "Aviso enviado (${res.matchedCount})" else "Draft guardado",
-                                    subtitleText = "$statusLine\n$namesLine",
-                                    accentHex = "#10B981"
-                                )
                             }
                         }
                     }
@@ -2744,6 +2812,101 @@ class CaptureService : Service() {
         }
     }
 
+    private fun submitVoicePairDecision(roomId: String, peer: VoiceDraftCropSync.VoicePeerInfo, action: String) {
+        val currentBase = baseUrl ?: ""
+        val currentTok = sessionToken ?: ""
+        if (action == "reject") {
+            VoiceCallManager.markPeerRejectedLocally(peer.userId)
+        }
+        VoiceDraftCropSync.submitPairDecisionAsync(
+            baseUrl = currentBase,
+            sessionToken = currentTok,
+            roomId = roomId,
+            targetUserId = peer.userId,
+            action = action
+        ) { res ->
+            Handler(Looper.getMainLooper()).post {
+                if (!res.ok) {
+                    showVoiceStatusCard(
+                        badgeText = "ERROR DE CONEXIÓN",
+                        titleText = "No se pudo confirmar",
+                        subtitleText = (res.error ?: "Error enviando decisión").take(140),
+                        accentHex = "#EF4444"
+                    )
+                    return@post
+                }
+                if (res.rejected) {
+                    VoiceCallManager.markPeerRejectedLocally(peer.userId)
+                    voiceCardsOverlay?.removeCard(peer.userId)
+                } else if (res.mutualAccepted) {
+                    handleMutualPairConnected(
+                        roomId = res.roomId,
+                        peerUserId = peer.userId,
+                        lkUrl = res.livekitUrl,
+                        lkToken = res.livekitToken,
+                        lkConfigured = res.livekitConfigured
+                    )
+                } else {
+                    voiceCardsOverlay?.markWaitingForPeer(peer.userId)
+                }
+            }
+        }
+    }
+
+    private fun handleMutualPairConnected(
+        roomId: String,
+        peerUserId: String,
+        lkUrl: String,
+        lkToken: String,
+        lkConfigured: Boolean
+    ) {
+        VoiceCallManager.allowPeerAudio(peerUserId)
+        voiceCardsOverlay?.markConnected(peerUserId)
+
+        if (VoiceCallManager.isConnected && VoiceCallManager.activeRoomId == roomId) {
+            return
+        }
+        if (!VoiceCallManager.hasMicrophonePermission(applicationContext)) {
+            showVoiceStatusCard(
+                badgeText = "PERMISO DE MICRÓFONO",
+                titleText = "Activa el micrófono",
+                subtitleText = "Abre Chat de Voz en Drafting y acepta el permiso de micrófono para hablar.",
+                accentHex = "#F59E0B"
+            )
+            return
+        }
+        if (!lkConfigured || lkUrl.isBlank() || lkToken.isBlank()) {
+            showVoiceStatusCard(
+                badgeText = "LIVEKIT PENDIENTE",
+                titleText = "Audio no disponible",
+                subtitleText = "Falta configuración de LiveKit en el servidor.",
+                accentHex = "#F59E0B"
+            )
+            return
+        }
+
+        promoteForegroundForVoiceCall()
+        VoiceCallManager.connect(
+            context = applicationContext,
+            livekitUrl = lkUrl,
+            livekitToken = lkToken,
+            roomId = roomId,
+            baseUrl = baseUrl ?: "",
+            sessionToken = sessionToken ?: ""
+        ) { ok, msg ->
+            Handler(Looper.getMainLooper()).post {
+                if (!ok) {
+                    showVoiceStatusCard(
+                        badgeText = "ERROR DE VOZ",
+                        titleText = "No se pudo abrir audio",
+                        subtitleText = msg.take(140),
+                        accentHex = "#EF4444"
+                    )
+                }
+            }
+        }
+    }
+
     private fun updateVoiceOverlayButtons(connected: Boolean) {
         if (!::floatingView.isInitialized) return
         val btnVoice = floatingView.findViewById<ImageButton>(R.id.btnVoiceCall)
@@ -2763,10 +2926,14 @@ class CaptureService : Service() {
                     setStroke(2, Color.parseColor("#10B981"))
                 }
                 setOnClickListener {
-                    // Tocar el badge en esquina trae de vuelta los controles de llamada
+                    // Tocar el badge en esquina trae de vuelta las tarjetas / controles de llamada
                     hideSpeakerCornerBadge()
                     floatingView.visibility = View.VISIBLE
-                    showActiveVoiceCallCard()
+                    if (voiceCardsOverlay?.hasConnectedCards() == true) {
+                        voiceCardsOverlay?.setVisible(true)
+                    } else {
+                        showActiveVoiceCallCard()
+                    }
                 }
             }
             val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -2809,9 +2976,15 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        VoiceSignalClient.onDraftPingReceived = null
         VoiceSignalClient.onPeerSyncedForCard = null
+        VoiceSignalClient.onPairConnected = null
+        VoiceSignalClient.onPairRejected = null
+        VoiceSignalClient.onPairWaiting = null
         VoiceCallManager.onActiveSpeakerChanged = null
         VoiceCallManager.onCallStateChanged = null
+        voiceCardsOverlay?.clearAll()
+        voiceCardsOverlay = null
         hideSpeakerCornerBadge()
         VoiceSignalClient.disconnect()
         VoiceCallManager.disconnect(reason = "service_stopped")

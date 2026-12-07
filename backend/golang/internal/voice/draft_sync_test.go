@@ -93,3 +93,53 @@ func TestDraftRosterSyncOnlyNamesIgnoresChampionAndRoleChanges(t *testing.T) {
 		t.Fatalf("expected exact 5/5 match ignoring champion changes, got matched=%v ov=%d ratio=%.3f", matched, ov, ratio)
 	}
 }
+
+func TestMutualPairConsentAndPendingPings(t *testing.T) {
+	store := NewDraftSyncStore()
+	now := time.Now().UTC()
+	roomID := uuid.New()
+	userA := uuid.New()
+	userB := uuid.New()
+	userC := uuid.New()
+
+	slots := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "XxtheyearxX"},
+		{Nickname: "MadnessTartaros"},
+		{Nickname: "Sett Zed y Zeris"},
+	}, nil)
+	store.RegisterLobby(roomID, "wr_pair_test", userA, slots, now)
+	store.SetLobbyPingMeta(roomID, DraftHostCardInfo{
+		UserID:      userA,
+		Nickname:    "Sett Zed y Zeris",
+		CardColor:   "green",
+		VoicePoints: 90,
+	}, []uuid.UUID{userB, userC})
+
+	// B tiene ping pendiente al 50% dentro de los 90s
+	pings := store.PendingPingsForUser(userB, now.Add(30*time.Second))
+	if len(pings) != 1 || pings[0].Host.Nickname != "Sett Zed y Zeris" {
+		t.Fatalf("expected 1 pending ping for B, got %+v", pings)
+	}
+	// Expira después de 90s
+	if expired := store.PendingPingsForUser(userB, now.Add(95*time.Second)); len(expired) != 0 {
+		t.Fatalf("expected pending ping to expire after 90s")
+	}
+
+	// A acepta a B -> todavía esperando a B (no conecta aún)
+	mutual, rej, _, ok := store.SetPairDecision(roomID, userA, userB, "accept", now.Add(40*time.Second))
+	if !ok || mutual || rej {
+		t.Fatalf("expected waiting_peer when only A accepted, got mutual=%v rej=%v", mutual, rej)
+	}
+	// B acepta a A -> ahora SÍ es mutuo
+	mutual, rej, _, ok = store.SetPairDecision(roomID, userB, userA, "accept", now.Add(45*time.Second))
+	if !ok || !mutual || rej {
+		t.Fatalf("expected mutual accept when both A and B accept, got mutual=%v rej=%v", mutual, rej)
+	}
+
+	// A acepta a C, pero C rechaza a A -> rechazado en ambos sentidos
+	_, _, _, _ = store.SetPairDecision(roomID, userA, userC, "accept", now.Add(50*time.Second))
+	mutual, rej, _, ok = store.SetPairDecision(roomID, userC, userA, "reject", now.Add(55*time.Second))
+	if !ok || mutual || !rej {
+		t.Fatalf("expected rejected when C declines A, got mutual=%v rej=%v", mutual, rej)
+	}
+}

@@ -23,14 +23,36 @@ type DraftRosterSlot struct {
 	Champion string `json:"champion,omitempty"`
 }
 
+// DraftHostCardInfo almacena los datos de la tarjeta al 50% del host que inició la captura.
+type DraftHostCardInfo struct {
+	UserID      uuid.UUID `json:"user_id"`
+	Nickname    string    `json:"wr_nickname"`
+	Tag         string    `json:"wr_tag,omitempty"`
+	ProfilePic  string    `json:"profile_pic,omitempty"`
+	CardColor   string    `json:"card_color"`
+	VoicePoints int       `json:"voice_points"`
+	Champion    string    `json:"champion,omitempty"`
+	Role        string    `json:"role,omitempty"`
+}
+
+// PendingDraftPing representa una tarjeta al 50% pendiente para un usuario notificado.
+type PendingDraftPing struct {
+	RoomID    uuid.UUID         `json:"room_id"`
+	Host      DraftHostCardInfo `json:"host"`
+	CreatedAt time.Time         `json:"created_at"`
+}
+
 // DraftLobbyEntry representa un lobby de draft de Wild Rift activo esperando sincronización mutua.
 type DraftLobbyEntry struct {
 	RoomID          uuid.UUID
 	LiveKitRoomName string
 	HostUserID      uuid.UUID
+	HostCard        DraftHostCardInfo
 	Slots           []DraftRosterSlot
 	SlotByNickname  map[string]DraftRosterSlot
 	MemberIDs       map[uuid.UUID]struct{}
+	NotifiedUserIDs map[uuid.UUID]struct{}
+	PairDecisions   map[uuid.UUID]map[uuid.UUID]string // fromUserID -> targetUserID -> "accept" | "reject"
 	CreatedAt       time.Time
 	ExpiresAt       time.Time
 }
@@ -172,9 +194,92 @@ func (s *DraftSyncStore) RegisterLobby(roomID uuid.UUID, lkRoomName string, host
 		Slots:           slots,
 		SlotByNickname:  byNick,
 		MemberIDs:       map[uuid.UUID]struct{}{hostID: {}},
+		NotifiedUserIDs: make(map[uuid.UUID]struct{}),
+		PairDecisions:   make(map[uuid.UUID]map[uuid.UUID]string),
 		CreatedAt:       now,
 		ExpiresAt:       now.Add(DraftSyncTTL),
 	}
+}
+
+// SetLobbyPingMeta guarda la tarjeta del host y los candidatos notificados para consultar pings pendientes (50% opacidad).
+func (s *DraftSyncStore) SetLobbyPingMeta(roomID uuid.UUID, hostCard DraftHostCardInfo, notifiedIDs []uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.lobbies[roomID]
+	if !ok {
+		return
+	}
+	entry.HostCard = hostCard
+	if entry.NotifiedUserIDs == nil {
+		entry.NotifiedUserIDs = make(map[uuid.UUID]struct{}, len(notifiedIDs))
+	}
+	for _, id := range notifiedIDs {
+		entry.NotifiedUserIDs[id] = struct{}{}
+	}
+}
+
+// PendingPingsForUser devuelve los lobbies activos recientes (<= 90s) donde este usuario fue notificado
+// pero todavía no ha tomado su captura de confirmación.
+func (s *DraftSyncStore) PendingPingsForUser(userID uuid.UUID, now time.Time) []PendingDraftPing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pruneLocked(now)
+
+	out := make([]PendingDraftPing, 0, 2)
+	for _, entry := range s.lobbies {
+		if entry.HostUserID == userID {
+			continue
+		}
+		if _, alreadyMember := entry.MemberIDs[userID]; alreadyMember {
+			continue
+		}
+		if _, wasNotified := entry.NotifiedUserIDs[userID]; !wasNotified {
+			continue
+		}
+		if now.Sub(entry.CreatedAt) > 90*time.Second {
+			continue
+		}
+		out = append(out, PendingDraftPing{
+			RoomID:    entry.RoomID,
+			Host:      entry.HostCard,
+			CreatedAt: entry.CreatedAt,
+		})
+	}
+	return out
+}
+
+// SetPairDecision registra la decisión manual de `fromUserID` sobre `targetUserID` ("accept" | "reject").
+// Solo cuando AMBOS hacen "accept" devuelve mutualAccepted=true; si cualquiera hace "reject" devuelve rejected=true.
+func (s *DraftSyncStore) SetPairDecision(roomID, fromUserID, targetUserID uuid.UUID, action string, now time.Time) (mutualAccepted bool, rejected bool, lkRoomName string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pruneLocked(now)
+
+	entry, exists := s.lobbies[roomID]
+	if !exists {
+		return false, false, "", false
+	}
+	if entry.PairDecisions == nil {
+		entry.PairDecisions = make(map[uuid.UUID]map[uuid.UUID]string)
+	}
+	if entry.PairDecisions[fromUserID] == nil {
+		entry.PairDecisions[fromUserID] = make(map[uuid.UUID]string)
+	}
+	entry.PairDecisions[fromUserID][targetUserID] = action
+	entry.ExpiresAt = now.Add(DraftSyncTTL)
+
+	otherDecision := ""
+	if m := entry.PairDecisions[targetUserID]; m != nil {
+		otherDecision = m[fromUserID]
+	}
+
+	if action == "reject" || otherDecision == "reject" {
+		return false, true, entry.LiveKitRoomName, true
+	}
+	if action == "accept" && otherDecision == "accept" {
+		return true, false, entry.LiveKitRoomName, true
+	}
+	return false, false, entry.LiveKitRoomName, true
 }
 
 // AddMember añade un jugador sincronizado (B, C, D o E), actualiza campeones/roles más recientes

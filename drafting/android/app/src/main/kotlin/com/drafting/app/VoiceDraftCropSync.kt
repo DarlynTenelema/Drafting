@@ -34,7 +34,25 @@ object VoiceDraftCropSync {
         val cardColor: String,
         val voicePoints: Int,
         val champion: String,
-        val role: String
+        val role: String,
+        val profilePic: String = ""
+    )
+
+    data class PendingPingItem(
+        val roomId: String,
+        val host: VoicePeerInfo
+    )
+
+    data class PairDecisionResult(
+        val ok: Boolean,
+        val status: String, // "connected" | "waiting_peer" | "rejected"
+        val mutualAccepted: Boolean,
+        val rejected: Boolean,
+        val roomId: String,
+        val livekitUrl: String,
+        val livekitToken: String,
+        val livekitConfigured: Boolean,
+        val error: String? = null
     )
 
     data class DraftSyncResponse(
@@ -155,7 +173,8 @@ object VoiceDraftCropSync {
                             cardColor = obj.optString("card_color", "blue"),
                             voicePoints = obj.optInt("voice_points", 80),
                             champion = obj.optString("champion", ""),
-                            role = obj.optString("role", "")
+                            role = obj.optString("role", ""),
+                            profilePic = obj.optString("profile_pic", "")
                         )
                     )
                 }
@@ -210,4 +229,122 @@ object VoiceDraftCropSync {
         rawJson = rawJson,
         error = error
     )
+
+    /**
+     * Consulta pings pendientes (<= 90s) cuando el usuario abre la burbuja tras recibir un aviso.
+     */
+    fun fetchPendingPingsAsync(
+        baseUrl: String,
+        sessionToken: String,
+        onResult: (List<PendingPingItem>) -> Unit
+    ) {
+        if (baseUrl.isBlank() || sessionToken.isBlank()) {
+            onResult(emptyList())
+            return
+        }
+        thread(name = "VoicePendingPings") {
+            var conn: HttpURLConnection? = null
+            try {
+                val url = URL("${baseUrl.trimEnd('/')}/api/v1/voice/pending-pings")
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6_000
+                    readTimeout = 8_000
+                    setRequestProperty("Authorization", "Bearer $sessionToken")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    onResult(emptyList())
+                    return@thread
+                }
+                val body = conn.inputStream?.bufferedReader()?.use { it.readText() } ?: "{}"
+                val arr = JSONObject(body).optJSONArray("pings") ?: JSONArray()
+                val out = mutableListOf<PendingPingItem>()
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val roomId = item.optString("room_id", "")
+                    val hostObj = item.optJSONObject("host") ?: continue
+                    val host = VoicePeerInfo(
+                        userId = hostObj.optString("user_id", ""),
+                        nickname = hostObj.optString("wr_nickname", "Aliado"),
+                        tag = hostObj.optString("wr_tag", ""),
+                        cardColor = hostObj.optString("card_color", "blue"),
+                        voicePoints = hostObj.optInt("voice_points", 80),
+                        champion = hostObj.optString("champion", ""),
+                        role = hostObj.optString("role", ""),
+                        profilePic = hostObj.optString("profile_pic", "")
+                    )
+                    if (roomId.isNotBlank() && host.userId.isNotBlank()) {
+                        out.add(PendingPingItem(roomId = roomId, host = host))
+                    }
+                }
+                onResult(out)
+            } catch (_: Throwable) {
+                onResult(emptyList())
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    /**
+     * Envía la decisión manual ("accept" | "reject") de este usuario sobre un aliado específico.
+     */
+    fun submitPairDecisionAsync(
+        baseUrl: String,
+        sessionToken: String,
+        roomId: String,
+        targetUserId: String,
+        action: String,
+        onResult: (PairDecisionResult) -> Unit
+    ) {
+        if (baseUrl.isBlank() || sessionToken.isBlank() || roomId.isBlank() || targetUserId.isBlank()) {
+            onResult(PairDecisionResult(false, "error", false, false, roomId, "", "", false, "Datos incompletos"))
+            return
+        }
+        thread(name = "VoicePairDecision") {
+            var conn: HttpURLConnection? = null
+            try {
+                val url = URL("${baseUrl.trimEnd('/')}/api/v1/voice/rooms/$roomId/pair-decision")
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 8_000
+                    readTimeout = 10_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer $sessionToken")
+                }
+                val payload = JSONObject().apply {
+                    put("target_user_id", targetUserId)
+                    put("action", action)
+                }
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() } ?: "{}"
+                if (code !in 200..299) {
+                    onResult(PairDecisionResult(false, "error", false, false, roomId, "", "", false, "HTTP $code: $body"))
+                    return@thread
+                }
+                val json = JSONObject(body)
+                onResult(
+                    PairDecisionResult(
+                        ok = true,
+                        status = json.optString("status", "waiting_peer"),
+                        mutualAccepted = json.optBoolean("mutual_accepted", false),
+                        rejected = json.optBoolean("rejected", false),
+                        roomId = json.optString("room_id", roomId),
+                        livekitUrl = json.optString("livekit_url", ""),
+                        livekitToken = json.optString("livekit_token", ""),
+                        livekitConfigured = json.optBoolean("livekit_configured", false)
+                    )
+                )
+            } catch (e: Exception) {
+                onResult(PairDecisionResult(false, "error", false, false, roomId, "", "", false, e.message))
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
 }
