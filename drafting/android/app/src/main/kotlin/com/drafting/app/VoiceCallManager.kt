@@ -256,13 +256,13 @@ object VoiceCallManager {
                             is RoomEvent.TrackPublished -> {
                                 val peerId = event.participant.identity?.value
                                 if (!peerId.isNullOrBlank() && peerId in rejectedPeerIds) {
-                                    event.publication.setSubscribed(false)
+                                    (event.publication as? RemoteTrackPublication)?.setSubscribed(false)
                                 }
                             }
                             is RoomEvent.TrackSubscribed -> {
                                 val peerId = event.participant.identity?.value
                                 if (!peerId.isNullOrBlank() && peerId in rejectedPeerIds) {
-                                    event.publication.setSubscribed(false)
+                                    (event.publication as? RemoteTrackPublication)?.setSubscribed(false)
                                 }
                             }
                             is RoomEvent.Disconnected -> {
