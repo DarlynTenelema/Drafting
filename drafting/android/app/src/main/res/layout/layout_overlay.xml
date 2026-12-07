@@ -338,7 +338,7 @@
                 android:text="Sin campeón seleccionado"
                 android:textColor="#CBD5E1"
                 android:textSize="11.5sp"
-                android:maxLines="2"
+                android:maxLines="4"
                 android:ellipsize="end" />
 
             <!-- Lista dinámica multi-aliado (hasta 4 compañeros con ícono de campeón, color y desconexión individual) -->

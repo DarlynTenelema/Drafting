@@ -2185,8 +2185,21 @@ class CaptureService : Service() {
         val currentBase = baseUrl
         val currentTok = sessionToken
         if (currentBase.isNullOrBlank() || currentTok.isNullOrBlank()) {
-            Toast.makeText(applicationContext, "Inicia sesión para usar el chat de voz.", Toast.LENGTH_SHORT).show()
+            showVoiceStatusCard(
+                badgeText = "SESIÓN REQUERIDA",
+                titleText = "Inicia sesión primero",
+                subtitleText = "Abre Drafting e inicia sesión para activar el chat de voz.",
+                accentHex = "#F59E0B"
+            )
             return
+        }
+        if (retryCount == 0) {
+            showVoiceStatusCard(
+                badgeText = "VOZ • GEMINI 2.5 FLASH",
+                titleText = "Escaneando Draft...",
+                subtitleText = "Recortando columna 1:1 y leyendo nombres exactos...",
+                accentHex = "#38BDF8"
+            )
         }
         try {
             if (syncVirtualDisplayOrientationIfNeeded() && retryCount < 3) {
@@ -2198,7 +2211,12 @@ class CaptureService : Service() {
                 if (retryCount < 3) {
                     Handler(Looper.getMainLooper()).postDelayed({ captureScreenForVoiceCall(retryCount + 1) }, 350)
                 } else {
-                    Toast.makeText(applicationContext, "No se pudo capturar el draft. Intenta de nuevo.", Toast.LENGTH_SHORT).show()
+                    showVoiceStatusCard(
+                        badgeText = "CAPTURA NO DISPONIBLE",
+                        titleText = "No se pudo capturar pantalla",
+                        subtitleText = "Reactiva la burbuja desde Drafting para renovar el permiso de captura.",
+                        accentHex = "#EF4444"
+                    )
                 }
                 return
             }
@@ -2221,11 +2239,15 @@ class CaptureService : Service() {
             bitmap.recycle()
             val cropped = trimLetterboxBars(rawCropped).also { if (it !== rawCropped) rawCropped.recycle() }
 
-            Toast.makeText(applicationContext, "🎙️ Escaneando nombres exactos del draft...", Toast.LENGTH_SHORT).show()
             triggerVoiceDraftSyncInBackground(cropped, fromCallButton = true)
             cropped.recycle()
         } catch (e: Throwable) {
-            Toast.makeText(applicationContext, "Error escaneando draft: ${e.message}", Toast.LENGTH_SHORT).show()
+            showVoiceStatusCard(
+                badgeText = "ERROR DE CAPTURA",
+                titleText = "Error escaneando draft",
+                subtitleText = e.message ?: "Intenta nuevamente sobre la pantalla de selección.",
+                accentHex = "#EF4444"
+            )
         }
     }
 
@@ -2249,11 +2271,12 @@ class CaptureService : Service() {
                 if (cropBitmap == null) {
                     if (fromCallButton) {
                         Handler(Looper.getMainLooper()).post {
-                            Toast.makeText(
-                                applicationContext,
-                                "No se pudo recortar la columna de nombres del draft.",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            showVoiceStatusCard(
+                                badgeText = "RECORTE INVÁLIDO",
+                                titleText = "No se pudo recortar el draft",
+                                subtitleText = "Asegúrate de estar en horizontal sobre la pantalla de Draft de Wild Rift.",
+                                accentHex = "#F59E0B"
+                            )
                         }
                     }
                     return@thread
@@ -2270,7 +2293,12 @@ class CaptureService : Service() {
                     if (!res.ok) {
                         if (fromCallButton) {
                             Handler(Looper.getMainLooper()).post {
-                                Toast.makeText(applicationContext, res.error ?: "Error sincronizando voz", Toast.LENGTH_SHORT).show()
+                                showVoiceStatusCard(
+                                    badgeText = "ERROR DE SINCRONIZACIÓN",
+                                    titleText = "No se pudo sincronizar",
+                                    subtitleText = (res.error ?: "Error conectando con el servidor de voz").take(140),
+                                    accentHex = "#EF4444"
+                                )
                             }
                         }
                         return@syncDraftCropAsync
@@ -2291,26 +2319,86 @@ class CaptureService : Service() {
                         )
                         if (fromCallButton || res.matchedCount > 0) {
                             Handler(Looper.getMainLooper()).post {
-                                val msg = if (res.matchedCount > 0) {
-                                    "🎙️ Aviso enviado a ${res.matchedCount} aliado(s). Esperando su captura de draft..."
+                                val namesLine = if (res.detectedPlayers.isNotEmpty()) {
+                                    "Leídos: ${res.detectedPlayers.joinToString(", ")}"
                                 } else {
-                                    "🎙️ Draft guardado. Esperando captura de tus aliados..."
+                                    "Draft registrado en servidor."
                                 }
-                                Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+                                val statusLine = if (res.matchedCount > 0) {
+                                    "Aviso enviado a ${res.matchedCount} aliado(s). Esperando su captura..."
+                                } else {
+                                    "Esperando que otro aliado de tu partida tome captura..."
+                                }
+                                showVoiceStatusCard(
+                                    badgeText = "EN ESPERA • MATCH ≥90%",
+                                    titleText = if (res.matchedCount > 0) "Aviso enviado (${res.matchedCount})" else "Draft guardado",
+                                    subtitleText = "$statusLine\n$namesLine",
+                                    accentHex = "#10B981"
+                                )
                             }
                         }
                     }
                 }
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
                 try {
                     if (cropBitmap != null && !cropBitmap.isRecycled) cropBitmap.recycle()
                 } catch (_: Throwable) {}
+                if (fromCallButton) {
+                    Handler(Looper.getMainLooper()).post {
+                        showVoiceStatusCard(
+                            badgeText = "ERROR INTERNO",
+                            titleText = "Fallo al procesar captura",
+                            subtitleText = (e.message ?: "Error inesperado").take(140),
+                            accentHex = "#EF4444"
+                        )
+                    }
+                }
             } finally {
                 try {
                     if (!safeCopy.isRecycled) safeCopy.recycle()
                 } catch (_: Throwable) {}
             }
         }
+    }
+
+    private fun showVoiceStatusCard(
+        badgeText: String,
+        titleText: String,
+        subtitleText: String,
+        accentHex: String
+    ) {
+        if (!::floatingView.isInitialized) return
+        floatingView.visibility = View.VISIBLE
+        floatingView.findViewById<ImageButton>(R.id.btnCollapsedBubble)?.visibility = View.GONE
+        floatingView.findViewById<LinearLayout>(R.id.expandedContainer)?.visibility = View.VISIBLE
+
+        val card = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer) ?: return
+        val dot = floatingView.findViewById<View>(R.id.voiceCardColorDot)
+        val badge = floatingView.findViewById<TextView>(R.id.voiceCardBadge)
+        val title = floatingView.findViewById<TextView>(R.id.voiceCardTitle)
+        val subtitle = floatingView.findViewById<TextView>(R.id.voiceCardSubtitle)
+        val peersContainer = floatingView.findViewById<LinearLayout>(R.id.voicePeersListContainer)
+        val decisionRow = floatingView.findViewById<LinearLayout>(R.id.voiceDecisionRow)
+        val activeRow = floatingView.findViewById<LinearLayout>(R.id.voiceActiveControlsRow)
+        val btnReject = floatingView.findViewById<Button>(R.id.btnVoiceReject)
+        val btnAccept = floatingView.findViewById<Button>(R.id.btnVoiceAccept)
+
+        val color = Color.parseColor(accentHex)
+        dot?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+        }
+        badge?.text = badgeText
+        badge?.setTextColor(color)
+        title?.text = titleText
+        subtitle?.text = subtitleText
+        peersContainer?.removeAllViews()
+
+        btnReject?.text = "Cerrar"
+        btnAccept?.visibility = View.GONE
+        decisionRow?.visibility = View.VISIBLE
+        activeRow?.visibility = View.GONE
+        card.visibility = View.VISIBLE
     }
 
     private fun colorHexForVoiceCard(colorCode: String): Pair<String, String> = when (colorCode.lowercase()) {
@@ -2528,6 +2616,8 @@ class CaptureService : Service() {
         subtitle?.text = "Misma partida confirmada (≥90%) • Elige si conectarte"
 
         renderVoicePeersList(inActiveCall = false)
+        floatingView.findViewById<Button>(R.id.btnVoiceReject)?.text = "Rechazar"
+        floatingView.findViewById<Button>(R.id.btnVoiceAccept)?.visibility = View.VISIBLE
         decisionRow?.visibility = View.VISIBLE
         activeRow?.visibility = View.GONE
         card.visibility = View.VISIBLE
