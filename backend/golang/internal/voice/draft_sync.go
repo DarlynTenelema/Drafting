@@ -11,7 +11,7 @@ import (
 
 const (
 	DraftSyncTTL       = 4 * time.Minute
-	MinDraftMatchRatio = 0.90 // >= 90% de similitud (tolera intercambio de rol/línea, exige nombres exactos)
+	MinDraftMatchRatio = 0.80 // >= 80% de similitud (4/5 nicknames exactos; tolera 1 fallo de OCR en nombres largos de 2 líneas)
 )
 
 // DraftRosterSlot representa un slot del draft aliado leído por visión local:
@@ -78,30 +78,25 @@ func BuildExactRosterSlots(slots []DraftRosterSlot, fallbackPlayers []string) []
 	out := make([]DraftRosterSlot, 0, 5)
 	seen := make(map[string]bool, 5)
 
-	add := func(rawNick, rawTag, rawRole, rawChamp string) {
-		nick, parsedTag := ParseExactNicknameAndTag(rawNick)
+	add := func(rawNick, rawRole, rawChamp string) {
+		nick := ExactWRName(rawNick)
 		if len([]rune(nick)) < 2 || seen[nick] {
 			return
-		}
-		tag := NormalizeWRTag(rawTag)
-		if tag == "" {
-			tag = parsedTag
 		}
 		seen[nick] = true
 		out = append(out, DraftRosterSlot{
 			Nickname: nick,
-			Tag:      tag,
 			Role:     NormalizeRoleLabel(rawRole),
 			Champion: strings.TrimSpace(rawChamp),
 		})
 	}
 
 	for _, s := range slots {
-		add(s.Nickname, s.Tag, s.Role, s.Champion)
+		add(s.Nickname, s.Role, s.Champion)
 	}
 	if len(out) == 0 {
 		for _, p := range fallbackPlayers {
-			add(p, "", "", "")
+			add(p, "", "")
 		}
 	}
 	return out
@@ -111,8 +106,9 @@ func BuildExactRosterSlots(slots []DraftRosterSlot, fallbackPlayers []string) []
 // basándose EXCLUSIVAMENTE en los nicknames exactos (sin depender de roles ni campeones,
 // ya que los jugadores pueden cambiar de línea o campeón durante el draft):
 // - Cada nickname debe coincidir de forma ESTRICTA (mayúsculas, minúsculas, números, espacios y símbolos).
-// - Si los 5 nicknames coinciden exactamente -> 1.00 (>= 0.90, MATCH).
-// - Si falta o difiere incluso 1 nickname (ej. "PoCHo" vs "pocho") -> <= 0.80 (< 0.90, NO MATCH).
+// - Si 5/5 nicknames coinciden exactamente -> 1.00 (>= 0.80, MATCH).
+// - Si 4/5 nicknames coinciden exactamente -> 0.80 (>= 0.80, MATCH; tolera 1 nombre largo partido en 2 líneas).
+// - Si difieren 2 o más nicknames (<= 3/5) -> <= 0.60 (< 0.80, NO MATCH).
 func ComputeRosterSimilarity(a, b []DraftRosterSlot) (ratio float64, matchedNicknames int) {
 	if len(a) < 2 || len(b) < 2 {
 		return 0, 0
@@ -125,12 +121,7 @@ func ComputeRosterSimilarity(a, b []DraftRosterSlot) (ratio float64, matchedNick
 
 	exactNicks := 0
 	for _, sa := range a {
-		sb, ok := mapB[sa.Nickname]
-		if !ok {
-			continue
-		}
-		// Si ambos incluyen #TAG, también deben coincidir
-		if sa.Tag != "" && sb.Tag != "" && sa.Tag != sb.Tag {
+		if _, ok := mapB[sa.Nickname]; !ok {
 			continue
 		}
 		exactNicks++
@@ -280,6 +271,72 @@ func (s *DraftSyncStore) SetPairDecision(roomID, fromUserID, targetUserID uuid.U
 		return true, false, entry.LiveKitRoomName, true
 	}
 	return false, false, entry.LiveKitRoomName, true
+}
+
+// IsSoleMember devuelve true si `userID` es actualmente el único miembro registrado en el lobby.
+// Evita que el Jugador A haga self-match si vuelve a tocar el botón de llamada antes de que B capture.
+func (s *DraftSyncStore) IsSoleMember(roomID, userID uuid.UUID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.lobbies[roomID]
+	if !ok {
+		return false
+	}
+	if len(entry.MemberIDs) != 1 {
+		return false
+	}
+	_, exists := entry.MemberIDs[userID]
+	return exists
+}
+
+// RefreshWaitingLobby actualiza los slots (campeones/roles más recientes) y renueva el TTL/CreatedAt
+// de un lobby donde el host volvió a capturar mientras esperaba a sus aliados.
+func (s *DraftSyncStore) RefreshWaitingLobby(roomID uuid.UUID, latestSlots []DraftRosterSlot, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.lobbies[roomID]
+	if !ok {
+		return
+	}
+	byNick := make(map[string]DraftRosterSlot, len(latestSlots))
+	for _, sl := range latestSlots {
+		byNick[sl.Nickname] = sl
+	}
+	entry.Slots = latestSlots
+	entry.SlotByNickname = byNick
+	entry.CreatedAt = now
+	entry.ExpiresAt = now.Add(DraftSyncTTL)
+}
+
+// EnsureLobbyForPairDecisions rehidrata en memoria un lobby existente en BD cuyo TTL expiró
+// (o tras reinicio del servidor) para que el consentimiento mutuo A <-> B nunca quede atascado.
+func (s *DraftSyncStore) EnsureLobbyForPairDecisions(roomID uuid.UUID, lkRoomName string, hostID uuid.UUID, memberIDs []uuid.UUID, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if entry, ok := s.lobbies[roomID]; ok {
+		entry.ExpiresAt = now.Add(DraftSyncTTL)
+		return
+	}
+	members := make(map[uuid.UUID]struct{}, len(memberIDs)+1)
+	if hostID != uuid.Nil {
+		members[hostID] = struct{}{}
+	}
+	for _, id := range memberIDs {
+		if id != uuid.Nil {
+			members[id] = struct{}{}
+		}
+	}
+	s.lobbies[roomID] = &DraftLobbyEntry{
+		RoomID:          roomID,
+		LiveKitRoomName: lkRoomName,
+		HostUserID:      hostID,
+		SlotByNickname:  make(map[string]DraftRosterSlot),
+		MemberIDs:       members,
+		NotifiedUserIDs: make(map[uuid.UUID]struct{}),
+		PairDecisions:   make(map[uuid.UUID]map[uuid.UUID]string),
+		CreatedAt:       now,
+		ExpiresAt:       now.Add(DraftSyncTTL),
+	}
 }
 
 // AddMember añade un jugador sincronizado (B, C, D o E), actualiza campeones/roles más recientes

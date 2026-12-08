@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'native_service.dart';
+import 'voice_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -41,15 +42,26 @@ class PushNotificationService {
 
   static const String topicLiveEvents = 'live_events';
   static const String topicAllUsers = 'all_users';
+  static const String topicIosLaunch = 'ios_launch_campaign';
 
   bool _initialized = false;
   bool _pendingOpenVoiceHub = false;
   VoidCallback? _onOpenVoiceHub;
+  bool _pendingOpenIosLaunch = false;
+  VoidCallback? _onOpenIosLaunch;
 
   void setVoiceHubHandler(VoidCallback handler) {
     _onOpenVoiceHub = handler;
     if (_pendingOpenVoiceHub) {
       _pendingOpenVoiceHub = false;
+      handler();
+    }
+  }
+
+  void setIosLaunchHandler(VoidCallback handler) {
+    _onOpenIosLaunch = handler;
+    if (_pendingOpenIosLaunch) {
+      _pendingOpenIosLaunch = false;
       handler();
     }
   }
@@ -100,6 +112,12 @@ class PushNotificationService {
         await _subscribeToTopicsSilently();
       }
 
+      // Sincronizar token FCM inicial y mantenerlo actualizado cuando Firebase lo rote
+      unawaited(VoiceService.instance.syncFcmTokenSilently());
+      FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+        unawaited(VoiceService.instance.syncFcmTokenSilently(token: newToken));
+      });
+
       _initialized = true;
     } catch (e) {
       debugPrint('⚠️ PushNotificationService initialize: $e');
@@ -117,6 +135,14 @@ class PushNotificationService {
       }
       return;
     }
+    if (msgType == 'ios_launch_campaign') {
+      if (_onOpenIosLaunch != null) {
+        _onOpenIosLaunch!.call();
+      } else {
+        _pendingOpenIosLaunch = true;
+      }
+      return;
+    }
     final actionUrl = (data['action_url'] ?? data['url'] ?? '').toString().trim();
     if (actionUrl.isNotEmpty) {
       NativeService.openExternalUrl(actionUrl);
@@ -127,6 +153,17 @@ class PushNotificationService {
     try {
       await FirebaseMessaging.instance.subscribeToTopic(topicLiveEvents);
       await FirebaseMessaging.instance.subscribeToTopic(topicAllUsers);
+      final prefs = await SharedPreferences.getInstance();
+      final hasDonated = prefs.getBool('has_donated_ios_launch') ?? false;
+      if (!hasDonated) {
+        await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> unsubscribeFromIosLaunchCampaign() async {
+    try {
+      await FirebaseMessaging.instance.unsubscribeFromTopic(topicIosLaunch);
     } catch (_) {}
   }
 
@@ -152,6 +189,10 @@ class PushNotificationService {
       await FirebaseMessaging.instance.subscribeToTopic(topicAllUsers);
 
       final prefs = await SharedPreferences.getInstance();
+      final hasDonated = prefs.getBool('has_donated_ios_launch') ?? false;
+      if (!hasDonated) {
+        await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
+      }
       await prefs.setBool('notifications_push_enabled', true);
       await prefs.setBool('has_shown_events_notif_modal', true);
 

@@ -198,6 +198,84 @@ func SendLiveStreamPush(title, body, actionURL, platform string, isLive bool) er
 	return nil
 }
 
+// SendIosLaunchCampaignPush envía una notificación push de campaña "Salida a iOS"
+// únicamente al tópico 'ios_launch_campaign' (usuarios que aún no han donado).
+func SendIosLaunchCampaignPush(title, body string) error {
+	go func() {
+		if err := initFCMClient(); err != nil {
+			slog.Warn("FCM SendIosLaunchCampaignPush omitido: credenciales pendientes", "error", err)
+			return
+		}
+
+		if fcmClient == nil || fcmProjectID == "" {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		if title == "" {
+			title = "🚀 Ayúdanos a llevar Drafting a iOS"
+		}
+		if body == "" {
+			body = "Apoya con solo $0.99 y llévate 2 meses gratis (Enero y Febrero) + Aro Azul Brillante al instante."
+		}
+
+		payload := fcmPayload{
+			Message: fcmMessage{
+				Topic: "ios_launch_campaign",
+				Notification: &fcmNotification{
+					Title: title,
+					Body:  body,
+				},
+				Data: map[string]string{
+					"type":  "ios_launch_campaign",
+					"title": title,
+					"body":  body,
+				},
+				Android: &fcmAndroid{
+					Priority: "HIGH",
+					Notification: &fcmAndroidNotification{
+						ChannelID:            "DraftingLiveEventsChannel",
+						DefaultSound:         true,
+						NotificationPriority: "PRIORITY_MAX",
+					},
+				},
+			},
+		}
+
+		bodyBytes, err := json.Marshal(payload)
+		if err != nil {
+			slog.Error("Error codificando payload FCM (ios_launch)", "error", err)
+			return
+		}
+
+		url := fmt.Sprintf("https://fcm.googleapis.com/v1/projects/%s/messages:send", fcmProjectID)
+		req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(bodyBytes))
+		if err != nil {
+			slog.Error("Error creando solicitud HTTP FCM (ios_launch)", "error", err)
+			return
+		}
+		req.Header.Set("Content-Type", "application/json; UTF-8")
+
+		resp, err := fcmClient.Do(req)
+		if err != nil {
+			slog.Error("Error enviando push Salida a iOS a Firebase FCM", "error", err)
+			return
+		}
+		defer resp.Body.Close()
+
+		respBytes, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			slog.Info("🚀 Push Salida a iOS enviada vía FCM", "topic", "ios_launch_campaign", "status", resp.Status, "response", string(respBytes))
+		} else {
+			slog.Error("Error devuelto por Firebase FCM (ios_launch)", "status", resp.Status, "body", string(respBytes))
+		}
+	}()
+
+	return nil
+}
+
 // SendVoiceInvitePush envía una notificación push de alta prioridad a un dispositivo específico
 // cuando un compañero de draft lo invita a una llamada de voz y no tiene el WebSocket abierto.
 func SendVoiceInvitePush(deviceToken, roomID, hostNickname, hostCardColor string) {

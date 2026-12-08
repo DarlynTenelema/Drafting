@@ -222,3 +222,58 @@ class VoiceDraftSyncResult {
     );
   }
 }
+
+class VoicePendingPing {
+  final String roomId;
+  final VoicePeerCard host;
+
+  const VoicePendingPing({
+    required this.roomId,
+    required this.host,
+  });
+
+  factory VoicePendingPing.fromJson(Map<String, dynamic> json) {
+    final hostMap = (json['host'] is Map<String, dynamic>)
+        ? json['host'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    return VoicePendingPing(
+      roomId: (json['room_id'] ?? '').toString(),
+      host: VoicePeerCard.fromJson(hostMap),
+    );
+  }
+}
+
+class VoicePairDecisionResult {
+  final bool ok;
+  final String status; // 'connected' | 'waiting_peer' | 'rejected'
+  final bool mutualAccepted;
+  final bool rejected;
+  final String roomId;
+  final String livekitUrl;
+  final String livekitToken;
+  final bool livekitConfigured;
+
+  const VoicePairDecisionResult({
+    required this.ok,
+    required this.status,
+    required this.mutualAccepted,
+    required this.rejected,
+    required this.roomId,
+    required this.livekitUrl,
+    required this.livekitToken,
+    required this.livekitConfigured,
+  });
+
+  factory VoicePairDecisionResult.fromJson(Map<String, dynamic> json, {String fallbackRoomId = ''}) {
+    return VoicePairDecisionResult(
+      ok: json['ok'] == true,
+      status: (json['status'] ?? 'waiting_peer').toString(),
+      mutualAccepted: json['mutual_accepted'] == true,
+      rejected: json['rejected'] == true,
+      roomId: (json['room_id'] ?? fallbackRoomId).toString(),
+      livekitUrl: (json['livekit_url'] ?? '').toString(),
+      livekitToken: (json['livekit_token'] ?? '').toString(),
+      livekitConfigured: json['livekit_configured'] == true,
+    );
+  }
+}

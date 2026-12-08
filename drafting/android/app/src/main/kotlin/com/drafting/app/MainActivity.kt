@@ -21,6 +21,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Notification
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
@@ -39,6 +42,12 @@ class MainActivity : FlutterActivity() {
     private val REQUEST_CODE_IN_APP_UPDATE = 1003
 
     private var appUpdateManager: AppUpdateManager? = null
+    private var guideTts: TextToSpeech? = null
+    private var isGuideTtsReady: Boolean = false
+    private var pendingGuideSpeakText: String? = null
+    private var pendingGuideSpeakLang: String = "es"
+    private var pendingGuideSpeakRate: Float = 1.05f
+    private var pendingGuideUtteranceId: String = "guide_narration"
 
     private val installStateListener = InstallStateUpdatedListener { state ->
         try {
@@ -132,6 +141,10 @@ class MainActivity : FlutterActivity() {
             appUpdateManager?.registerListener(installStateListener)
         } catch (_: Exception) {}
 
+        try {
+            VoiceHeadsUpNotifier.ensureChannel(applicationContext)
+        } catch (_: Exception) {}
+
         if (intent?.getBooleanExtra("open_voice_hub", false) == true) {
             pendingOpenVoiceHub = true
         }
@@ -198,6 +211,12 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {}
         try {
             appUpdateManager?.unregisterListener(installStateListener)
+        } catch (_: Exception) {}
+        try {
+            LocalVoiceEngine.stop()
+            guideTts?.stop()
+            guideTts?.shutdown()
+            guideTts = null
         } catch (_: Exception) {}
         super.onDestroy()
     }
@@ -526,13 +545,17 @@ class MainActivity : FlutterActivity() {
                 val roomId = call.argument<String>("roomId") ?: ""
                 val baseUrl = call.argument<String>("baseUrl") ?: BuildConfig.BASE_URL
                 val sessionToken = call.argument<String>("sessionToken") ?: ""
+                val requireMutualAllow = call.argument<Boolean>("requireMutualAllow") ?: false
+                val initialAllowedPeerId = call.argument<String>("initialAllowedPeerId")
                 VoiceCallManager.connect(
                     context = applicationContext,
                     livekitUrl = lkUrl,
                     livekitToken = lkToken,
                     roomId = roomId,
                     baseUrl = baseUrl,
-                    sessionToken = sessionToken
+                    sessionToken = sessionToken,
+                    requireMutualAllow = requireMutualAllow,
+                    initialAllowedPeerId = initialAllowedPeerId
                 ) { ok, msg ->
                     runOnUiThread {
                         result.success(mapOf("ok" to ok, "message" to msg))
@@ -730,8 +753,189 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+            } else if (call.method == "speakLocalText") {
+                val text = call.argument<String>("text") ?: ""
+                val lang = (call.argument<String>("language") ?: "es").lowercase().take(2)
+                val rate = (call.argument<Double>("speechRate") ?: 1.05).toFloat().coerceIn(0.6f, 1.8f)
+                val utteranceId = call.argument<String>("utteranceId") ?: "guide_narration"
+                speakLocalGuideText(text, lang, rate, utteranceId)
+                result.success(true)
+            } else if (call.method == "stopLocalSpeech") {
+                stopLocalGuideSpeech()
+                result.success(true)
             } else {
                 result.notImplemented()
+            }
+        }
+    }
+
+    private fun stopLocalGuideSpeech() {
+        pendingGuideSpeakText = null
+        try {
+            LocalVoiceEngine.stop()
+        } catch (_: Exception) {}
+        try {
+            guideTts?.stop()
+        } catch (_: Exception) {}
+    }
+
+    private fun speakLocalGuideText(text: String, lang: String, rate: Float, utteranceId: String) {
+        val clean = text.replace("*", "").replace("#", "").replace(Regex("\\s+"), " ").trim()
+        if (clean.isEmpty()) return
+
+        stopLocalGuideSpeech()
+
+        // Prioridad 1: Voz neuronal local (Piper / VITS vía Sherpa-ONNX si está instalada)
+        if (LocalVoiceEngine.isReady(applicationContext)) {
+            val started = LocalVoiceEngine.speak(
+                context = applicationContext,
+                text = clean,
+                speed = rate,
+                onStart = {
+                    runOnUiThread {
+                        eventSink?.success(
+                            mapOf(
+                                "status" to "GUIDE_TTS_START",
+                                "code" to 230,
+                                "utteranceId" to utteranceId
+                            )
+                        )
+                    }
+                },
+                onComplete = {
+                    runOnUiThread {
+                        eventSink?.success(
+                            mapOf(
+                                "status" to "GUIDE_TTS_DONE",
+                                "code" to 231,
+                                "utteranceId" to utteranceId
+                            )
+                        )
+                    }
+                }
+            )
+            if (started) return
+        }
+
+        // Prioridad 2: Motor TTS local integrado en Android (100% offline, sin red)
+        if (guideTts == null) {
+            pendingGuideSpeakText = clean
+            pendingGuideSpeakLang = lang
+            pendingGuideSpeakRate = rate
+            pendingGuideUtteranceId = utteranceId
+            guideTts = TextToSpeech(applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    isGuideTtsReady = true
+                    guideTts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) {
+                            runOnUiThread {
+                                eventSink?.success(
+                                    mapOf(
+                                        "status" to "GUIDE_TTS_START",
+                                        "code" to 230,
+                                        "utteranceId" to (id ?: utteranceId)
+                                    )
+                                )
+                            }
+                        }
+
+                        override fun onDone(id: String?) {
+                            runOnUiThread {
+                                eventSink?.success(
+                                    mapOf(
+                                        "status" to "GUIDE_TTS_DONE",
+                                        "code" to 231,
+                                        "utteranceId" to (id ?: utteranceId)
+                                    )
+                                )
+                            }
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(id: String?) {
+                            runOnUiThread {
+                                eventSink?.success(
+                                    mapOf(
+                                        "status" to "GUIDE_TTS_ERROR",
+                                        "code" to 232,
+                                        "utteranceId" to (id ?: utteranceId)
+                                    )
+                                )
+                            }
+                        }
+                    })
+                    val queued = pendingGuideSpeakText
+                    pendingGuideSpeakText = null
+                    if (!queued.isNullOrBlank()) {
+                        dispatchAndroidTts(queued, pendingGuideSpeakLang, pendingGuideSpeakRate, pendingGuideUtteranceId)
+                    }
+                } else {
+                    isGuideTtsReady = false
+                    runOnUiThread {
+                        eventSink?.success(
+                            mapOf(
+                                "status" to "GUIDE_TTS_ERROR",
+                                "code" to 232,
+                                "utteranceId" to utteranceId
+                            )
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        if (!isGuideTtsReady) {
+            pendingGuideSpeakText = clean
+            pendingGuideSpeakLang = lang
+            pendingGuideSpeakRate = rate
+            pendingGuideUtteranceId = utteranceId
+            return
+        }
+
+        dispatchAndroidTts(clean, lang, rate, utteranceId)
+    }
+
+    private fun dispatchAndroidTts(text: String, lang: String, rate: Float, utteranceId: String) {
+        val tts = guideTts ?: return
+        val locale = when (lang) {
+            "pt" -> Locale("pt", "BR")
+            "en" -> Locale.US
+            "fr" -> Locale.FRANCE
+            else -> Locale("es", "ES")
+        }
+        try {
+            tts.language = locale
+            tts.setSpeechRate(rate)
+            tts.setPitch(1.0f)
+        } catch (_: Exception) {}
+
+        val params = Bundle()
+        val maxChunk = 3400
+        if (text.length <= maxChunk) {
+            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+        } else {
+            val sentences = text.split(Regex("(?<=[.!?])\\s+"))
+            val chunks = mutableListOf<String>()
+            val current = StringBuilder()
+            for (s in sentences) {
+                if (current.length + s.length + 1 > maxChunk && current.isNotEmpty()) {
+                    chunks.add(current.toString().trim())
+                    current.clear()
+                }
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(s)
+            }
+            if (current.isNotEmpty()) chunks.add(current.toString().trim())
+
+            for ((idx, chunk) in chunks.withIndex()) {
+                val isLast = idx == chunks.lastIndex
+                val chunkId = if (isLast) utteranceId else "${utteranceId}_part_$idx"
+                val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                val p = Bundle()
+                p.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, chunkId)
+                tts.speak(chunk, mode, p, chunkId)
             }
         }
     }

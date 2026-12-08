@@ -244,6 +244,7 @@ func GetTriviaStatus(w http.ResponseWriter, r *http.Request) {
 		"next_recharge_seconds": nextRechargeSecs,
 		"recharge_hours":        rechargeHours,
 		"has_active_pass":       hasPass,
+		"unlimited_trivia":      hasPass,
 		"categories":            progressList,
 	})
 }
@@ -426,11 +427,8 @@ func SubmitTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 	hasPass := user.HasActivePass(now)
 	rechargeHours := int(user.TriviaRechargeDuration(now).Hours())
 	nextRechargeSecs := ensureDailyTriviaRecharge(user)
-	if user.TriviaLives <= 0 {
-		noLivesMsg := "Te quedaste sin tus 3 vidas. Debes esperar 24 horas para recargarlas, o activar Drafting Pass ($0.99/mes o $9.99/año) para reducir la espera a solo 3 horas."
-		if hasPass {
-			noLivesMsg = "Te quedaste sin tus 3 vidas. Gracias a tu Drafting Pass, se recargarán en solo 3 horas."
-		}
+	if !hasPass && user.TriviaLives <= 0 {
+		noLivesMsg := "Te quedaste sin tus 3 vidas. Debes esperar 24 horas para recargarlas, o activar Drafting Pass para jugar Trivia ilimitado sin tiempo de espera."
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -441,6 +439,7 @@ func SubmitTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 			"next_recharge_seconds": nextRechargeSecs,
 			"recharge_hours":        rechargeHours,
 			"has_active_pass":       hasPass,
+			"unlimited_trivia":      false,
 		})
 		return
 	}
@@ -524,15 +523,17 @@ func SubmitTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 		database.DB.Save(&progress)
 	}
 
-	// 5. Aplicar lógica de vidas: si falló, descontar 1 vida
+	// 5. Aplicar lógica de vidas: si falló y es usuario gratuito, descontar 1 vida (usuarios de pago tienen uso ilimitado)
 	feedbackMsg := "¡Excelente! Respuesta correcta."
 	if !isCorrect {
-		user.ConsumeTriviaLife()
-		database.DB.Model(user).Updates(map[string]interface{}{
-			"trivia_lives":            user.TriviaLives,
-			"trivia_last_recharge_at": user.TriviaLastRechargeAt,
-		})
-		_, nextRechargeSecs = user.ApplyDailyTriviaRecharge(time.Now().UTC())
+		if !hasPass {
+			user.ConsumeTriviaLife()
+			database.DB.Model(user).Updates(map[string]interface{}{
+				"trivia_lives":            user.TriviaLives,
+				"trivia_last_recharge_at": user.TriviaLastRechargeAt,
+			})
+			_, nextRechargeSecs = user.ApplyDailyTriviaRecharge(time.Now().UTC())
+		}
 		feedbackMsg = fmt.Sprintf("Incorrecto. La respuesta correcta era: %s", cleanCorrectAns)
 	}
 
@@ -547,6 +548,7 @@ func SubmitTriviaAnswer(w http.ResponseWriter, r *http.Request) {
 		"next_recharge_seconds": nextRechargeSecs,
 		"recharge_hours":        rechargeHours,
 		"has_active_pass":       hasPass,
+		"unlimited_trivia":      hasPass,
 	})
 }
 

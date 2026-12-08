@@ -159,6 +159,7 @@ func main() {
 			r.Get("/donations/ranking", handlers.GetDonationsRanking)
 			r.Post("/donations/contribute", handlers.ContributeDonation)
 			r.Put("/donations/profile", handlers.UpdateDonorProfile)
+			r.Post("/donations/ios-launch/push", handlers.SendIosLaunchPushCampaign)
 
 			// Exclusive Admin Control Panel for Events & Live Alerts (0805409802d@gmail.com only)
 			r.Post("/events/manage", handlers.ManageEventsHub)

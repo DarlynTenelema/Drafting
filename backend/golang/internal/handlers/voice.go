@@ -157,13 +157,6 @@ func UpdateVoiceProfile(w http.ResponseWriter, r *http.Request) {
 
 	if req.WRNickname != nil {
 		rawNick := voice.ExactWRName(*req.WRNickname)
-		// Permitir que el usuario envíe "Nick#TAG" en un solo campo preservando mayúsculas/símbolos exactos
-		if strings.Contains(rawNick, "#") && (req.WRTag == nil || strings.TrimSpace(*req.WRTag) == "") {
-			exactNick, tag := voice.ParseExactNicknameAndTag(rawNick)
-			rawNick = exactNick
-			updates["wr_tag"] = tag
-			user.WRTag = tag
-		}
 		if len(rawNick) > 64 {
 			http.Error(w, "El nickname de Wild Rift no puede superar 64 caracteres", http.StatusBadRequest)
 			return
@@ -294,18 +287,17 @@ func MatchDraftPlayers(w http.ResponseWriter, r *http.Request) {
 	type parsedQuery struct {
 		raw       string
 		nickExact string
-		tagNorm   string
 	}
 	queries := make([]parsedQuery, 0, len(req.Players))
 	exactKeys := make([]string, 0, len(req.Players))
 	seenExact := map[string]bool{}
 
 	for _, raw := range req.Players {
-		nickExact, tagNorm := voice.ParseExactNicknameAndTag(raw)
+		nickExact := voice.ExactWRName(raw)
 		if nickExact == "" {
 			continue
 		}
-		queries = append(queries, parsedQuery{raw: raw, nickExact: nickExact, tagNorm: tagNorm})
+		queries = append(queries, parsedQuery{raw: raw, nickExact: nickExact})
 		if !seenExact[nickExact] {
 			seenExact[nickExact] = true
 			exactKeys = append(exactKeys, nickExact)
@@ -357,10 +349,6 @@ func MatchDraftPlayers(w http.ResponseWriter, r *http.Request) {
 			matchedByNick := c.WRNickname != "" && c.WRNickname == q.nickExact
 			matchedByAlias := c.WRAlias != "" && c.WRAlias == q.nickExact
 			if !matchedByNick && !matchedByAlias {
-				continue
-			}
-			// Si el usuario proporcionó #TAG exacto, exigir coincidencia de tag
-			if q.tagNorm != "" && c.WRTag != "" && !strings.EqualFold(c.WRTag, q.tagNorm) {
 				continue
 			}
 
@@ -446,114 +434,127 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 	}
 	userCard := userSummary.CardColor
 
-	// 1. Verificar si ya existe un lobby activo con coincidencia >= 90% (nombres exactos + roles)
+	// 1. Verificar si ya existe un lobby activo con coincidencia >= 80% (nombres exactos)
+	var reuseWaitingRoom *models.VoiceRoom
 	if existing, overlap, matchRatio := voice.DraftSync.FindMatchingLobby(rosterSlots, now); existing != nil {
 		var room models.VoiceRoom
 		if err := db.First(&room, "id = ?", existing.RoomID).Error; err == nil && room.Status != models.VoiceRoomStatusClosed {
-			// Verificar que no haya bloqueo mutuo con el host
-			var blockCount int64
-			db.Model(&models.UserBlock{}).Where(
-				"(blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
-				user.ID, room.HostUserID, room.HostUserID, user.ID,
-			).Count(&blockCount)
+			// Si el propio Jugador A vuelve a capturar mientras sigue esperando solo,
+			// NO hacer self-match ni marcar la sala como activa: reutilizar su lobby y re-notificar aliados.
+			if voice.DraftSync.IsSoleMember(room.ID, user.ID) {
+				reuseWaitingRoom = &room
+				voice.DraftSync.RefreshWaitingLobby(room.ID, rosterSlots, now)
+			} else {
+				// Verificar que no haya bloqueo mutuo con el host
+				var blockCount int64
+				db.Model(&models.UserBlock{}).Where(
+					"(blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
+					user.ID, room.HostUserID, room.HostUserID, user.ID,
+				).Count(&blockCount)
 
-			if blockCount == 0 {
-				// Unir (o actualizar) participante en la sala
-				part := models.VoiceRoomParticipant{
-					ID:        uuid.New(),
-					RoomID:    room.ID,
-					UserID:    user.ID,
-					Status:    models.VoiceParticipantJoined,
-					JoinedAt:  &now,
-					CreatedAt: now,
-					UpdatedAt: now,
-				}
-				db.Clauses(clause.OnConflict{
-					Columns:   []clause.Column{{Name: "room_id"}, {Name: "user_id"}},
-					DoUpdates: clause.AssignmentColumns([]string{"status", "joined_at", "updated_at"}),
-				}).Create(&part)
+				if blockCount == 0 {
+					// Unir (o actualizar) participante en la sala
+					part := models.VoiceRoomParticipant{
+						ID:        uuid.New(),
+						RoomID:    room.ID,
+						UserID:    user.ID,
+						Status:    models.VoiceParticipantJoined,
+						JoinedAt:  &now,
+						CreatedAt: now,
+						UpdatedAt: now,
+					}
+					db.Clauses(clause.OnConflict{
+						Columns:   []clause.Column{{Name: "room_id"}, {Name: "user_id"}},
+						DoUpdates: clause.AssignmentColumns([]string{"status", "joined_at", "updated_at"}),
+					}).Create(&part)
 
-				if room.Status == models.VoiceRoomStatusPending {
-					db.Model(&room).Updates(map[string]any{
-						"status":     models.VoiceRoomStatusActive,
-						"started_at": &now,
-						"updated_at": now,
+					if room.Status == models.VoiceRoomStatusPending {
+						db.Model(&room).Updates(map[string]any{
+							"status":     models.VoiceRoomStatusActive,
+							"started_at": &now,
+							"updated_at": now,
+						})
+					}
+
+					memberIDs, slotSnapshot := voice.DraftSync.AddMember(room.ID, user.ID, rosterSlots, now)
+					lkToken, lkURL, lkConfigured, err := voice.GenerateLiveKitToken(room.LiveKitRoomName, user.ID.String(), displayName, 2*time.Hour)
+					if err != nil {
+						http.Error(w, "Error generando token de voz", http.StatusInternalServerError)
+						return
+					}
+
+					mySlotInfo := slotSnapshot[user.WRNickname]
+
+					// Notificar a los demás compañeros sincronizados con tarjeta completa (campeón, rol, color, puntos)
+					others := make([]uuid.UUID, 0, len(memberIDs))
+					for _, id := range memberIDs {
+						if id != user.ID {
+							others = append(others, id)
+						}
+					}
+					voice.Hub.BroadcastToUsers(others, "voice_participant_joined", map[string]any{
+						"room_id":      room.ID,
+						"user_id":      user.ID,
+						"wr_nickname":  displayName,
+						"profile_pic":  user.ProfilePic,
+						"card_color":   userCard,
+						"voice_points": userSummary.VoicePoints,
+						"champion":     mySlotInfo.Champion,
+						"role":         mySlotInfo.Role,
+						"synced":       true,
 					})
-				}
 
-				memberIDs, slotSnapshot := voice.DraftSync.AddMember(room.ID, user.ID, rosterSlots, now)
-				lkToken, lkURL, lkConfigured, err := voice.GenerateLiveKitToken(room.LiveKitRoomName, user.ID.String(), displayName, 2*time.Hour)
-				if err != nil {
-					http.Error(w, "Error generando token de voz", http.StatusInternalServerError)
+					// Devolver tarjetas completas de los compañeros sincronizados (excluyendo al propio usuario)
+					var peerUsers []models.User
+					if len(others) > 0 {
+						db.Where("id IN ?", others).Find(&peerUsers)
+					}
+					peers := make([]map[string]any, 0, len(peerUsers))
+					for _, p := range peerUsers {
+						if p.ID == user.ID {
+							continue
+						}
+						pSum, _ := syncUserPointsAndReputation(db, p.ID)
+						sInfo := slotSnapshot[p.WRNickname]
+						pNick := p.WRNickname
+						if pNick == "" {
+							pNick = p.Username
+						}
+						if pNick == "" {
+							pNick = "Aliado"
+						}
+						peers = append(peers, map[string]any{
+							"user_id":      p.ID,
+							"wr_nickname":  pNick,
+							"card_color":   pSum.CardColor,
+							"voice_points": pSum.VoicePoints,
+							"champion":     sInfo.Champion,
+							"role":         sInfo.Role,
+							"profile_pic":  p.ProfilePic,
+						})
+					}
+
+					writeJSON(w, http.StatusOK, map[string]any{
+						"synced":             true,
+						"waiting":            false,
+						"matched_names":      overlap,
+						"match_ratio":        matchRatio,
+						"detected_players":   detectedNames,
+						"room_id":            room.ID,
+						"livekit_room_name":  room.LiveKitRoomName,
+						"livekit_url":        lkURL,
+						"livekit_token":      lkToken,
+						"livekit_configured": lkConfigured,
+						"participants":       peers,
+					})
 					return
 				}
-
-				mySlotInfo := slotSnapshot[user.WRNickname]
-
-				// Notificar a los demás compañeros sincronizados con tarjeta completa (campeón, rol, color, puntos)
-				others := make([]uuid.UUID, 0, len(memberIDs))
-				for _, id := range memberIDs {
-					if id != user.ID {
-						others = append(others, id)
-					}
-				}
-				voice.Hub.BroadcastToUsers(others, "voice_participant_joined", map[string]any{
-					"room_id":      room.ID,
-					"user_id":      user.ID,
-					"wr_nickname":  displayName,
-					"wr_tag":       user.WRTag,
-					"profile_pic":  user.ProfilePic,
-					"card_color":   userCard,
-					"voice_points": userSummary.VoicePoints,
-					"champion":     mySlotInfo.Champion,
-					"role":         mySlotInfo.Role,
-					"synced":       true,
-				})
-
-				// Devolver tarjetas completas de los compañeros sincronizados (excluyendo al propio usuario)
-				var peerUsers []models.User
-				if len(others) > 0 {
-					db.Where("id IN ?", others).Find(&peerUsers)
-				}
-				peers := make([]map[string]any, 0, len(peerUsers))
-				for _, p := range peerUsers {
-					if p.ID == user.ID {
-						continue
-					}
-					pSum, _ := syncUserPointsAndReputation(db, p.ID)
-					sInfo := slotSnapshot[p.WRNickname]
-					peers = append(peers, map[string]any{
-						"user_id":      p.ID,
-						"wr_nickname":  p.WRNickname,
-						"wr_tag":       p.WRTag,
-						"card_color":   pSum.CardColor,
-						"voice_points": pSum.VoicePoints,
-						"champion":     sInfo.Champion,
-						"role":         sInfo.Role,
-						"profile_pic":  p.ProfilePic,
-					})
-				}
-
-				writeJSON(w, http.StatusOK, map[string]any{
-					"synced":             true,
-					"waiting":            false,
-					"matched_names":      overlap,
-					"match_ratio":        matchRatio,
-					"detected_players":   detectedNames,
-					"room_id":            room.ID,
-					"livekit_room_name":  room.LiveKitRoomName,
-					"livekit_url":        lkURL,
-					"livekit_token":      lkToken,
-					"livekit_configured": lkConfigured,
-					"participants":       peers,
-				})
-				return
 			}
 		}
 	}
 
-	// 2. No había lobby previo -> Este jugador (Jugador A) crea el lobby en espera
-	//    y busca en BD usuarios con nombre EXACTAMENTE igual (mayúsculas, minúsculas, símbolos y números).
+	// 2. No había lobby previo (o Jugador A volvió a capturar mientras esperaba solo) ->
+	//    Crear o reutilizar lobby en espera y buscar usuarios con nombre EXACTAMENTE igual.
 	exactKeys := make([]string, 0, len(rosterSlots))
 	slotByNick := make(map[string]voice.DraftRosterSlot, len(rosterSlots))
 	for _, sl := range rosterSlots {
@@ -584,34 +585,40 @@ func SyncDraftVoiceLobby(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	roomID := uuid.New()
-	lkRoomName := fmt.Sprintf("wr_%s", strings.ReplaceAll(roomID.String(), "-", "")[:16])
-	room := models.VoiceRoom{
-		ID:              roomID,
-		LiveKitRoomName: lkRoomName,
-		HostUserID:      user.ID,
-		Status:          models.VoiceRoomStatusPending,
-		MaxParticipants: voiceMaxParticipants,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}
-	if err := db.Create(&room).Error; err != nil {
-		slog.Error("Error creando lobby de sincronización de voz", "user_id", user.ID, "error", err)
-		http.Error(w, fmt.Sprintf("Error creando lobby de sincronización: %v", err), http.StatusInternalServerError)
-		return
-	}
+	var room models.VoiceRoom
+	if reuseWaitingRoom != nil {
+		room = *reuseWaitingRoom
+	} else {
+		roomID := uuid.New()
+		lkRoomName := fmt.Sprintf("wr_%s", strings.ReplaceAll(roomID.String(), "-", "")[:16])
+		room = models.VoiceRoom{
+			ID:              roomID,
+			LiveKitRoomName: lkRoomName,
+			HostUserID:      user.ID,
+			Status:          models.VoiceRoomStatusPending,
+			MaxParticipants: voiceMaxParticipants,
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		}
+		if err := db.Create(&room).Error; err != nil {
+			slog.Error("Error creando lobby de sincronización de voz", "user_id", user.ID, "error", err)
+			http.Error(w, fmt.Sprintf("Error creando lobby de sincronización: %v", err), http.StatusInternalServerError)
+			return
+		}
 
-	_ = db.Create(&models.VoiceRoomParticipant{
-		ID:        uuid.New(),
-		RoomID:    room.ID,
-		UserID:    user.ID,
-		Status:    models.VoiceParticipantJoined,
-		JoinedAt:  &now,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}).Error
+		_ = db.Create(&models.VoiceRoomParticipant{
+			ID:        uuid.New(),
+			RoomID:    room.ID,
+			UserID:    user.ID,
+			Status:    models.VoiceParticipantJoined,
+			JoinedAt:  &now,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}).Error
 
-	voice.DraftSync.RegisterLobby(room.ID, lkRoomName, user.ID, rosterSlots, now)
+		voice.DraftSync.RegisterLobby(room.ID, room.LiveKitRoomName, user.ID, rosterSlots, now)
+	}
+	lkRoomName := room.LiveKitRoomName
 
 	lkToken, lkURL, lkConfigured, err := voice.GenerateLiveKitToken(lkRoomName, user.ID.String(), displayName, 2*time.Hour)
 	if err != nil {
@@ -731,13 +738,24 @@ func SubmitVoicePairDecision(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	mutualAccepted, rejected, lkRoomName, exists := voice.DraftSync.SetPairDecision(roomID, user.ID, req.TargetUserID, action, now)
 	if !exists {
+		db := database.GetDB()
 		var room models.VoiceRoom
-		if err := database.GetDB().First(&room, "id = ?", roomID).Error; err != nil {
+		if err := db.First(&room, "id = ?", roomID).Error; err != nil {
 			http.Error(w, "Lobby no encontrado o expirado", http.StatusNotFound)
 			return
 		}
-		lkRoomName = room.LiveKitRoomName
-		rejected = action == "reject"
+		if room.Status == models.VoiceRoomStatusClosed {
+			http.Error(w, "La sala de voz ya fue cerrada", http.StatusGone)
+			return
+		}
+		var parts []models.VoiceRoomParticipant
+		db.Where("room_id = ?", room.ID).Find(&parts)
+		memberIDs := make([]uuid.UUID, 0, len(parts))
+		for _, p := range parts {
+			memberIDs = append(memberIDs, p.UserID)
+		}
+		voice.DraftSync.EnsureLobbyForPairDecisions(room.ID, room.LiveKitRoomName, room.HostUserID, memberIDs, now)
+		mutualAccepted, rejected, lkRoomName, _ = voice.DraftSync.SetPairDecision(roomID, user.ID, req.TargetUserID, action, now)
 	}
 
 	displayName := user.WRNickname
@@ -1328,6 +1346,19 @@ func DisconnectVoicePeer(w http.ResponseWriter, r *http.Request) {
 		}
 		adjustUserVoicePoints(db, req.TargetUserID, -1)
 	}
+
+	// Marcar rechazo bidireccional en memoria y notificar al objetivo por WebSocket para cortar audio en ambos sentidos
+	voice.DraftSync.SetPairDecision(roomID, user.ID, req.TargetUserID, "reject", now)
+	displayName := user.WRNickname
+	if displayName == "" {
+		displayName = user.Username
+	}
+	voice.Hub.SendToUser(req.TargetUserID, "voice_pair_rejected", map[string]any{
+		"room_id":      roomID,
+		"peer_user_id": user.ID,
+		"wr_nickname":  displayName,
+		"reason":       "peer_disconnect",
+	})
 
 	targetSummary, _ := syncUserPointsAndReputation(db, req.TargetUserID)
 	writeJSON(w, http.StatusOK, map[string]any{

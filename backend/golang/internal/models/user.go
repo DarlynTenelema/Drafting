@@ -22,7 +22,7 @@ const (
 
 	TriviaDailyMaxLives        = 3
 	TriviaRechargeInterval     = 24 * time.Hour
-	TriviaPassRechargeInterval = 3 * time.Hour
+	TriviaPassRechargeInterval = 0
 
 	DraftingPassTrialDays = 30
 	PlanPassNone          = "none"
@@ -353,7 +353,7 @@ func (user *User) ResetDailyLimitsIfNewDay(today string) {
 }
 
 // TriviaRechargeDuration devuelve el intervalo de recarga de vidas de Trivia:
-// 3 horas para usuarios con Drafting Pass activo ($0.99/mes o $9.99/año) y 24 horas para cuentas gratuitas.
+// 0 (ilimitado sin espera) para usuarios con Drafting Pass activo y 24 horas para cuentas gratuitas.
 func (user *User) TriviaRechargeDuration(now time.Time) time.Duration {
 	if user.HasActivePass(now) {
 		return TriviaPassRechargeInterval
@@ -362,10 +362,17 @@ func (user *User) TriviaRechargeDuration(now time.Time) time.Duration {
 }
 
 // ApplyDailyTriviaRecharge recarga gratuitamente las vidas de Trivia a TriviaDailyMaxLives (3)
-// cada 24 horas (o cada 3 horas con Drafting Pass activo) si el usuario está por debajo del máximo.
+// cada 24 horas para cuentas gratuitas. Para usuarios de pago (Drafting Pass activo),
+// el uso de Trivia es ilimitado sin tiempo de espera.
 // Devuelve changed=true si modificó TriviaLives o TriviaLastRechargeAt, y los segundos faltantes.
 func (user *User) ApplyDailyTriviaRecharge(now time.Time) (bool, int64) {
 	nowUTC := now.UTC()
+	if user.HasActivePass(nowUTC) {
+		changed := user.TriviaLives != TriviaDailyMaxLives || user.TriviaLastRechargeAt != nil
+		user.TriviaLives = TriviaDailyMaxLives
+		user.TriviaLastRechargeAt = nil
+		return changed, 0
+	}
 	if user.TriviaLives > TriviaDailyMaxLives {
 		user.TriviaLives = TriviaDailyMaxLives
 		user.TriviaLastRechargeAt = nil
@@ -401,9 +408,13 @@ func (user *User) ApplyDailyTriviaRecharge(now time.Time) (bool, int64) {
 	return false, secs
 }
 
-// ConsumeTriviaLife descuenta 1 vida de trivia si el usuario tiene vidas disponibles
-// e inicia el temporizador de recarga (24h gratis / 3h con Drafting Pass) cuando baja del máximo.
+// ConsumeTriviaLife descuenta 1 vida de trivia a usuarios gratuitos si tienen vidas disponibles
+// e inicia el temporizador de recarga (24h) cuando bajan del máximo.
+// Para usuarios de pago (Drafting Pass activo), no descuenta vidas (uso ilimitado).
 func (user *User) ConsumeTriviaLife() bool {
+	if user.HasActivePass(time.Now().UTC()) {
+		return true
+	}
 	if user.TriviaLives <= 0 {
 		return false
 	}

@@ -106,7 +106,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             _triviaLives = (data['trivia_lives'] as num?)?.toInt() ?? 3;
             _maxDailyLives = (data['max_daily_lives'] as num?)?.toInt() ?? 3;
             _hasActivePass = data['has_active_pass'] == true;
-            _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? (_hasActivePass ? 3 : 24);
+            _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? (_hasActivePass ? 0 : 24);
           });
           _syncRechargeTimer(nextSecs);
         }
@@ -172,7 +172,7 @@ class _TriviaScreenState extends State<TriviaScreen>
   Future<void> _submitAnswer(String answer) async {
     if (_currentQuestion == null || _isSubmitting) return;
 
-    if (_triviaLives <= 0) {
+    if (!_hasActivePass && _triviaLives <= 0) {
       _showNoLivesDialog();
       return;
     }
@@ -225,7 +225,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             HapticFeedback.lightImpact();
           } else {
             HapticFeedback.heavyImpact();
-            if (_triviaLives <= 0) {
+            if (!_hasActivePass && _triviaLives <= 0) {
               Future.delayed(const Duration(milliseconds: 600), () {
                 if (mounted) _showNoLivesDialog();
               });
@@ -313,9 +313,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _hasActivePass
-                  ? 'Perdiste tus $_maxDailyLives vidas. Como miembro Drafting Pass, tus vidas se recargan cada 3 horas.'
-                  : 'Perdiste tus $_maxDailyLives vidas. Debes esperar 24 horas para recargarlas, o reducir la espera a solo 3 horas con Drafting Pass.',
+              'Perdiste tus $_maxDailyLives vidas. Debes esperar 24 horas para recargarlas, o activar Drafting Pass para jugar Trivia ilimitado sin tiempo de espera.',
               style: GoogleFonts.inter(color: Colors.white70, fontSize: 13.5, height: 1.4),
             ),
             const SizedBox(height: 14),
@@ -358,7 +356,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Drafting Pass (\$0.99/mes o \$9.99/año): reduce tu espera de 24h a solo 3 horas.',
+                        'Drafting Pass: juega Trivia ilimitado sin tiempo de espera.',
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -385,8 +383,8 @@ class _TriviaScreenState extends State<TriviaScreen>
                 Navigator.pop(ctx);
                 _openDraftingPassStore();
               },
-              icon: const Icon(Icons.bolt_rounded, size: 18),
-              label: const Text('Reducir a 3h', style: TextStyle(fontWeight: FontWeight.bold)),
+              icon: const Icon(Icons.all_inclusive_rounded, size: 18),
+              label: const Text('Jugar sin espera', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           TextButton(
             onPressed: () {
@@ -423,10 +421,16 @@ class _TriviaScreenState extends State<TriviaScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.favorite_rounded, color: AppTheme.hextechCrimson, size: 24),
+                    Icon(
+                      _hasActivePass ? Icons.all_inclusive_rounded : Icons.favorite_rounded,
+                      color: _hasActivePass ? const Color(0xFF00B4FF) : AppTheme.hextechCrimson,
+                      size: 24,
+                    ),
                     const SizedBox(width: 8),
                     Text(
-                      'Tienes $_triviaLives / $_maxDailyLives vidas',
+                      _hasActivePass
+                          ? 'Trivia Ilimitado'
+                          : 'Tienes $_triviaLives / $_maxDailyLives vidas',
                       style: GoogleFonts.outfit(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -442,15 +446,21 @@ class _TriviaScreenState extends State<TriviaScreen>
                     color: AppTheme.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: (isFull ? AppTheme.hextechEmerald : AppTheme.hextechCyan)
-                          .withValues(alpha: 0.4),
+                      color: (_hasActivePass
+                              ? const Color(0xFF00B4FF)
+                              : (isFull ? AppTheme.hextechEmerald : AppTheme.hextechCyan))
+                          .withValues(alpha: 0.45),
                     ),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        isFull ? Icons.check_circle_rounded : Icons.schedule_rounded,
-                        color: isFull ? AppTheme.hextechEmerald : AppTheme.hextechCyan,
+                        _hasActivePass
+                            ? Icons.all_inclusive_rounded
+                            : (isFull ? Icons.check_circle_rounded : Icons.schedule_rounded),
+                        color: _hasActivePass
+                            ? const Color(0xFF00B4FF)
+                            : (isFull ? AppTheme.hextechEmerald : AppTheme.hextechCyan),
                         size: 26,
                       ),
                       const SizedBox(width: 14),
@@ -459,10 +469,10 @@ class _TriviaScreenState extends State<TriviaScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isFull
-                                  ? 'Vidas al máximo'
-                                  : (_hasActivePass
-                                      ? 'Recarga acelerada (3h • Pass)'
+                              _hasActivePass
+                                  ? 'Sin tiempo de espera'
+                                  : (isFull
+                                      ? 'Vidas al máximo'
                                       : 'Recarga gratuita (cada 24h)'),
                               style: GoogleFonts.outfit(
                                 fontSize: 15.5,
@@ -472,11 +482,11 @@ class _TriviaScreenState extends State<TriviaScreen>
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              isFull
-                                  ? (_hasActivePass
-                                      ? 'Tienes tus $_maxDailyLives vidas listas. Con Drafting Pass tu recarga es cada 3 horas.'
-                                      : 'Tienes tus $_maxDailyLives vidas listas para jugar hoy.')
-                                  : 'Tus $_maxDailyLives vidas se recargan en ${_formatRechargeCountdown()}.',
+                              _hasActivePass
+                                  ? 'Gracias a tu plan activo, puedes jugar Trivia de forma ilimitada sin perder vidas ni esperar recargas.'
+                                  : (isFull
+                                      ? 'Tienes tus $_maxDailyLives vidas listas para jugar hoy. Al agotarlas esperas 24 horas.'
+                                      : 'Tus $_maxDailyLives vidas se recargan en ${_formatRechargeCountdown()}.'),
                               style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white70),
                             ),
                           ],
@@ -509,14 +519,14 @@ class _TriviaScreenState extends State<TriviaScreen>
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.bolt_rounded, color: AppTheme.hextechGold, size: 26),
+                          const Icon(Icons.all_inclusive_rounded, color: AppTheme.hextechGold, size: 26),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Reduce la espera a solo 3 horas',
+                                  'Juega Trivia sin tiempo de espera',
                                   style: GoogleFonts.outfit(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w800,
@@ -525,7 +535,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Con Drafting Pass (\$0.99/mes o \$9.99/año) recargas tus 3 vidas cada 3h en vez de 24h.',
+                                  'Con Drafting Pass juegas ilimitado sin esperar 24 horas al agotar tus 3 vidas.',
                                   style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
                                 ),
                               ],
@@ -575,24 +585,36 @@ class _TriviaScreenState extends State<TriviaScreen>
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: AppTheme.hextechCrimson.withValues(alpha: 0.15),
+                color: (_hasActivePass
+                        ? const Color(0xFF00B4FF)
+                        : AppTheme.hextechCrimson)
+                    .withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.hextechCrimson.withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: (_hasActivePass
+                          ? const Color(0xFF00B4FF)
+                          : AppTheme.hextechCrimson)
+                      .withValues(alpha: 0.6),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.favorite_rounded, color: AppTheme.hextechCrimson, size: 18),
+                  Icon(
+                    _hasActivePass ? Icons.all_inclusive_rounded : Icons.favorite_rounded,
+                    color: _hasActivePass ? const Color(0xFF00B4FF) : AppTheme.hextechCrimson,
+                    size: 18,
+                  ),
                   const SizedBox(width: 6),
                   Text(
-                    '$_triviaLives/$_maxDailyLives',
+                    _hasActivePass ? 'Ilimitado' : '$_triviaLives/$_maxDailyLives',
                     style: GoogleFonts.outfit(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
-                  if (_nextRechargeSeconds > 0) ...[
+                  if (!_hasActivePass && _nextRechargeSeconds > 0) ...[
                     const SizedBox(width: 6),
                     Text(
                       _formatRechargeCountdown(),

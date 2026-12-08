@@ -205,6 +205,7 @@ class UserProfile {
   String passPlan;
   int passDaysRemaining;
   bool hasUsedFreeTrial;
+  bool hasDonatedIosLaunch;
   final QueryBalance queries;
 
   UserProfile({
@@ -223,6 +224,7 @@ class UserProfile {
     this.passPlan = 'none',
     this.passDaysRemaining = 0,
     this.hasUsedFreeTrial = false,
+    this.hasDonatedIosLaunch = false,
     QueryBalance? queries,
   }) : queries = queries ?? QueryBalance();
 
@@ -235,6 +237,7 @@ class UserProfile {
     passPlan = prefs.getString('pass_plan') ?? 'none';
     passDaysRemaining = prefs.getInt('pass_days_remaining') ?? 0;
     hasUsedFreeTrial = prefs.getBool('has_used_free_trial') ?? false;
+    hasDonatedIosLaunch = prefs.getBool('has_donated_ios_launch') ?? false;
     userId = prefs.getString('user_id');
     userEmail = prefs.getString('user_email');
   }
@@ -272,6 +275,7 @@ class UserProfile {
     passPlan = (data['pass_plan'] ?? 'none').toString();
     passDaysRemaining = (data['pass_days_remaining'] as num?)?.toInt() ?? 0;
     hasUsedFreeTrial = data['has_used_free_trial'] == true;
+    hasDonatedIosLaunch = data['has_donated_ios_launch'] == true || hasDonatedIosLaunch;
 
     await prefs.setBool('is_subscribed', isSubscribed);
     await prefs.setBool('has_active_pass', hasActivePass);
@@ -279,6 +283,7 @@ class UserProfile {
     await prefs.setString('pass_plan', passPlan);
     await prefs.setInt('pass_days_remaining', passDaysRemaining);
     await prefs.setBool('has_used_free_trial', hasUsedFreeTrial);
+    await prefs.setBool('has_donated_ios_launch', hasDonatedIosLaunch);
     await queries.saveToPrefs(prefs);
   }
 }

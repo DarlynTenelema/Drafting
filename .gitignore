@@ -9,6 +9,7 @@
 .env
 backend/.env
 backend/golang/.env
+temp_voice_bot/
 
 # --- 2. Keys, Certificates & Keystores ---
 *.keystore

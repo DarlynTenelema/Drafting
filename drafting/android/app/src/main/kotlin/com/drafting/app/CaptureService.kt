@@ -65,10 +65,14 @@ class CaptureService : Service() {
     companion object {
         const val ACTION_SHOW_BUBBLE = "com.drafting.app.ACTION_SHOW_BUBBLE"
         const val ACTION_STOP_SERVICE = "com.drafting.app.ACTION_STOP_SERVICE"
+        const val ACTION_TOGGLE_MUTE = "com.drafting.app.ACTION_TOGGLE_MUTE"
+        const val ACTION_HANGUP_VOICE = "com.drafting.app.ACTION_HANGUP_VOICE"
     }
 
     private val NOTIFICATION_ID = 101
-    private val CHANNEL_ID = "DraftingCaptureChannel"
+    // v2 con IMPORTANCE_DEFAULT silencioso para que Android 12-16 siempre muestre la tarjeta
+    // inmediatamente al mandar los botones flotantes a la (X) (Android cachea la importancia por ID).
+    private val CHANNEL_ID = "DraftingCaptureChannel_v2"
 
     private lateinit var windowManager: WindowManager
     private lateinit var floatingView: View
@@ -347,6 +351,33 @@ class CaptureService : Service() {
                 }
                 return START_NOT_STICKY
             }
+            ACTION_TOGGLE_MUTE -> {
+                Handler(Looper.getMainLooper()).post {
+                    val muted = VoiceCallManager.toggleMute()
+                    if (::floatingView.isInitialized) {
+                        floatingView.findViewById<Button>(R.id.btnVoiceMute)?.text =
+                            if (muted) "Activar Mic" else "Silenciar"
+                    }
+                    updateForegroundNotification()
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_HANGUP_VOICE -> {
+                Handler(Looper.getMainLooper()).post {
+                    VoiceCallManager.disconnect(reason = "normal", targetUserId = null)
+                    voiceCardsOverlay?.clearAll()
+                    hideSpeakerCornerBadge()
+                    if (::floatingView.isInitialized) {
+                        floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                    }
+                    pendingVoiceCardPeer = null
+                    pendingVoiceCardSync = null
+                    syncedVoicePeers.clear()
+                    updateForegroundNotification()
+                    Toast.makeText(applicationContext, "Llamada finalizada", Toast.LENGTH_SHORT).show()
+                }
+                return START_NOT_STICKY
+            }
         }
 
         val code = intent.getIntExtra("code", 0)
@@ -387,6 +418,15 @@ class CaptureService : Service() {
             Handler(Looper.getMainLooper()).post {
                 VoiceCallManager.markPeerRejectedLocally(peerUserId)
                 voiceCardsOverlay?.removeCard(peerUserId)
+                syncedVoicePeers.removeAll { it.userId == peerUserId }
+            }
+        }
+        VoiceSignalClient.onParticipantLeft = { _, peerUserId ->
+            Handler(Looper.getMainLooper()).post {
+                VoiceCallManager.markPeerRejectedLocally(peerUserId)
+                voiceCardsOverlay?.removeCard(peerUserId)
+                syncedVoicePeers.removeAll { it.userId == peerUserId }
+                updateForegroundNotification()
             }
         }
         VoiceSignalClient.onPairConnected = { roomId, peerUserId, lkUrl, lkToken, lkConfigured ->
@@ -397,6 +437,14 @@ class CaptureService : Service() {
         VoiceCallManager.onActiveSpeakerChanged = { speakerName ->
             Handler(Looper.getMainLooper()).post {
                 updateSpeakerCornerBadge(speakerName)
+                if (VoiceCallManager.isConnected) {
+                    updateForegroundNotification()
+                }
+            }
+        }
+        VoiceCallManager.onMuteChanged = { _ ->
+            Handler(Looper.getMainLooper()).post {
+                updateForegroundNotification()
             }
         }
         VoiceCallManager.onCallStateChanged = { connected ->
@@ -404,7 +452,9 @@ class CaptureService : Service() {
                 updateVoiceOverlayButtons(connected)
                 if (!connected) {
                     hideSpeakerCornerBadge()
+                    voiceCardsOverlay?.clearAll()
                 }
+                updateForegroundNotification()
             }
         }
         VoiceSignalClient.connect(applicationContext, baseUrl, sessionToken)
@@ -490,6 +540,7 @@ class CaptureService : Service() {
     }
 
     private fun summonBubbleFromNotification() {
+        hideSpeakerCornerBadge()
         if (!::floatingView.isInitialized) {
             showFloatingBubble()
             return
@@ -499,7 +550,13 @@ class CaptureService : Service() {
         val btnCollapsedBubble = floatingView.findViewById<ImageButton>(R.id.btnCollapsedBubble)
         btnCollapsedBubble?.visibility = View.GONE
         expandedContainer?.visibility = View.VISIBLE
-        resetDraftMemoryAndUI(showToastMsg = false)
+        if (voiceCardsOverlay?.hasAnyCards() == true) {
+            voiceCardsOverlay?.setVisible(true)
+        }
+        if (!VoiceCallManager.isConnected) {
+            resetDraftMemoryAndUI(showToastMsg = false)
+        }
+        updateForegroundNotification()
     }
 
     /**
@@ -797,7 +854,17 @@ class CaptureService : Service() {
             },
             onToggleMuteClicked = { VoiceCallManager.toggleMute() },
             onHideCardsClicked = {
-                showSpeakerCornerBadge(VoiceCallManager.currentSpeakerName)
+                if (::floatingView.isInitialized) {
+                    floatingView.visibility = View.GONE
+                    floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                }
+                hideSpeakerCornerBadge()
+                updateForegroundNotification()
+                Toast.makeText(
+                    applicationContext,
+                    "🎙️ Controles en la barra de notificaciones. Tu llamada sigue activa.",
+                    Toast.LENGTH_SHORT
+                ).show()
             },
             onHangupAllClicked = {
                 VoiceCallManager.disconnect(reason = "normal", targetUserId = null)
@@ -848,11 +915,16 @@ class CaptureService : Service() {
         btnVoiceCall?.setOnClickListener {
             enableOverlayKeyboardFocus(false)
             if (VoiceCallManager.isConnected) {
-                val card = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)
-                if (card?.visibility == View.VISIBLE) {
-                    card.visibility = View.GONE
+                if (voiceCardsOverlay?.hasAnyCards() == true) {
+                    val currentlyVisible = voiceCardsOverlay?.isVisible() == true
+                    voiceCardsOverlay?.setVisible(!currentlyVisible)
                 } else {
-                    showActiveVoiceCallCard()
+                    val card = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)
+                    if (card?.visibility == View.VISIBLE) {
+                        card.visibility = View.GONE
+                    } else {
+                        showActiveVoiceCallCard()
+                    }
                 }
             } else {
                 captureScreenForVoiceCall(0)
@@ -885,10 +957,12 @@ class CaptureService : Service() {
         btnVoiceHangup?.setOnClickListener {
             VoiceCallManager.disconnect(reason = "normal", targetUserId = null)
             floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+            voiceCardsOverlay?.clearAll()
             hideSpeakerCornerBadge()
             pendingVoiceCardPeer = null
             pendingVoiceCardSync = null
             syncedVoicePeers.clear()
+            updateForegroundNotification()
             Toast.makeText(applicationContext, "Llamada finalizada", Toast.LENGTH_SHORT).show()
         }
 
@@ -1194,19 +1268,27 @@ class CaptureService : Service() {
                         if (!isDragging && abs(dx) < CLICK_DRAG_TOLERANCE && abs(dy) < CLICK_DRAG_TOLERANCE) {
                             v.performClick()
                         } else if (isDragging && isInsideDismissCircle(event.rawX, event.rawY)) {
-                            // Si hay llamada activa, ocultar tarjetas/burbuja y dejar solo el indicador de quién habla en esquina
+                            // Estilo Shazam / WhatsApp: jamás cortar el servicio ni la llamada.
+                            // Solo retirar todos los botones y tarjetas de la pantalla y pasar el control a la notificación superior.
+                            floatingView.visibility = View.GONE
+                            floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
+                            voiceCardsOverlay?.setVisible(false)
+                            hideSpeakerCornerBadge()
                             if (VoiceCallManager.isConnected) {
-                                floatingView.visibility = View.GONE
-                                floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
-                                showSpeakerCornerBadge(VoiceCallManager.currentSpeakerName)
+                                updateForegroundNotification()
                                 Toast.makeText(
                                     applicationContext,
-                                    "🎙️ Tarjetas ocultas. Llamada activa en segundo plano.",
+                                    "🎙️ Botones ocultos. Tu llamada sigue activa en la notificación superior.",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
-                                floatingView.visibility = View.GONE
-                                resetDraftMemoryAndUI(showToastMsg = true)
+                                resetDraftMemoryAndUI(showToastMsg = false)
+                                updateForegroundNotification()
+                                Toast.makeText(
+                                    applicationContext,
+                                    "Botones ocultos. Toca la notificación de Drafting arriba para volver a mostrarlos.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         } else if (isDragging) {
                             getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit()
@@ -1964,9 +2046,15 @@ class CaptureService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Drafting Capture & Assistant",
-                NotificationManager.IMPORTANCE_LOW
-            )
+                "Drafting Asistente y Burbuja",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Control rápido para volver a mostrar los botones flotantes o apagar Drafting"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
         }
@@ -1974,15 +2062,35 @@ class CaptureService : Service() {
 
     private fun updateForegroundNotification() {
         try {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm?.notify(NOTIFICATION_ID, buildNotification())
+            createNotificationChannel()
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    VoiceCallManager.hasMicrophonePermission(applicationContext)
+                ) {
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                } else {
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                }
+                try {
+                    startForeground(NOTIFICATION_ID, notification, fgsType)
+                } catch (_: Exception) {
+                    val nm = getSystemService(NotificationManager::class.java)
+                    nm?.notify(NOTIFICATION_ID, notification)
+                }
+            } else {
+                val nm = getSystemService(NotificationManager::class.java)
+                nm?.notify(NOTIFICATION_ID, notification)
+            }
         } catch (_: Exception) {}
     }
 
     /**
-     * Punto 1.3: Tarjeta de notificación estilo Shazam:
-     * - Al presionar en la notificación o en el botón "Llamar Burbuja", invoca la burbuja sin abrir todos los controles.
-     * - Incluye el botón "Apagar" para finalizar el sistema definitivamente cuando el usuario quiera.
+     * Tarjeta de notificación estilo Shazam / WhatsApp:
+     * - Si hay una llamada de voz activa: muestra cronómetro, quién habla, botón Mostrar, Silenciar/Activar Mic y Colgar.
+     * - Si está en reposo (o los botones se arrastraron a la X): mantiene el sistema vivo sin estorbar en pantalla
+     *   y permite restaurar los botones con 1 toque desde la barra de notificaciones.
      */
     private fun buildNotification(): Notification {
         val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -2008,10 +2116,64 @@ class CaptureService : Service() {
             Notification.Builder(this)
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        builder
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+
+        if (VoiceCallManager.isConnected) {
+            val toggleMuteIntent = Intent(this, CaptureService::class.java).apply {
+                action = ACTION_TOGGLE_MUTE
+            }
+            val toggleMutePending = PendingIntent.getService(this, 303, toggleMuteIntent, pendingFlags)
+
+            val hangupIntent = Intent(this, CaptureService::class.java).apply {
+                action = ACTION_HANGUP_VOICE
+            }
+            val hangupPending = PendingIntent.getService(this, 304, hangupIntent, pendingFlags)
+
+            val speaker = VoiceCallManager.currentSpeakerName
+            val title = if (speaker.isNotBlank()) {
+                "🎙️ Hablando: $speaker"
+            } else {
+                "🎙️ Llamada de Voz Activa • Drafting"
+            }
+            val micStatus = if (VoiceCallManager.isMuted) "Micrófono silenciado" else "Micrófono activo"
+            val text = "$micStatus • Toca para mostrar los botones"
+            val muteBtnLabel = if (VoiceCallManager.isMuted) "Activar Mic" else "Silenciar"
+
+            @Suppress("DEPRECATION")
+            builder
+                .setContentTitle(title)
+                .setContentText(text)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setOngoing(true)
+                .setCategory(Notification.CATEGORY_CALL)
+                .setContentIntent(showBubblePending)
+                .addAction(android.R.drawable.ic_menu_view, "Mostrar", showBubblePending)
+                .addAction(android.R.drawable.ic_btn_speak_now, muteBtnLabel, toggleMutePending)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Colgar", hangupPending)
+
+            if (VoiceCallManager.connectedSinceMs > 0L) {
+                builder.setWhen(VoiceCallManager.connectedSinceMs)
+                builder.setUsesChronometer(true)
+            }
+            return builder.build()
+        }
+
+        val buttonsHidden = ::floatingView.isInitialized && floatingView.visibility != View.VISIBLE
+        val idleText = if (buttonsHidden) {
+            "Botones ocultos • Toca aquí para volver a mostrarlos en pantalla"
+        } else {
+            overlayTr("notif_text")
+        }
+
         @Suppress("DEPRECATION")
         return builder
             .setContentTitle(overlayTr("notif_title"))
-            .setContentText(overlayTr("notif_text"))
+            .setContentText(idleText)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(showBubblePending)
@@ -2395,7 +2557,7 @@ class CaptureService : Service() {
                                 showVoiceStatusCard(
                                     badgeText = "SALA SINCRONIZADA",
                                     titleText = "Esperando aliados",
-                                    subtitleText = "Tu partida coincidió (≥90%). En cuanto un aliado capture, aparecerá su tarjeta.",
+                                    subtitleText = "Tu partida coincidió (≥80%). En cuanto un aliado capture, aparecerá su tarjeta.",
                                     accentHex = "#10B981"
                                 )
                             }
@@ -2423,7 +2585,7 @@ class CaptureService : Service() {
                                         "Draft registrado en servidor."
                                     }
                                     showVoiceStatusCard(
-                                        badgeText = "EN ESPERA • MATCH ≥90%",
+                                        badgeText = "EN ESPERA • MATCH ≥80%",
                                         titleText = "Draft guardado",
                                         subtitleText = "Esperando captura de tus aliados...\n$namesLine",
                                         accentHex = "#10B981"
@@ -2600,7 +2762,7 @@ class CaptureService : Service() {
                 }
             }
             val nameTv = TextView(this).apply {
-                text = if (peer.tag.isNotBlank()) "${peer.nickname}#${peer.tag}" else peer.nickname
+                text = peer.nickname
                 setTextColor(Color.WHITE)
                 textSize = 12f
                 maxLines = 1
@@ -2702,12 +2864,10 @@ class CaptureService : Service() {
         val count = syncedVoicePeers.size
         title?.text = if (count > 1) {
             "$count aliados en tu Draft"
-        } else if (leadPeer != null && leadPeer.tag.isNotBlank()) {
-            "${leadPeer.nickname}#${leadPeer.tag}"
         } else {
             leadPeer?.nickname ?: "Aliado sincronizado"
         }
-        subtitle?.text = "Misma partida confirmada (≥90%) • Elige si conectarte"
+        subtitle?.text = "Misma partida confirmada (≥80%) • Elige si conectarte"
 
         renderVoicePeersList(inActiveCall = false)
         floatingView.findViewById<Button>(R.id.btnVoiceReject)?.text = "Rechazar"
@@ -2893,7 +3053,8 @@ class CaptureService : Service() {
             roomId = roomId,
             baseUrl = baseUrl ?: "",
             sessionToken = sessionToken ?: "",
-            requireMutualAllow = true
+            requireMutualAllow = true,
+            initialAllowedPeerId = peerUserId
         ) { ok, msg ->
             Handler(Looper.getMainLooper()).post {
                 if (!ok) {
@@ -2982,8 +3143,10 @@ class CaptureService : Service() {
         VoiceSignalClient.onPairConnected = null
         VoiceSignalClient.onPairRejected = null
         VoiceSignalClient.onPairWaiting = null
+        VoiceSignalClient.onParticipantLeft = null
         VoiceCallManager.onActiveSpeakerChanged = null
         VoiceCallManager.onCallStateChanged = null
+        VoiceCallManager.onMuteChanged = null
         voiceCardsOverlay?.clearAll()
         voiceCardsOverlay = null
         hideSpeakerCornerBadge()

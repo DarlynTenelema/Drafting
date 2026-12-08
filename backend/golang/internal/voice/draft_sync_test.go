@@ -24,16 +24,28 @@ func TestDraftRosterExactCaseSensitiveSyncAnd90PercentRoleSwap(t *testing.T) {
 	hostID := uuid.New()
 	store.RegisterLobby(roomID, "wr_test_room", hostID, slotsA, now)
 
-	// 1. Diferencia mínima en mayúsculas ("pocho" en vez de "PoCHo") -> NO debe coincidir (< 90%)
-	slotsWrongCase := BuildExactRosterSlots([]DraftRosterSlot{
+	// 1. Si difieren 2 nicknames (3/5 = 60% < 80%) -> NO debe coincidir
+	slotsTooManyDiffs := BuildExactRosterSlots([]DraftRosterSlot{
 		{Nickname: "Sett Zed y Zeri", Role: "Baron"},
 		{Nickname: "T1 ortega", Role: "Jungle"},
 		{Nickname: "koko", Role: "Mid"},
-		{Nickname: "IDK MILOOO", Role: "Dragon"},
+		{Nickname: "otro_adc", Role: "Dragon"},
 		{Nickname: "pocho", Role: "Support"},
 	}, nil)
-	if matched, _, ratio := store.FindMatchingLobby(slotsWrongCase, now.Add(10*time.Second)); matched != nil {
-		t.Fatalf("expected NO match when capitalization differs (PoCHo vs pocho), got ratio=%.3f", ratio)
+	if matched, _, ratio := store.FindMatchingLobby(slotsTooManyDiffs, now.Add(10*time.Second)); matched != nil {
+		t.Fatalf("expected NO match when only 3/5 nicknames match, got ratio=%.3f", ratio)
+	}
+
+	// 1b. Si 4/5 nicknames coinciden exactamente y 1 nombre largo perdió 1 letra por OCR -> 80% (>= 80%, SÍ sincroniza)
+	slotsOneOcrGlitch := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "Sett Zed y Zer", Role: "Baron"},
+		{Nickname: "T1 ortega", Role: "Jungle"},
+		{Nickname: "koko", Role: "Mid"},
+		{Nickname: "IDK MILOOO", Role: "Dragon"},
+		{Nickname: "PoCHo", Role: "Support"},
+	}, nil)
+	if matched, ov, ratio := store.FindMatchingLobby(slotsOneOcrGlitch, now.Add(12*time.Second)); matched == nil || ov != 4 || ratio < MinDraftMatchRatio {
+		t.Fatalf("expected 4/5 OCR-tolerant match (>= 80%%), got matched=%v ov=%d ratio=%.3f", matched, ov, ratio)
 	}
 
 	// 2. Mismos 5 nicknames EXACTOS pero 2 jugadores cambiaron de línea (Baron <-> Mid) -> 94% (>= 90%, SÍ sincroniza)
@@ -141,5 +153,53 @@ func TestMutualPairConsentAndPendingPings(t *testing.T) {
 	mutual, rej, _, ok = store.SetPairDecision(roomID, userC, userA, "reject", now.Add(55*time.Second))
 	if !ok || mutual || !rej {
 		t.Fatalf("expected rejected when C declines A, got mutual=%v rej=%v", mutual, rej)
+	}
+}
+
+func TestSoleMemberAndRehydratedPairDecisions(t *testing.T) {
+	store := NewDraftSyncStore()
+	now := time.Now().UTC()
+	roomID := uuid.New()
+	userA := uuid.New()
+	userB := uuid.New()
+
+	slots := BuildExactRosterSlots([]DraftRosterSlot{
+		{Nickname: "Sett Zed y Zeri"},
+		{Nickname: "T1 ortega"},
+	}, nil)
+
+	store.RegisterLobby(roomID, "wr_sole_test", userA, slots, now)
+	if !store.IsSoleMember(roomID, userA) {
+		t.Fatalf("expected userA to be sole member before anyone else joins")
+	}
+	if store.IsSoleMember(roomID, userB) {
+		t.Fatalf("expected userB NOT to be sole member")
+	}
+
+	store.RefreshWaitingLobby(roomID, slots, now.Add(30*time.Second))
+	if !store.IsSoleMember(roomID, userA) {
+		t.Fatalf("expected userA to remain sole member after RefreshWaitingLobby")
+	}
+
+	// Una vez que B se une, ya no es miembro único
+	store.AddMember(roomID, userB, slots, now.Add(40*time.Second))
+	if store.IsSoleMember(roomID, userA) {
+		t.Fatalf("expected IsSoleMember to be false after userB joined")
+	}
+
+	// Simular expiración del lobby (> 4 min) o reinicio de servidor -> rehidratar para pair-decision
+	expiredTime := now.Add(10 * time.Minute)
+	if _, _, _, ok := store.SetPairDecision(roomID, userA, userB, "accept", expiredTime); ok {
+		t.Fatalf("expected lobby to be expired before rehydration")
+	}
+
+	store.EnsureLobbyForPairDecisions(roomID, "wr_sole_test", userA, []uuid.UUID{userA, userB}, expiredTime)
+	mutual, rej, _, ok := store.SetPairDecision(roomID, userA, userB, "accept", expiredTime)
+	if !ok || mutual || rej {
+		t.Fatalf("expected waiting_peer after rehydration + A accept, got ok=%v mutual=%v rej=%v", ok, mutual, rej)
+	}
+	mutual, rej, lkRoom, ok := store.SetPairDecision(roomID, userB, userA, "accept", expiredTime.Add(2*time.Second))
+	if !ok || !mutual || rej || lkRoom != "wr_sole_test" {
+		t.Fatalf("expected mutual accept after rehydration + B accept, got ok=%v mutual=%v rej=%v room=%q", ok, mutual, rej, lkRoom)
 	}
 }

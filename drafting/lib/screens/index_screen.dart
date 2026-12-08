@@ -14,21 +14,23 @@ import '../core/models/user_profile.dart';
 import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
+import '../core/services/push_notification_service.dart';
 import '../core/services/session_service.dart';
 import '../core/services/update_service.dart';
 import '../shared/widgets/champion_picker_sheet.dart';
 import '../shared/widgets/hextech_orb.dart';
 import '../shared/widgets/home_modals.dart';
+import '../shared/widgets/ios_launch_donation_sheet.dart';
 import '../shared/widgets/pro_badge.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tutorial_dialog.dart';
 import '../features/simulator/screens/simulator_hub_screen.dart';
+import 'app_guide_screen.dart';
 import 'coach_chat_screen.dart';
 import 'donations_screen.dart';
 import 'events_screen.dart';
 import 'login_screen.dart';
 import 'lol_pc_scanner_screen.dart';
-import 'manual_draft_screen.dart';
 import 'reels_screen.dart';
 import 'store_screen.dart';
 import 'trivia_screen.dart';
@@ -91,6 +93,15 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         TutorialDialog.checkAndShow(context);
+        PushNotificationService.instance.setIosLaunchHandler(() {
+          if (mounted && !_user.hasDonatedIosLaunch && !IosLaunchCampaign.isExpired()) {
+            IosLaunchDonationSheet.show(
+              context,
+              onDonationSuccess: _markIosLaunchDonated,
+            );
+          }
+        });
+        _maybeShowIosLaunchPopupOnce();
       }
     });
   }
@@ -324,6 +335,40 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         );
       }
     }
+  }
+
+  Future<void> _maybeShowIosLaunchPopupOnce() async {
+    if (IosLaunchCampaign.isExpired()) return;
+    await Future.delayed(const Duration(milliseconds: 1200));
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    final alreadyDonated =
+        _user.hasDonatedIosLaunch || (prefs.getBool('has_donated_ios_launch') ?? false);
+    final alreadyShown = prefs.getBool('ios_launch_popup_shown') ?? false;
+    if (alreadyDonated || alreadyShown) return;
+
+    await prefs.setBool('ios_launch_popup_shown', true);
+    if (!mounted) return;
+    IosLaunchDonationSheet.show(
+      context,
+      onDonationSuccess: _markIosLaunchDonated,
+    );
+  }
+
+  Future<void> _markIosLaunchDonated() async {
+    if (mounted) {
+      setState(() {
+        _user.hasDonatedIosLaunch = true;
+        _user.hasActivePass = true;
+        _user.isSubscribed = true;
+      });
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('has_donated_ios_launch', true);
+    await prefs.setBool('has_active_pass', true);
+    await prefs.setBool('is_subscribed', true);
+    unawaited(PushNotificationService.instance.unsubscribeFromIosLaunchCampaign());
+    _fetchUserData();
   }
 
   void _openStoreScreen() {
@@ -919,13 +964,20 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       child: Row(
                         children: [
                           // Foto de perfil
-                          CircleAvatar(
-                            radius: 17,
-                            backgroundColor: AppTheme.primary.withValues(alpha: 0.3),
-                            backgroundImage: userPhotoUrl != null ? NetworkImage(userPhotoUrl) : null,
-                            child: userPhotoUrl == null
-                                ? const Icon(Icons.person, color: Colors.white, size: 18)
-                                : null,
+                          ProAvatarRing(
+                            isPro: _user.hasActivePass ||
+                                _user.isSubscribed ||
+                                _user.hasDonatedIosLaunch,
+                            borderWidth: 2.2,
+                            padding: 1.8,
+                            child: CircleAvatar(
+                              radius: 17,
+                              backgroundColor: AppTheme.primary.withValues(alpha: 0.3),
+                              backgroundImage: userPhotoUrl != null ? NetworkImage(userPhotoUrl) : null,
+                              child: userPhotoUrl == null
+                                  ? const Icon(Icons.person, color: Colors.white, size: 18)
+                                  : null,
+                            ),
                           ),
                           const SizedBox(width: 10),
                           // Correo
@@ -935,25 +987,15 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (_user.userName != null && _user.userName!.isNotEmpty)
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        _user.userName!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.outfit(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                    if (_user.hasActivePass || _user.isSubscribed) ...[
-                                      const SizedBox(width: 6),
-                                      const ProBadge(compact: true),
-                                    ],
-                                  ],
+                                Text(
+                                  _user.userName!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               Text(
                                 _user.userEmail ?? 'invocador@riot.com',
@@ -1136,6 +1178,15 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         await HomeModals.showBatteryOptimizationDialog(context);
       }
 
+      // Solicitar permiso de notificaciones (Android 13+) para que la tarjeta de control
+      // aparezca siempre en la barra superior al mandar los botones flotantes a la (X)
+      try {
+        final notifStatus = await Permission.notification.status;
+        if (!notifStatus.isGranted && !notifStatus.isPermanentlyDenied) {
+          await Permission.notification.request();
+        }
+      } catch (_) {}
+
       // Solicitar permiso de micrófono de forma no bloqueante para habilitar el botón flotante de Llamada
       try {
         final micStatus = await Permission.microphone.status;
@@ -1193,21 +1244,19 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _openManualDraft() async {
+  Future<void> _openVoiceProfileScreen() async {
     HapticFeedback.selectionClick();
     await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ManualDraftScreen(
-          availableQueries: _availableQueries,
-          onDataChanged: _fetchUserData,
-          onNoQueries: () {},
-          initialRole: _selectedMainRole,
-          initialMyChampion: _selectedOtpChampion.isNotEmpty ? _selectedOtpChampion : null,
-          modelTier: _selectedModelTier,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
     );
     _fetchUserData();
+  }
+
+  Future<void> _openAppGuide() async {
+    HapticFeedback.selectionClick();
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AppGuideScreen()),
+    );
   }
 
   /// Restaura la orientación vertical y barra del sistema al salir del Simulador 2D.
@@ -1941,24 +1990,26 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
 
             const SizedBox(height: 16),
 
-            // --- 3.5 BOTONES DE ACCESO: MODO MANUAL & CAMPEÓN OTP ---
+            // --- 3.5 BOTONES DE ACCESO: MI NOMBRE WR (VOZ) & CAMPEÓN OTP ---
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _openManualDraft,
+                      onPressed: _openVoiceProfileScreen,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.hextechCyan,
-                        side: BorderSide(color: AppTheme.hextechCyan.withValues(alpha: 0.4), width: 1.2),
+                        foregroundColor: AppTheme.hextechEmerald,
+                        side: BorderSide(color: AppTheme.hextechEmerald.withValues(alpha: 0.45), width: 1.2),
                         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        backgroundColor: AppTheme.hextechCyan.withValues(alpha: 0.06),
+                        backgroundColor: AppTheme.hextechEmerald.withValues(alpha: 0.08),
                       ),
-                      icon: const Icon(Icons.touch_app_rounded, size: 17),
+                      icon: const Icon(Icons.badge_rounded, size: 17),
                       label: Text(
-                        'Modo Manual',
+                        'Mi Nombre WR',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -2004,6 +2055,72 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // --- 3.6 BOTÓN DE GUÍA PARA NUEVOS USUARIOS ---
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: InkWell(
+                onTap: _openAppGuide,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.hextechCyan.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppTheme.hextechCyan.withValues(alpha: 0.30),
+                      width: 1.1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.menu_book_rounded,
+                        color: AppTheme.hextechCyan,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '¿Es tu primera vez en la app?',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.hextechCyan,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          'Guía',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.deepDarkBg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            // --- 3.7 CAMPAÑA DE DONACIÓN: SALIDA A iOS ($0.99 USD -> 2 MESES GRATIS, HASTA 31 DIC) ---
+            IosLaunchBannerCard(
+              hasDonated: _user.hasDonatedIosLaunch,
+              onDonationSuccess: _markIosLaunchDonated,
             ),
 
             const Spacer(flex: 2),

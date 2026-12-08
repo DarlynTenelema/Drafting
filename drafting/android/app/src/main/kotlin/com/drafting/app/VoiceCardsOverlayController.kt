@@ -181,6 +181,10 @@ class VoiceCardsOverlayController(
 
     fun hasConnectedCards(): Boolean = cards.values.any { it.stage == CardStage.CONNECTED }
 
+    fun hasAnyCards(): Boolean = cards.isNotEmpty()
+
+    fun isVisible(): Boolean = isAttached && rootOverlay?.visibility == View.VISIBLE
+
     private fun schedulePreviewExpiry(key: String, delayMs: Long) {
         mainHandler.postDelayed({
             val entry = cards[key] ?: return@postDelayed

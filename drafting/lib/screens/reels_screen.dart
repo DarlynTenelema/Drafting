@@ -1589,26 +1589,10 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                     clipBehavior: Clip.none,
                     alignment: Alignment.topCenter,
                     children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.all(2.5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _isActionsExpanded
-                                ? AppTheme.hextechCyan
-                                : AppTheme.hextechCyan.withValues(alpha: 0.75),
-                            width: _isActionsExpanded ? 2.4 : 2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.hextechCyan.withValues(
-                                alpha: _isActionsExpanded ? 0.5 : 0.25,
-                              ),
-                              blurRadius: _isActionsExpanded ? 14 : 8,
-                            ),
-                          ],
-                        ),
+                      ProAvatarRing(
+                        isPro: widget.reel.creatorIsPro,
+                        borderWidth: _isActionsExpanded ? 2.6 : 2.3,
+                        padding: 2.0,
                         child: ClipOval(
                           child: SizedBox(
                             width: 44,
@@ -1687,10 +1671,6 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                         ),
                       ),
                     ),
-                    if (widget.reel.creatorIsPro) ...[
-                      const SizedBox(width: 6),
-                      const ProBadge(compact: true),
-                    ],
                     const SizedBox(width: 8),
                     GestureDetector(
                       onTap: widget.onFollow,
@@ -2163,25 +2143,31 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipOval(
-            child: SizedBox(
-              width: avatarSize,
-              height: avatarSize,
-              child: item.profilePic.isNotEmpty
-                  ? Image.network(
-                      item.profilePic,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
+          ProAvatarRing(
+            isPro: item.isPro,
+            borderWidth: isReply ? 1.8 : 2.0,
+            padding: 1.5,
+            showDefaultBorder: false,
+            child: ClipOval(
+              child: SizedBox(
+                width: avatarSize,
+                height: avatarSize,
+                child: item.profilePic.isNotEmpty
+                    ? Image.network(
+                        item.profilePic,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: Colors.white12,
+                          alignment: Alignment.center,
+                          child: Icon(Icons.person, size: avatarSize * 0.56, color: Colors.white70),
+                        ),
+                      )
+                    : Container(
                         color: Colors.white12,
                         alignment: Alignment.center,
                         child: Icon(Icons.person, size: avatarSize * 0.56, color: Colors.white70),
                       ),
-                    )
-                  : Container(
-                      color: Colors.white12,
-                      alignment: Alignment.center,
-                      child: Icon(Icons.person, size: avatarSize * 0.56, color: Colors.white70),
-                    ),
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -2201,7 +2187,6 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
                         fontSize: isReply ? 12 : 13,
                       ),
                     ),
-                    if (item.isPro) const ProBadge(compact: true),
                     if (isReply && item.replyToUsername.isNotEmpty) ...[
                       const Icon(Icons.arrow_right_rounded, size: 14, color: Colors.white38),
                       Text(
@@ -3250,50 +3235,41 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
                 ),
 
                 // Avatar + @username
-                Container(
-                  width: 58,
-                  height: 58,
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.hextechCyan, width: 2),
-                  ),
-                  child: ClipOval(
-                    child: (widget.userPhotoUrl != null && widget.userPhotoUrl!.trim().isNotEmpty)
-                        ? Image.network(
-                            widget.userPhotoUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
+                ProAvatarRing(
+                  isPro: social?.isPro == true,
+                  borderWidth: 2.5,
+                  padding: 2.0,
+                  child: SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: ClipOval(
+                      child: (widget.userPhotoUrl != null && widget.userPhotoUrl!.trim().isNotEmpty)
+                          ? Image.network(
+                              widget.userPhotoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                color: Colors.white12,
+                                alignment: Alignment.center,
+                                child: const Icon(Icons.person_rounded, color: Colors.white70, size: 28),
+                              ),
+                            )
+                          : Container(
                               color: Colors.white12,
                               alignment: Alignment.center,
                               child: const Icon(Icons.person_rounded, color: Colors.white70, size: 28),
                             ),
-                          )
-                        : Container(
-                            color: Colors.white12,
-                            alignment: Alignment.center,
-                            child: const Icon(Icons.person_rounded, color: Colors.white70, size: 28),
-                          ),
+                    ),
                   ),
                 ),
                 if (social != null && social.username.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '@${social.username}',
-                        style: GoogleFonts.outfit(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (social.isPro) ...[
-                        const SizedBox(width: 6),
-                        const ProBadge(compact: true),
-                      ],
-                    ],
+                  Text(
+                    '@${social.username}',
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ],
                 if (social != null && social.bio.isNotEmpty) ...[
@@ -3704,49 +3680,40 @@ class _CreatorProfileBottomSheetState extends State<_CreatorProfileBottomSheet> 
           ),
 
           // Avatar + @username + Bio + Links sociales + Botón Seguir
-          Container(
-            width: 66,
-            height: 66,
-            padding: const EdgeInsets.all(2.5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.hextechCyan, width: 2),
-            ),
-            child: ClipOval(
-              child: avatarUrl.isNotEmpty
-                  ? Image.network(
-                      avatarUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
+          ProAvatarRing(
+            isPro: social?.isPro == true || reel.creatorIsPro,
+            borderWidth: 2.8,
+            padding: 2.2,
+            child: SizedBox(
+              width: 62,
+              height: 62,
+              child: ClipOval(
+                child: avatarUrl.isNotEmpty
+                    ? Image.network(
+                        avatarUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: Colors.white12,
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.person_rounded, color: Colors.white70, size: 34),
+                        ),
+                      )
+                    : Container(
                         color: Colors.white12,
                         alignment: Alignment.center,
                         child: const Icon(Icons.person_rounded, color: Colors.white70, size: 34),
                       ),
-                    )
-                  : Container(
-                      color: Colors.white12,
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.person_rounded, color: Colors.white70, size: 34),
-                    ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '@$username',
-                style: GoogleFonts.outfit(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (social?.isPro == true || reel.creatorIsPro) ...[
-                const SizedBox(width: 8),
-                const ProBadge(),
-              ],
-            ],
+          Text(
+            '@$username',
+            style: GoogleFonts.outfit(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           if (social != null && social.bio.isNotEmpty) ...[
             const SizedBox(height: 4),

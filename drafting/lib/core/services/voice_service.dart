@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/voice_models.dart';
 import 'api_client.dart';
+import 'session_service.dart';
 
 /// Cliente de API para el Chat de Voz de Wild Rift:
 /// perfil Wild Rift, sincronización mutua por captura de draft, reputación y moderación.
@@ -22,7 +23,6 @@ class VoiceService {
 
   Future<void> updateProfile({
     String? wrNickname,
-    String? wrTag,
     String? wrAlias,
     bool? voiceOptIn,
     bool syncFcmToken = true,
@@ -38,7 +38,6 @@ class VoiceService {
 
     final body = <String, dynamic>{
       if (wrNickname != null) 'wr_nickname': wrNickname.trim(),
-      if (wrTag != null) 'wr_tag': wrTag.trim(),
       if (wrAlias != null) 'wr_alias': wrAlias.trim(),
       if (voiceOptIn != null) 'voice_opt_in': voiceOptIn,
       if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
@@ -120,5 +119,63 @@ class VoiceService {
     }
     final map = jsonDecode(res.body) as Map<String, dynamic>;
     return (map['target_card_color'] ?? 'blue').toString();
+  }
+
+  /// Obtiene invitaciones/pings pendientes (últimos 90s) cuando el usuario abre la app desde una notificación.
+  Future<List<VoicePendingPing>> getPendingPings() async {
+    try {
+      final res = await ApiClient.get('/voice/pending-pings', authenticated: true);
+      if (res.statusCode != 200) return const [];
+      final map = jsonDecode(res.body) as Map<String, dynamic>;
+      final raw = (map['pings'] as List?) ?? const [];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(VoicePendingPing.fromJson)
+          .where((p) => p.roomId.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Envía decisión de consentimiento mutuo ('accept' | 'reject') para un compañero específico.
+  Future<VoicePairDecisionResult> submitPairDecision({
+    required String roomId,
+    required String targetUserId,
+    required String action,
+  }) async {
+    final res = await ApiClient.post(
+      '/voice/rooms/$roomId/pair-decision',
+      body: {
+        'target_user_id': targetUserId,
+        'action': action,
+      },
+      authenticated: true,
+    );
+    if (res.statusCode != 200) {
+      final msg = res.body.trim().isNotEmpty ? res.body.trim() : 'No se pudo enviar tu decisión';
+      throw ApiException(msg, statusCode: res.statusCode);
+    }
+    final map = jsonDecode(res.body) as Map<String, dynamic>;
+    return VoicePairDecisionResult.fromJson(map, fallbackRoomId: roomId);
+  }
+
+  /// Sincroniza el token FCM actual con el backend en segundo plano (si hay sesión activa).
+  Future<void> syncFcmTokenSilently({String? token}) async {
+    try {
+      final session = await SessionService.getSessionToken();
+      if (session == null || session.isEmpty) return;
+      final fcm = (token != null && token.isNotEmpty)
+          ? token
+          : await FirebaseMessaging.instance.getToken();
+      if (fcm == null || fcm.isEmpty) return;
+      await ApiClient.put(
+        '/voice/profile',
+        body: {'fcm_token': fcm},
+        authenticated: true,
+      );
+    } catch (e) {
+      debugPrint('FCM silent sync skipped: $e');
+    }
   }
 }

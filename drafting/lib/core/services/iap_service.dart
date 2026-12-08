@@ -58,12 +58,13 @@ class InAppPurchaseService {
   static const String packFlake50 = 'pack_flake_50';
   static const String packAureon20 = 'pack_aureon_20';
 
-  // IDs de Micro-Donaciones para Google Play Console ($0.10 - $0.99)
+  // IDs de Micro-Donaciones para Google Play Console ($0.10 - $1.00)
   static const String donate10 = 'donate_10';
   static const String donate25 = 'donate_25';
   static const String donate49 = 'donate_49';
   static const String donate75 = 'donate_75';
   static const String donate99 = 'donate_99';
+  static const String donateIosLaunch = 'donate_ios_launch';
 
   // ID de Boost de Viralidad en Reels ($0.99 / 24h)
   static const String boostReel99 = 'boost_reel_99';
@@ -81,6 +82,7 @@ class InAppPurchaseService {
     donate49,
     donate75,
     donate99,
+    donateIosLaunch,
   };
 
   // IDs de Suscripciones Drafting Pass ($0.99/mes y $9.99/año)
@@ -782,6 +784,7 @@ class InAppPurchaseService {
                     'provider': 'google_play',
                     'provider_transaction_id': transactionId,
                     'purchase_token': token,
+                    'package_name': 'com.drafting.app',
                   },
                 )
               : await ApiClient.post(

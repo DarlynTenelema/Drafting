@@ -157,6 +157,14 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		remainingTransfer = 0
 	}
 
+	var iosDonationCount int64
+	if db := database.GetDB(); db != nil {
+		db.Model(&models.Transaction{}).
+			Where("user_id = ? AND item_key = ? AND status = ?", user.ID, "donate_ios_launch", "completed").
+			Count(&iosDonationCount)
+	}
+	hasDonatedIosLaunch := iosDonationCount > 0
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"id":                       user.ID,
@@ -175,6 +183,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		"is_premium":               isPremium,
 		"plan_tier":                activePlan,
 		"has_active_pass":          hasActivePass,
+		"has_donated_ios_launch":   hasDonatedIosLaunch,
 		"pass_status":              user.PassStatus,
 		"pass_plan":                user.PassPlan,
 		"pass_expires_at":          user.PassExpiresAt,

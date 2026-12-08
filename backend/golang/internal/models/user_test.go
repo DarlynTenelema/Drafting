@@ -330,7 +330,7 @@ func TestTriviaLivesRechargeFreeVsPass(t *testing.T) {
 		t.Fatalf("Usuario gratis debió recargar a 3 vidas tras 24h: changed=%v secs=%d lives=%d", changed, secs, freeUser.TriviaLives)
 	}
 
-	// 2. Usuario Drafting Pass ($0.99/mes o $9.99/año): recarga cada 3h
+	// 2. Usuario Drafting Pass ($0.99/mes o $9.99/año): Trivia ilimitado sin tiempo de espera
 	exp := start.Add(30 * 24 * time.Hour)
 	passUser := models.User{
 		ID:                   uuid.New(),
@@ -340,11 +340,11 @@ func TestTriviaLivesRechargeFreeVsPass(t *testing.T) {
 		PassPlan:             models.PlanPassMonthly,
 		PassExpiresAt:        &exp,
 	}
-	if changed, secs := passUser.ApplyDailyTriviaRecharge(start.Add(2 * time.Hour)); changed || secs <= 0 || passUser.TriviaLives != 0 {
-		t.Fatalf("Usuario Pass no debe recargar a las 2h: changed=%v secs=%d lives=%d", changed, secs, passUser.TriviaLives)
+	if changed, secs := passUser.ApplyDailyTriviaRecharge(start.Add(1 * time.Second)); !changed || secs != 0 || passUser.TriviaLives != 3 {
+		t.Fatalf("Usuario Pass debe tener Trivia ilimitado sin espera: changed=%v secs=%d lives=%d", changed, secs, passUser.TriviaLives)
 	}
-	if changed, secs := passUser.ApplyDailyTriviaRecharge(start.Add(3 * time.Hour)); !changed || secs != 0 || passUser.TriviaLives != 3 {
-		t.Fatalf("Usuario Pass debió recargar a 3 vidas tras 3h: changed=%v secs=%d lives=%d", changed, secs, passUser.TriviaLives)
+	if !passUser.ConsumeTriviaLife() || passUser.TriviaLives != 3 {
+		t.Fatalf("Usuario Pass no debe perder vidas al fallar en Trivia: lives=%d", passUser.TriviaLives)
 	}
 }
 

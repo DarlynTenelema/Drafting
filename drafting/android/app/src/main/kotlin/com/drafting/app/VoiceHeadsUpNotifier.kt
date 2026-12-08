@@ -17,6 +17,21 @@ object VoiceHeadsUpNotifier {
     const val CHANNEL_ID = "DraftingVoicePingChannel"
     private const val NOTIFICATION_ID = 4042
 
+    fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Invitaciones de Voz en Draft",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Avisos rápidos en pantalla cuando un compañero de tu draft quiere hablar por voz."
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
     fun showDraftPing(
         context: Context,
         hostNickname: String,
@@ -25,17 +40,7 @@ object VoiceHeadsUpNotifier {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Invitaciones de Voz en Draft",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Avisos rápidos en pantalla cuando un compañero de tu draft quiere hablar por voz."
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(channel)
-        }
+        ensureChannel(context)
 
         val badge = when (hostCardColor.lowercase()) {
             "green" -> "🟢"

@@ -1,53 +1,77 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../../theme/app_theme.dart';
+/// Aro circular azul brillante alrededor del avatar para distinguir
+/// a los usuarios de pago (Drafting Pass activo) de los usuarios normales.
+class ProAvatarRing extends StatelessWidget {
+  final bool isPro;
+  final Widget child;
+  final double borderWidth;
+  final double padding;
+  final bool showDefaultBorder;
 
-/// Insignia dorada PRO para suscriptores activos de Drafting Pass.
-class ProBadge extends StatelessWidget {
-  final bool compact;
+  static const Color brightBlue = Color(0xFF00B4FF);
+  static const Color electricCyan = Color(0xFF38E8FF);
+  static const Color deepBlue = Color(0xFF2563EB);
 
-  const ProBadge({super.key, this.compact = false});
+  const ProAvatarRing({
+    super.key,
+    required this.isPro,
+    required this.child,
+    this.borderWidth = 2.2,
+    this.padding = 2.0,
+    this.showDefaultBorder = true,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 5.5 : 7,
-        vertical: compact ? 1.5 : 2.5,
-      ),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF59E0B), AppTheme.hextechGold],
+    if (!isPro) {
+      if (!showDefaultBorder) return child;
+      return Container(
+        padding: EdgeInsets.all(padding),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.18),
+            width: 1.2,
+          ),
         ),
-        borderRadius: BorderRadius.circular(compact ? 6 : 8),
+        child: child,
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.all(borderWidth),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            electricCyan,
+            brightBlue,
+            deepBlue,
+          ],
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.hextechGold.withValues(alpha: 0.35),
-            blurRadius: compact ? 4 : 7,
+            color: brightBlue.withValues(alpha: 0.72),
+            blurRadius: 10,
+            spreadRadius: 0.6,
+          ),
+          BoxShadow(
+            color: electricCyan.withValues(alpha: 0.35),
+            blurRadius: 16,
+            spreadRadius: 0.2,
           ),
         ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.workspace_premium_rounded,
-            size: compact ? 10.5 : 12.5,
-            color: Colors.black,
-          ),
-          SizedBox(width: compact ? 2 : 3),
-          Text(
-            'PRO',
-            style: GoogleFonts.outfit(
-              fontSize: compact ? 9.5 : 10.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.6,
-              color: Colors.black,
-              height: 1.0,
-            ),
-          ),
-        ],
+      child: Container(
+        padding: EdgeInsets.all(padding),
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(0xFF0B0E14),
+        ),
+        child: child,
       ),
     );
   }

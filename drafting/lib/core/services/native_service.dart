@@ -401,6 +401,8 @@ class NativeService {
     required String roomId,
     required String baseUrl,
     required String sessionToken,
+    bool requireMutualAllow = false,
+    String? initialAllowedPeerId,
   }) async {
     final Map<dynamic, dynamic>? res = await _channel.invokeMethod('connectVoiceRoom', {
       'livekitUrl': livekitUrl,
@@ -408,6 +410,9 @@ class NativeService {
       'roomId': roomId,
       'baseUrl': baseUrl,
       'sessionToken': sessionToken,
+      'requireMutualAllow': requireMutualAllow,
+      if (initialAllowedPeerId != null && initialAllowedPeerId.isNotEmpty)
+        'initialAllowedPeerId': initialAllowedPeerId,
     });
     return res == null ? {'ok': false, 'message': 'Sin respuesta nativa'} : Map<String, dynamic>.from(res);
   }
@@ -434,5 +439,35 @@ class NativeService {
       if (res != null) return Map<String, dynamic>.from(res);
     } catch (_) {}
     return {'isConnected': false, 'isMuted': false, 'roomId': '', 'participantCount': 0};
+  }
+
+  /// Reproduce texto usando el sistema de voz 100% local (Sherpa-ONNX si está instalado o TTS nativo de Android).
+  static Future<bool> speakLocalText({
+    required String text,
+    String language = 'es',
+    double speechRate = 1.05,
+    String utteranceId = 'guide_narration',
+  }) async {
+    try {
+      final bool? ok = await _channel.invokeMethod<bool>('speakLocalText', {
+        'text': text,
+        'language': language,
+        'speechRate': speechRate,
+        'utteranceId': utteranceId,
+      });
+      return ok ?? false;
+    } catch (e) {
+      debugPrint('Failed to speak local text: $e');
+      return false;
+    }
+  }
+
+  /// Detiene inmediatamente la narración del sistema de voz local.
+  static Future<void> stopLocalSpeech() async {
+    try {
+      await _channel.invokeMethod('stopLocalSpeech');
+    } catch (e) {
+      debugPrint('Failed to stop local speech: $e');
+    }
   }
 }

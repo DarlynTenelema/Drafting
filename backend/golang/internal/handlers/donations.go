@@ -11,6 +11,7 @@ import (
 	"backend/internal/database"
 	"backend/internal/middleware"
 	"backend/internal/models"
+	"backend/internal/notifications"
 	"backend/internal/playstore"
 
 	"gorm.io/gorm/clause"
@@ -65,6 +66,14 @@ var AvailableDonationTiers = []DonationTier{
 		BonusQueries: 25,
 		Badge:        "Top Ranking",
 		IconType:     "crown",
+	},
+	{
+		ID:           "donate_ios_launch",
+		Name:         "Salida a iOS (2 Meses Gratis: Enero y Febrero)",
+		PriceUSD:     0.99,
+		BonusQueries: 50,
+		Badge:        "Fundador iOS",
+		IconType:     "apple",
 	},
 }
 
@@ -236,11 +245,27 @@ func ContributeDonation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := tx.Model(&lockedUser).Updates(map[string]interface{}{
+	userUpdates := map[string]interface{}{
 		"classic_purchased": lockedUser.ClassicPurchased,
 		"purchased_queries": lockedUser.PurchasedQueries,
 		"available_queries": lockedUser.AvailableQueries,
-	}).Error; err != nil {
+	}
+
+	// Recompensa instantánea "Salida a iOS":
+	// Activa de inmediato el Aro Azul Brillante y asegura los 2 meses gratis (Enero y Febrero hasta el 1 de Marzo).
+	if tier.ID == "donate_ios_launch" {
+		marchFirst := time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC)
+		if lockedUser.PassExpiresAt == nil || lockedUser.PassExpiresAt.Before(marchFirst) {
+			lockedUser.PassStatus = "active"
+			lockedUser.PassPlan = "donate_ios_launch"
+			lockedUser.PassExpiresAt = &marchFirst
+			userUpdates["pass_status"] = lockedUser.PassStatus
+			userUpdates["pass_plan"] = lockedUser.PassPlan
+			userUpdates["pass_expires_at"] = lockedUser.PassExpiresAt
+		}
+	}
+
+	if err := tx.Model(&lockedUser).Updates(userUpdates).Error; err != nil {
 		tx.Rollback()
 		http.Error(w, "Error actualizando usuario", http.StatusInternalServerError)
 		return
@@ -282,11 +307,16 @@ func ContributeDonation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	successMessage := fmt.Sprintf("¡Gracias por tu aporte de $%.2f! Subiste en el Ranking de Donadores y recibiste +%d consultas de regalo.", tier.PriceUSD, tier.BonusQueries)
+	if tier.ID == "donate_ios_launch" {
+		successMessage = "¡Gracias por apoyar la salida a iOS con $0.99! Tu aporte quedó registrado para recibir 2 meses gratis (enero y febrero)."
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":           true,
 		"already_processed": false,
-		"message":           fmt.Sprintf("¡Gracias por tu aporte de $%.2f! Subiste en el Ranking de Donadores y recibiste +%d consultas de regalo.", tier.PriceUSD, tier.BonusQueries),
+		"message":           successMessage,
 		"tier_id":           tier.ID,
 		"queries_added":     tier.BonusQueries,
 		"available_queries": lockedUser.AvailableQueries,
@@ -393,5 +423,69 @@ func UpdateDonorProfile(w http.ResponseWriter, r *http.Request) {
 		"success":       true,
 		"message":       "¡Tu canal y estado de directo se han actualizado en el Ranking de Donadores!",
 		"donor_profile": donor,
+	})
+}
+
+type IosLaunchPushRequest struct {
+	Preset string `json:"preset"` // "launch" | "mid_10d" | "final_48h"
+	Title  string `json:"title,omitempty"`
+	Body   string `json:"body,omitempty"`
+}
+
+// SendIosLaunchPushCampaign permite al administrador enviar las notificaciones push de la campaña
+// "Salida a iOS" únicamente a los usuarios que aún no han donado (tópico FCM: ios_launch_campaign).
+func SendIosLaunchPushCampaign(w http.ResponseWriter, r *http.Request) {
+	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
+	if !ok || user == nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !strings.EqualFold(strings.TrimSpace(user.Email), "0805409802d@gmail.com") && !strings.EqualFold(user.Role, "admin") {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	var req IosLaunchPushRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Solicitud inválida", http.StatusBadRequest)
+		return
+	}
+
+	title := strings.TrimSpace(req.Title)
+	body := strings.TrimSpace(req.Body)
+
+	switch strings.ToLower(strings.TrimSpace(req.Preset)) {
+	case "mid_10d":
+		if title == "" {
+			title = "⏳ Faltan solo 10 días para la oferta Salida a iOS"
+		}
+		if body == "" {
+			body = "Ahorra 50%: apoya con $0.99 y recibe 2 meses gratis (Enero y Febrero) + Aro Azul Brillante al instante."
+		}
+	case "final_48h":
+		if title == "" {
+			title = "🔥 ¡¡Últimas 48 horas!! Oferta Salida a iOS"
+		}
+		if body == "" {
+			body = "La oferta está a punto de expirar. Asegura tus 2 meses gratis por $0.99 antes del 31 de diciembre."
+		}
+	default: // "launch"
+		if title == "" {
+			title = "🚀 Ayúdanos a llevar Drafting a iOS"
+		}
+		if body == "" {
+			body = "Apoya con solo $0.99 (Ahorra 50%) y llévate Enero y Febrero GRATIS + tu Aro Azul Brillante hoy mismo."
+		}
+	}
+
+	_ = notifications.SendIosLaunchCampaignPush(title, body)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"topic":   "ios_launch_campaign",
+		"title":   title,
+		"body":    body,
+		"message": "Notificación push de campaña Salida a iOS enviada a quienes aún no han donado.",
 	})
 }

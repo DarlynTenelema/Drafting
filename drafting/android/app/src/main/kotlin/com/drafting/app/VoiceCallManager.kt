@@ -57,6 +57,16 @@ object VoiceCallManager {
         private set
 
     @Volatile
+    private var isConnecting: Boolean = false
+
+    @Volatile
+    private var connectingRoomId: String = ""
+
+    @Volatile
+    var connectedSinceMs: Long = 0L
+        private set
+
+    @Volatile
     var isMuted: Boolean = false
         private set
 
@@ -87,9 +97,10 @@ object VoiceCallManager {
     var pendingSessionToken: String = ""
         private set
 
-    // Callbacks hacia CaptureService para actualizar UI flotante e indicador de esquina
+    // Callbacks hacia CaptureService para actualizar UI flotante y notificación
     var onActiveSpeakerChanged: ((String) -> Unit)? = null
     var onCallStateChanged: ((Boolean) -> Unit)? = null
+    var onMuteChanged: ((Boolean) -> Unit)? = null
 
     // Consentimiento mutuo por par:
     // - `allowedPeerIds`: pares con consentimiento mutuo A <-> B.
@@ -211,6 +222,7 @@ object VoiceCallManager {
         baseUrl: String,
         sessionToken: String,
         requireMutualAllow: Boolean = false,
+        initialAllowedPeerId: String? = null,
         onResult: ((Boolean, String) -> Unit)? = null
     ) {
         if (livekitUrl.isBlank() || livekitToken.isBlank()) {
@@ -222,11 +234,26 @@ object VoiceCallManager {
             return
         }
 
+        // Evitar doble conexión simultánea a la misma sala (previene DUPLICATE_IDENTITY en LiveKit)
+        if ((isConnected && activeRoomId == roomId) || (isConnecting && connectingRoomId == roomId)) {
+            if (!initialAllowedPeerId.isNullOrBlank()) {
+                allowPeerAudio(initialAllowedPeerId)
+            }
+            onResult?.invoke(true, "Conectado al chat de voz")
+            return
+        }
+
         if (isConnected && activeRoomId.isNotEmpty() && activeRoomId != roomId) {
             disconnect(reason = "switched_room")
         }
 
         this.requireMutualAllow = requireMutualAllow
+        if (!initialAllowedPeerId.isNullOrBlank()) {
+            rejectedPeerIds.remove(initialAllowedPeerId.trim())
+            allowedPeerIds.add(initialAllowedPeerId.trim())
+        }
+        isConnecting = true
+        connectingRoomId = roomId
         appContextRef = context.applicationContext
         lastBaseUrl = baseUrl
         lastSessionToken = sessionToken
@@ -264,6 +291,9 @@ object VoiceCallManager {
                 activeRoom = room
                 activeRoomId = roomId
                 isConnected = true
+                isConnecting = false
+                connectingRoomId = ""
+                connectedSinceMs = System.currentTimeMillis()
                 isMuted = false
                 currentSpeakerName = ""
 
@@ -298,8 +328,20 @@ object VoiceCallManager {
                                 }
                             }
                             is RoomEvent.Disconnected -> {
-                                currentSpeakerName = ""
-                                onActiveSpeakerChanged?.invoke("")
+                                // Si LiveKit se desconecta por red/servidor, limpiar estado para no dejar la UI trabada
+                                if (activeRoom === room) {
+                                    LocalVoiceSttBridge.stop()
+                                    activeRoom = null
+                                    activeRoomId = ""
+                                    isConnected = false
+                                    isConnecting = false
+                                    connectingRoomId = ""
+                                    connectedSinceMs = 0L
+                                    isMuted = false
+                                    currentSpeakerName = ""
+                                    onActiveSpeakerChanged?.invoke("")
+                                    onCallStateChanged?.invoke(false)
+                                }
                             }
                             else -> {}
                         }
@@ -312,6 +354,9 @@ object VoiceCallManager {
             } catch (e: Throwable) {
                 Log.e(TAG, "Error conectando a LiveKit: ${e.message}", e)
                 isConnected = false
+                isConnecting = false
+                connectingRoomId = ""
+                connectedSinceMs = 0L
                 activeRoom = null
                 onCallStateChanged?.invoke(false)
                 onResult?.invoke(false, e.message ?: "Error de conexión de voz")
@@ -324,6 +369,7 @@ object VoiceCallManager {
         val nextMuted = !isMuted
         isMuted = nextMuted
         LocalVoiceSttBridge.setMuted(nextMuted)
+        onMuteChanged?.invoke(nextMuted)
         scope.launch {
             try {
                 room.localParticipant.setMicrophoneEnabled(!nextMuted)
@@ -374,6 +420,9 @@ object VoiceCallManager {
         activeRoom = null
         activeRoomId = ""
         isConnected = false
+        isConnecting = false
+        connectingRoomId = ""
+        connectedSinceMs = 0L
         isMuted = false
         currentSpeakerName = ""
         clearRejectedPeers()

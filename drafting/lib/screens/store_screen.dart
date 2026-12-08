@@ -77,7 +77,7 @@ class _StoreScreenState extends State<StoreScreen>
         if (!result.alreadyProcessed && result.isSubscription) {
           _showActivationDialog(
             title: '¡Bienvenido a Drafting Pass!',
-            subtitle: 'Tu suscripción PRO está activa. Ya disfrutas Videos offline (100/día), recarga de Trivia cada 3 horas, acceso a Impulsa tu canal y tu Insignia PRO.',
+            subtitle: 'Tu plan está activo. Ya disfrutas Videos 100% offline (100/día), Trivia ilimitado sin tiempo de espera, tus redes en Impulsa tu Canal y la insignia PRO de Drafting Pass.',
           );
         } else if (result.message != null && result.message!.isNotEmpty) {
           AppSnackBar.showSuccess(context, result.message!);
@@ -575,7 +575,7 @@ class _StoreScreenState extends State<StoreScreen>
                         _buildSectionLabel(
                           icon: Icons.offline_pin_rounded,
                           color: AppTheme.hextechEmerald,
-                          label: 'Videos Offline (100/día)',
+                          label: 'Videos 100% offline (100/día durante 30 días)',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
@@ -587,44 +587,79 @@ class _StoreScreenState extends State<StoreScreen>
 
                         const SizedBox(height: 14),
                         _buildSectionLabel(
-                          icon: Icons.bolt_rounded,
+                          icon: Icons.all_inclusive_rounded,
                           color: const Color(0xFFFB923C),
-                          label: 'Trivia Acelerada (24h → 3h)',
+                          label: 'Juega en Trivia sin tiempo de espera',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
-                          'Reduce la espera de tus 3 vidas de Trivia de 24 horas a solo 3 horas',
-                        ),
-                        _buildBenefitRow(
-                          'Juega hasta 8 veces más rondas al día en las 7 modalidades de Wild Rift',
+                          'Uso ilimitado en todas las modalidades de Trivia sin perder vidas ni esperar 24 horas',
                         ),
 
                         const SizedBox(height: 14),
                         _buildSectionLabel(
                           icon: Icons.rocket_launch_rounded,
                           color: AppTheme.hextechPink,
-                          label: 'Acceso a "Impulsa tu Canal"',
+                          label: 'Muestra tus redes sociales a la comunidad de Wild Rift',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
-                          'Conecta tus enlaces de Twitch, TikTok, Facebook, Kick y YouTube en tu perfil',
-                        ),
-                        _buildBenefitRow(
-                          'Lleva tráfico real desde la comunidad de Drafting directo a tus canales',
+                          'Conecta tus enlaces de Twitch, TikTok, Facebook, Kick y YouTube desde "Impulsa tu Canal"',
                         ),
 
                         const SizedBox(height: 14),
                         _buildSectionLabel(
-                          icon: Icons.workspace_premium_rounded,
-                          color: AppTheme.hextechGold,
-                          label: 'Insignia PRO & Evolución Continua',
+                          icon: Icons.verified_user_rounded,
+                          color: const Color(0xFF00B4FF),
+                          label: 'Insignia Pro de Drafting Pass',
                         ),
                         const SizedBox(height: 10),
                         _buildBenefitRow(
-                          'Insignia dorada PRO destacada junto a tu nombre en tu perfil, Reels y comentarios',
+                          'Círculo azul brillante alrededor de tu avatar en tu perfil, Reels y comentarios',
                         ),
+
+                        const SizedBox(height: 14),
+                        _buildSectionLabel(
+                          icon: Icons.auto_awesome_rounded,
+                          color: AppTheme.hextechPurple,
+                          label: 'Chat Coach para analizar tus partidas',
+                        ),
+                        const SizedBox(height: 10),
                         _buildBenefitRow(
-                          'Acceso automático a las próximas funciones PRO que agreguemos al Pass',
+                          'Analiza tus partidas, builds y decisiones junto al Chat Coach con IA',
+                        ),
+
+                        const SizedBox(height: 14),
+                        _buildSectionLabel(
+                          icon: Icons.forum_rounded,
+                          color: AppTheme.hextechCyan,
+                          label: 'Acceso al muro social',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBenefitRow(
+                          'Publica, interactúa y comparte estrategias con toda la comunidad',
+                        ),
+
+                        const SizedBox(height: 14),
+                        _buildSectionLabel(
+                          icon: Icons.emoji_events_rounded,
+                          color: AppTheme.hextechGold,
+                          label: 'Entradas a todos los torneos organizados',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBenefitRow(
+                          'Participa en todos los torneos oficiales que organicemos en Drafting',
+                        ),
+
+                        const SizedBox(height: 14),
+                        _buildSectionLabel(
+                          icon: Icons.construction_rounded,
+                          color: AppTheme.accent,
+                          label: 'Acceso a todas nuestras futuras herramientas',
+                        ),
+                        const SizedBox(height: 10),
+                        _buildBenefitRow(
+                          'Acceso automático a cada nueva herramienta que sigamos desarrollando para ti',
                         ),
                       ],
                     ),

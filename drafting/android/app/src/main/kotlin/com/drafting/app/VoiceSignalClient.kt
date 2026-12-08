@@ -57,6 +57,7 @@ object VoiceSignalClient {
     var onPairConnected: ((roomId: String, peerUserId: String, lkUrl: String, lkToken: String, lkConfigured: Boolean) -> Unit)? = null
     var onPairRejected: ((roomId: String, peerUserId: String) -> Unit)? = null
     var onPairWaiting: ((roomId: String, peerUserId: String) -> Unit)? = null
+    var onParticipantLeft: ((roomId: String, peerUserId: String) -> Unit)? = null
 
     fun connect(context: Context, baseUrl: String?, sessionToken: String?) {
         if (baseUrl.isNullOrBlank() || sessionToken.isNullOrBlank()) return
@@ -208,6 +209,16 @@ object VoiceSignalClient {
                     if (peerUserId.isNotBlank()) {
                         mainHandler.post {
                             onPairWaiting?.invoke(roomId, peerUserId)
+                        }
+                    }
+                }
+
+                "voice_participant_left" -> {
+                    val roomId = payload.optString("room_id", "")
+                    val peerUserId = payload.optString("user_id", "")
+                    if (peerUserId.isNotBlank()) {
+                        mainHandler.post {
+                            onParticipantLeft?.invoke(roomId, peerUserId)
                         }
                     }
                 }
