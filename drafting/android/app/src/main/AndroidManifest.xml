@@ -91,6 +91,12 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
+
+        <!-- Receiver de pruebas MOCK de notificaciones de Brief cada 10s en segundo plano -->
+        <receiver
+            android:name=".BriefMockNotificationReceiver"
+            android:enabled="true"
+            android:exported="false" />
     </application>
     <queries>
         <intent>

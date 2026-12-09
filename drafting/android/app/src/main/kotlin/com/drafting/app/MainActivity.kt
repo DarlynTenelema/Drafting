@@ -534,6 +534,12 @@ class MainActivity : FlutterActivity() {
                 val targetUrl = call.argument<String>("url") ?: ""
                 showNativeEventNotification(title, body, targetUrl)
                 result.success(true)
+            } else if (call.method == "startBriefMockAlarm") {
+                BriefMockNotificationReceiver.start(applicationContext)
+                result.success(true)
+            } else if (call.method == "stopBriefMockAlarm") {
+                BriefMockNotificationReceiver.stop(applicationContext)
+                result.success(true)
             } else if (call.method == "showVoiceDraftPing") {
                 val hostNickname = call.argument<String>("hostNickname") ?: "Un aliado"
                 val hostCardColor = call.argument<String>("hostCardColor") ?: "blue"
@@ -1009,7 +1015,8 @@ class MainActivity : FlutterActivity() {
             } else {
                 PendingIntent.FLAG_UPDATE_CURRENT
             }
-            val pendingIntent = PendingIntent.getActivity(this, 202, clickIntent, pendingFlags)
+            val notifId = (System.currentTimeMillis() % 100000).toInt() + 2000
+            val pendingIntent = PendingIntent.getActivity(this, notifId, clickIntent, pendingFlags)
 
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(this, channelId)
@@ -1021,12 +1028,14 @@ class MainActivity : FlutterActivity() {
             val notification = builder
                 .setContentTitle(title)
                 .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setAutoCancel(true)
+                .setDefaults(Notification.DEFAULT_ALL)
                 .setContentIntent(pendingIntent)
                 .build()
 
-            nm.notify(202, notification)
+            nm.notify(notifId, notification)
         } catch (_: Exception) {}
     }
 

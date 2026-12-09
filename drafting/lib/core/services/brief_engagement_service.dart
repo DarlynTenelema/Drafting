@@ -545,11 +545,23 @@ class BriefEngagementService {
   }
 
   /// Inicia el temporizador MOCK cada 10 segundos si está habilitado.
-  void startMockTimerIfEnabled({bool fireImmediately = false}) {
+  /// Solicita permiso de notificaciones en Android 13+ y activa también el AlarmManager nativo
+  /// para que las notificaciones aparezcan incluso fuera de la app.
+  Future<void> startMockTimerIfEnabled({bool fireImmediately = false}) async {
     if (!enableMockNotificationsEvery10s) return;
     if (_isMockRunning) return;
 
     _isMockRunning = true;
+
+    // Asegurar permiso de notificaciones en Android 13+
+    try {
+      final enabled = await NativeService.areNotificationsEnabled();
+      if (!enabled) {
+        await NativeService.requestNotificationPermission();
+      }
+      await NativeService.startBriefMockAlarm();
+    } catch (_) {}
+
     if (fireImmediately) {
       _dispatchMockNotification();
     }
@@ -559,11 +571,12 @@ class BriefEngagementService {
     debugPrint('🔔 BriefEngagementService: Modo MOCK activo (1 notificación cada ${mockInterval.inSeconds}s)');
   }
 
-  /// Detiene el temporizador MOCK.
+  /// Detiene el temporizador MOCK (in-app y alarma nativa en segundo plano).
   void stopMockTimer() {
     _mockTimer?.cancel();
     _mockTimer = null;
     _isMockRunning = false;
+    NativeService.stopBriefMockAlarm();
     debugPrint('🔕 BriefEngagementService: Modo MOCK pausado');
   }
 
@@ -573,6 +586,7 @@ class BriefEngagementService {
       stopMockTimer();
     } else {
       _isMockRunning = true;
+      NativeService.startBriefMockAlarm();
       _dispatchMockNotification();
       _mockTimer = Timer.periodic(mockInterval, (_) {
         _dispatchMockNotification();
@@ -591,15 +605,18 @@ class BriefEngagementService {
     if (!_notifStreamCtrl.isClosed) {
       _notifStreamCtrl.add(item);
     }
-    // También dispara la notificación nativa del sistema operativo (Android/iOS)
-    try {
-      await NativeService.showEventNotification(
-        title: item.title,
-        body: item.body,
-        url: '',
-      );
-    } catch (e) {
-      debugPrint('⚠️ Error disparando notificación nativa mock de Brief: $e');
+    // En Android, BriefMockNotificationReceiver (AlarmManager) ya dispara la notificación
+    // heads-up nativa cada 10s tanto dentro como fuera de la app sin duplicarla.
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      try {
+        await NativeService.showEventNotification(
+          title: item.title,
+          body: item.body,
+          url: '',
+        );
+      } catch (e) {
+        debugPrint('⚠️ Error disparando notificación nativa mock de Brief: $e');
+      }
     }
   }
 }

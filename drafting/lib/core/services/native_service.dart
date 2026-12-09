@@ -246,6 +246,24 @@ class NativeService {
     }
   }
 
+  /// Inicia el receiver nativo de Android que dispara notificaciones Brief cada 10s incluso fuera de la app
+  static Future<void> startBriefMockAlarm() async {
+    try {
+      await _channel.invokeMethod('startBriefMockAlarm');
+    } catch (e) {
+      debugPrint("Failed to start Brief mock alarm: $e");
+    }
+  }
+
+  /// Detiene el receiver nativo de pruebas MOCK de Brief
+  static Future<void> stopBriefMockAlarm() async {
+    try {
+      await _channel.invokeMethod('stopBriefMockAlarm');
+    } catch (e) {
+      debugPrint("Failed to stop Brief mock alarm: $e");
+    }
+  }
+
   /// Ejecuta el análisis de Draft 100% local (Motor Matemático + SLM GGUF si está descargado)
   static Future<Map<String, dynamic>> analyzeLocalDraft({
     required String role,
