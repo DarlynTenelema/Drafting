@@ -99,6 +99,58 @@ var WeeklyChallengeBriefNotifications = []BriefCampaignNotification{
 	},
 }
 
+// IsBriefNotificationAllowedDay valida la regla de producción:
+// Solo Lunes, Miércoles y Viernes (Sábado y Domingo de descanso total).
+func IsBriefNotificationAllowedDay(t time.Time) bool {
+	switch t.Weekday() {
+	case time.Monday, time.Wednesday, time.Friday:
+		return true
+	default:
+		return false
+	}
+}
+
+// SundayReplacementBriefNotifications son las notificaciones reservadas de Domingo
+// que entran como reemplazo cuando la cola principal ya completó su rotación.
+var SundayReplacementBriefNotifications = []BriefCampaignNotification{
+	{
+		Type:           "brief_challenge",
+		Kind:           "sunday_replacement",
+		Title:          "🏆 Reto especial: Pentakill o jugada de la semana",
+		Body:           "Sube el clip del que más orgulloso estés y compite por hacerte viral en Brief.",
+		ChallengeID:    "w1_d7_pentakill",
+		ChallengeTag:   "pentakill",
+		ChallengeTitle: "Pentakill o jugada de la semana",
+	},
+	{
+		Type:           "brief_challenge",
+		Kind:           "sunday_replacement",
+		Title:          "🎙️ Reto especial: Convénceme de jugar tu main en 15s",
+		Body:           "Habla a cámara o muestra una jugada explicando por qué tu main está roto.",
+		ChallengeID:    "w2_d7_main_pitch",
+		ChallengeTag:   "mimain",
+		ChallengeTitle: "Convénceme de jugar tu main en 15s",
+	},
+	{
+		Type:           "brief_challenge",
+		Kind:           "sunday_replacement",
+		Title:          "🌟 Reto especial: Tu clip más viral del mes",
+		Body:           "Sube tu mejor jugada, lleva tráfico directo a tus redes y gana $1.00 USD por cada 1,000 vistas.",
+		ChallengeID:    "w3_d7_highlight",
+		ChallengeTag:   "tendencia",
+		ChallengeTitle: "Tu clip más viral del mes",
+	},
+	{
+		Type:           "brief_challenge",
+		Kind:           "sunday_replacement",
+		Title:          "🚀 Reto especial: Preséntate a la comunidad de Drafting",
+		Body:           "Di qué rol juegas, vincula tu canal y suma nuevos seguidores hoy en Brief.",
+		ChallengeID:    "w4_d7_showcase",
+		ChallengeTag:   "comunidad",
+		ChallengeTitle: "Preséntate a la comunidad de Drafting",
+	},
+}
+
 // SendBriefCampaignToAllUsers envía una notificación de campaña Brief (reto o recurrente) al tópico all_users.
 func SendBriefCampaignToAllUsers(campaign BriefCampaignNotification) error {
 	if err := initFCMClient(); err != nil {

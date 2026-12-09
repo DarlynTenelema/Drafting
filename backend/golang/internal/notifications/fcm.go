@@ -341,4 +341,68 @@ func SendVoiceInvitePush(deviceToken, roomID, hostNickname, hostCardColor string
 	}()
 }
 
+// SendBriefInteractionPush envía una notificación push inteligente a un dispositivo específico
+// por interacciones en Brief (like, comentario, respuesta, guardado, seguidor o hito de vistas).
+func SendBriefInteractionPush(deviceToken, interactionType, title, body, reelID, actorID string) {
+	deviceToken = strings.TrimSpace(deviceToken)
+	if deviceToken == "" {
+		return
+	}
+
+	go func() {
+		if err := initFCMClient(); err != nil || fcmClient == nil || fcmProjectID == "" {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+
+		payload := fcmPayload{
+			Message: fcmMessage{
+				Token: deviceToken,
+				Notification: &fcmNotification{
+					Title: title,
+					Body:  body,
+				},
+				Data: map[string]string{
+					"type":             "brief_interaction",
+					"interaction_type": interactionType,
+					"reel_id":          reelID,
+					"actor_id":         actorID,
+					"title":            title,
+					"body":             body,
+				},
+				Android: &fcmAndroid{
+					Priority: "HIGH",
+					Notification: &fcmAndroidNotification{
+						ChannelID:            "DraftingBriefTrendsChannel",
+						DefaultSound:         true,
+						NotificationPriority: "PRIORITY_HIGH",
+					},
+				},
+			},
+		}
+
+		bodyBytes, err := json.Marshal(payload)
+		if err != nil {
+			return
+		}
+
+		url := fmt.Sprintf("https://fcm.googleapis.com/v1/projects/%s/messages:send", fcmProjectID)
+		req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(bodyBytes))
+		if err != nil {
+			return
+		}
+		req.Header.Set("Content-Type", "application/json; UTF-8")
+
+		resp, err := fcmClient.Do(req)
+		if err != nil {
+			slog.Warn("Error enviando push de interacción Brief", "error", err)
+			return
+		}
+		defer resp.Body.Close()
+		_, _ = io.ReadAll(resp.Body)
+	}()
+}
+
 

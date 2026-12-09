@@ -8,6 +8,8 @@ class _ReelPlayerItem extends StatefulWidget {
   final VoidCallback onLike;
   final VoidCallback onSave;
   final VoidCallback onComments;
+  final VoidCallback onVideoReplies;
+  final ValueChanged<int> onRate;
   final VoidCallback onReport;
   final VoidCallback onFollow;
   final VoidCallback onOpenCreatorProfile;
@@ -20,6 +22,8 @@ class _ReelPlayerItem extends StatefulWidget {
     required this.onLike,
     required this.onSave,
     required this.onComments,
+    required this.onVideoReplies,
+    required this.onRate,
     required this.onReport,
     required this.onFollow,
     required this.onOpenCreatorProfile,
@@ -46,12 +50,54 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
     }
   }
   bool _showHeartAnimation = false;
+  bool _showRatingOverlay = false;
+  double _draftRating = 80;
+  Timer? _ratingHideTimer;
   bool _isPausedManually = false;
   bool _isActionsExpanded = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.reel.myRating > 0) {
+      _draftRating = widget.reel.myRating.toDouble();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ratingHideTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleHideRatingOverlay() {
+    _ratingHideTimer?.cancel();
+    _ratingHideTimer = Timer(const Duration(milliseconds: 4200), () {
+      if (mounted) setState(() => _showRatingOverlay = false);
+    });
+  }
+
+  void _openRatingOverlay() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (widget.reel.myRating > 0) {
+        _draftRating = widget.reel.myRating.toDouble();
+      }
+      _showRatingOverlay = true;
+    });
+    _scheduleHideRatingOverlay();
+  }
+
   void _triggerDoubleTap() {
     widget.onDoubleTap();
-    setState(() => _showHeartAnimation = true);
+    setState(() {
+      _showHeartAnimation = true;
+      if (widget.reel.myRating > 0) {
+        _draftRating = widget.reel.myRating.toDouble();
+      }
+      _showRatingOverlay = true;
+    });
+    _scheduleHideRatingOverlay();
     Future.delayed(const Duration(milliseconds: 700), () {
       if (mounted) setState(() => _showHeartAnimation = false);
     });
@@ -248,6 +294,143 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
               ),
             ),
 
+          // Barra Interactiva de Calificación + Corazón (aparece al dar doble tap estilo TikTok)
+          if (_showRatingOverlay)
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 146,
+              child: GestureDetector(
+                onTap: () {}, // Evita pausar el video al interactuar con la barra
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE80B1220),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: _briefRatingAccentColor(_draftRating.round()).withValues(alpha: 0.8),
+                      width: 1.4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      // Opción 1: Simple Me Encanta (Corazón)
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          widget.onLike();
+                          _scheduleHideRatingOverlay();
+                        },
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: widget.reel.hasLiked
+                                ? AppTheme.hextechCrimson.withValues(alpha: 0.22)
+                                : Colors.white.withValues(alpha: 0.08),
+                            border: Border.all(
+                              color: widget.reel.hasLiked
+                                  ? AppTheme.hextechCrimson
+                                  : Colors.white24,
+                            ),
+                          ),
+                          child: Icon(
+                            widget.reel.hasLiked
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: widget.reel.hasLiked
+                                ? AppTheme.hextechCrimson
+                                : Colors.white,
+                            size: 21,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      // Opción 2: Barra colorida para calificar la jugada (1% - 100%)
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Califica esta jugada',
+                                  style: AppTypography.display(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  '${_draftRating.round()}%',
+                                  style: AppTypography.display(
+                                    color: _briefRatingAccentColor(_draftRating.round()),
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                Container(
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    gradient: const LinearGradient(
+                                      colors: _briefRatingGradientColors,
+                                    ),
+                                  ),
+                                ),
+                                SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 10,
+                                    activeTrackColor: Colors.transparent,
+                                    inactiveTrackColor: Colors.black.withValues(alpha: 0.55),
+                                    thumbColor: Colors.white,
+                                    overlayColor: AppTheme.hextechCyan.withValues(alpha: 0.2),
+                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+                                  ),
+                                  child: Slider(
+                                    min: 1,
+                                    max: 100,
+                                    value: _draftRating.clamp(1, 100),
+                                    onChangeStart: (_) => _ratingHideTimer?.cancel(),
+                                    onChanged: (v) {
+                                      setState(() => _draftRating = v);
+                                    },
+                                    onChangeEnd: (v) {
+                                      final score = v.round().clamp(1, 100);
+                                      HapticFeedback.mediumImpact();
+                                      widget.onRate(score);
+                                      _scheduleHideRatingOverlay();
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
           // Perfil del Creador en esquina inferior derecha con menú desplegable hacia arriba
           Positioned(
             right: 16,
@@ -309,6 +492,16 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                                 onTap: () {
                                   setState(() => _isActionsExpanded = false);
                                   widget.onComments();
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              _buildActionButton(
+                                icon: Icons.sports_kabaddi_rounded,
+                                color: AppTheme.hextechCrimson,
+                                label: _formatCompactCount(widget.reel.currentVideoReplies),
+                                onTap: () {
+                                  setState(() => _isActionsExpanded = false);
+                                  widget.onVideoReplies();
                                 },
                               ),
                               const SizedBox(height: 12),
@@ -453,6 +646,13 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                         ),
                       ),
                     ),
+                    if (widget.reel.creatorWeeklyRank > 0) ...[
+                      const SizedBox(width: 6),
+                      _WeeklyRankBadge(
+                        rank: widget.reel.creatorWeeklyRank,
+                        compact: true,
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     GestureDetector(
                       onTap: widget.onFollow,
@@ -613,6 +813,45 @@ class _ReelPlayerItemState extends State<_ReelPlayerItem> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    // Pill de calificación promedio (tappable para abrir la barra de calificación)
+                    GestureDetector(
+                      onTap: _openRatingOverlay,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: widget.reel.myRating > 0
+                                ? _briefRatingAccentColor(widget.reel.myRating).withValues(alpha: 0.7)
+                                : Colors.white.withValues(alpha: 0.14),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.bolt_rounded,
+                              size: 12,
+                              color: widget.reel.myRating > 0
+                                  ? _briefRatingAccentColor(widget.reel.myRating)
+                                  : AppTheme.hextechGold,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              widget.reel.currentRatingCount > 0
+                                  ? '${widget.reel.currentRatingAvg.round()}% (${_formatCompactCount(widget.reel.currentRatingCount)})'
+                                  : 'Calificar',
+                              style: AppTypography.body(
+                                color: Colors.white.withValues(alpha: 0.92),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

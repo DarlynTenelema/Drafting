@@ -246,21 +246,21 @@ class NativeService {
     }
   }
 
-  /// Inicia el receiver nativo de Android que dispara notificaciones Brief cada 10s incluso fuera de la app
-  static Future<void> startBriefMockAlarm() async {
+  /// Activa el programador nativo de notificaciones de Brief (Lunes/Miércoles/Viernes, 1/día, solo fuera de la app)
+  static Future<void> enableBriefNotificationSchedule() async {
     try {
-      await _channel.invokeMethod('startBriefMockAlarm');
+      await _channel.invokeMethod('enableBriefNotificationSchedule');
     } catch (e) {
-      debugPrint("Failed to start Brief mock alarm: $e");
+      debugPrint("Failed to enable Brief notification schedule: $e");
     }
   }
 
-  /// Detiene el receiver nativo de pruebas MOCK de Brief
-  static Future<void> stopBriefMockAlarm() async {
+  /// Desactiva el programador nativo de notificaciones de Brief
+  static Future<void> disableBriefNotificationSchedule() async {
     try {
-      await _channel.invokeMethod('stopBriefMockAlarm');
+      await _channel.invokeMethod('disableBriefNotificationSchedule');
     } catch (e) {
-      debugPrint("Failed to stop Brief mock alarm: $e");
+      debugPrint("Failed to disable Brief notification schedule: $e");
     }
   }
 

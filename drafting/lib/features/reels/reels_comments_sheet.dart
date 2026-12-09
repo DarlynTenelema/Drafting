@@ -278,6 +278,8 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
                         fontSize: isReply ? 12 : 13,
                       ),
                     ),
+                    if (item.weeklyRank > 0)
+                      _WeeklyRankBadge(rank: item.weeklyRank, compact: true),
                     if (isReply && item.replyToUsername.isNotEmpty) ...[
                       const Icon(Icons.arrow_right_rounded, size: 14, color: Colors.white38),
                       Text(
@@ -299,6 +301,9 @@ class _CommentsBottomSheetState extends State<_CommentsBottomSheet> {
                     fontSize: isReply ? 12.5 : 13,
                   ),
                 ),
+                // Si el autor del comentario calificó este video, mostrar su barra colorida al 50% de opacidad
+                if (item.authorRating > 0)
+                  _CommentRatingPlaceholderBar(score: item.authorRating),
                 const SizedBox(height: 4),
                 GestureDetector(
                   onTap: () => _startReply(item),

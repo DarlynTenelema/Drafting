@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import '../shared/widgets/hextech_ui.dart';
 import 'dart:math';
@@ -29,6 +30,9 @@ part '../features/reels/reels_creator_profile_sheet.dart';
 part '../features/reels/reels_video_players.dart';
 part '../features/reels/reels_creator_tools.dart';
 part '../features/reels/reels_moderation_sheets.dart';
+part '../features/reels/reels_notifications_sheet.dart';
+part '../features/reels/reels_leaderboard_sheet.dart';
+part '../features/reels/reels_video_replies_sheet.dart';
 
 class ReelsScreen extends StatefulWidget {
   final bool isTab;
@@ -76,6 +80,7 @@ class ReelsScreenState extends State<ReelsScreen>
   bool _isOpeningLandscape = false;
   bool _isOfflineMode = false;
   bool _showChallengeBanner = true;
+  int _unreadNotificationsCount = 0;
   String? _nextCursor;
   String _feedSeed = '';
 
@@ -102,6 +107,51 @@ class ReelsScreenState extends State<ReelsScreen>
     _openUploadReel(challenge: challenge ?? BriefEngagementService.instance.getTodayChallenge());
   }
 
+  /// Abre la bandeja de actividad/notificaciones de Brief (o un video específico si viene en el push).
+  Future<void> openNotificationsInbox({String? reelId}) async {
+    if (!mounted) return;
+    if (reelId != null && reelId.trim().isNotEmpty) {
+      final reel = await ReelsService.getReelById(reelId.trim());
+      if (mounted && reel != null) {
+        HextechModalSheet.show(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.black,
+          builder: (_) => _SingleReelPlayerSheet(reel: reel),
+        );
+        _refreshUnreadNotificationsCount();
+        return;
+      }
+    }
+    _openNotificationsSheet();
+  }
+
+  /// Refresca silenciosamente el contador de notificaciones sin leer (sin molestar al usuario).
+  Future<void> refreshUnreadNotificationsBadge() => _refreshUnreadNotificationsCount();
+
+  Future<void> _refreshUnreadNotificationsCount() async {
+    try {
+      final page = await ReelsService.getMyNotifications();
+      if (mounted) {
+        setState(() => _unreadNotificationsCount = page.unreadCount);
+      }
+    } catch (_) {}
+  }
+
+  void _openNotificationsSheet() {
+    HapticFeedback.selectionClick();
+    HextechModalSheet.show(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ReelsNotificationsBottomSheet(
+        onUnreadChanged: (count) {
+          if (mounted) setState(() => _unreadNotificationsCount = count);
+        },
+      ),
+    );
+  }
+
   String _generateFeedSeed() {
     final rand = Random().nextInt(1 << 30);
     return '${DateTime.now().microsecondsSinceEpoch}-$rand';
@@ -113,6 +163,7 @@ class ReelsScreenState extends State<ReelsScreen>
     WidgetsBinding.instance.addObserver(this);
     _pageController = PageController();
     _fetchReels();
+    _refreshUnreadNotificationsCount();
   }
 
   @override
@@ -123,6 +174,7 @@ class ReelsScreenState extends State<ReelsScreen>
       _controllers[_currentIndex]?.pause();
       _restorePortraitOrientation();
     } else if (!oldWidget.isActive && widget.isActive) {
+      _refreshUnreadNotificationsCount();
       if (!_isPromoPage(_currentPageIndex)) {
         final ctrl = _controllers[_currentIndex];
         if (ctrl != null && ctrl.value.isInitialized) {
@@ -541,6 +593,55 @@ class ReelsScreenState extends State<ReelsScreen>
         });
       }
     }
+  }
+
+  Future<void> _handleRate(ReelModel reel, int score) async {
+    final prevRating = reel.myRating;
+    setState(() {
+      reel.myRating = score;
+    });
+    try {
+      final res = await ReelsService.rateReel(reel.id, score);
+      if (mounted) {
+        setState(() {
+          reel.myRating = (res['my_rating'] as num?)?.toInt() ?? score;
+          reel.currentRatingAvg = (res['rating_avg'] as num?)?.toDouble() ?? reel.currentRatingAvg;
+          reel.currentRatingCount = (res['rating_count'] as num?)?.toInt() ?? reel.currentRatingCount;
+        });
+        AppSnackBar.showSuccess(context, '⚡ Calificaste esta jugada con ${reel.myRating}%');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => reel.myRating = prevRating);
+      }
+    }
+  }
+
+  void _openVideoReplies(ReelModel reel) {
+    HextechModalSheet.show(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ReelsVideoRepliesBottomSheet(
+        parentReel: reel,
+        currentUserId: widget.currentUserId,
+        isAdmin: _isAuthorizedAdmin,
+        onCountChanged: () {
+          if (mounted) setState(() {});
+        },
+        onRequestUploadNew: () => _openUploadReel(),
+      ),
+    );
+  }
+
+  void _openWeeklyLeaderboard() {
+    HapticFeedback.selectionClick();
+    HextechModalSheet.show(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _ReelsWeeklyLeaderboardSheet(),
+    );
   }
 
   void _openComments(ReelModel reel) {
@@ -1346,6 +1447,8 @@ class ReelsScreenState extends State<ReelsScreen>
                   onLike: () => _handleLike(reel),
                   onSave: () => _handleSave(reel),
                   onComments: () => _openComments(reel),
+                  onVideoReplies: () => _openVideoReplies(reel),
+                  onRate: (score) => _handleRate(reel, score),
                   onReport: () => _handleReport(reel),
                   onFollow: () => _handleFollow(reel),
                   onOpenCreatorProfile: () => _openCreatorProfile(reel),
@@ -1417,32 +1520,6 @@ class ReelsScreenState extends State<ReelsScreen>
                       ),
                       Row(
                         children: [
-                          if (BriefEngagementService.enableMockNotificationsEvery10s)
-                            IconButton(
-                              icon: Icon(
-                                BriefEngagementService.instance.isMockRunning
-                                    ? Icons.notifications_active_rounded
-                                    : Icons.notifications_off_outlined,
-                                color: BriefEngagementService.instance.isMockRunning
-                                    ? AppTheme.hextechGold
-                                    : Colors.white54,
-                                size: 21,
-                              ),
-                              tooltip: BriefEngagementService.instance.isMockRunning
-                                  ? 'Pruebas cada 10s ACTIVAS (toca para pausar)'
-                                  : 'Pruebas cada 10s PAUSADAS (toca para activar)',
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                final active = BriefEngagementService.instance.toggleMockTimer();
-                                setState(() {});
-                                AppSnackBar.showInfo(
-                                  context,
-                                  active
-                                      ? '🔔 Pruebas MOCK activas: 1 notificación cada 10s'
-                                      : '🔕 Pruebas MOCK pausadas',
-                                );
-                              },
-                            ),
                           if (_isAuthorizedAdmin)
                             IconButton(
                               icon: const Icon(
@@ -1461,6 +1538,56 @@ class ReelsScreenState extends State<ReelsScreen>
                             ),
                             tooltip: 'Reels sin conexión',
                             onPressed: _openOfflineSettingsSheet,
+                          ),
+                          // Botón Ranking Semanal (Top 10 Brief + Corona)
+                          IconButton(
+                            onPressed: _openWeeklyLeaderboard,
+                            tooltip: 'Ranking Semanal Brief',
+                            icon: const Icon(
+                              Icons.emoji_events_rounded,
+                              color: AppTheme.hextechGold,
+                              size: 22,
+                            ),
+                          ),
+                          // Botón Actividad / Notificaciones de Brief (con badge de no leídas)
+                          IconButton(
+                            onPressed: _openNotificationsSheet,
+                            tooltip: 'Actividad de Brief',
+                            icon: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: Colors.white,
+                                  size: 23,
+                                ),
+                                if (_unreadNotificationsCount > 0)
+                                  Positioned(
+                                    right: -4,
+                                    top: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.hextechCrimson,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: Colors.black, width: 1.2),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        _unreadNotificationsCount > 99
+                                            ? '99+'
+                                            : '$_unreadNotificationsCount',
+                                        style: AppTypography.display(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                           // Botón Subir Breif
                           IconButton(

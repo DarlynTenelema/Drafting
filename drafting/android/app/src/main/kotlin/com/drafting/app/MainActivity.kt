@@ -93,6 +93,8 @@ class MainActivity : FlutterActivity() {
     private var pendingModelTier: String? = "local"
     private var awaitingOverlayPermission: Boolean = false
     private var pendingOpenVoiceHub: Boolean = false
+    private var pendingOpenBriefUpload: Boolean = false
+    private var pendingBriefChallengeTag: String = ""
 
     private val resultReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -148,6 +150,10 @@ class MainActivity : FlutterActivity() {
         if (intent?.getBooleanExtra("open_voice_hub", false) == true) {
             pendingOpenVoiceHub = true
         }
+        if (intent?.getBooleanExtra("open_brief_upload", false) == true) {
+            pendingOpenBriefUpload = true
+            pendingBriefChallengeTag = intent.getStringExtra("brief_challenge_tag") ?: ""
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -160,10 +166,22 @@ class MainActivity : FlutterActivity() {
                 pendingOpenVoiceHub = true
             }
         }
+        if (intent.getBooleanExtra("open_brief_upload", false)) {
+            val tag = intent.getStringExtra("brief_challenge_tag") ?: ""
+            if (eventSink != null) {
+                eventSink?.success(
+                    mapOf("status" to "OPEN_BRIEF_UPLOAD", "code" to 221, "message" to tag)
+                )
+            } else {
+                pendingOpenBriefUpload = true
+                pendingBriefChallengeTag = tag
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        BriefNotificationReceiver.setAppInForeground(applicationContext, true)
         try {
             val manager = appUpdateManager ?: AppUpdateManagerFactory.create(applicationContext).also {
                 appUpdateManager = it
@@ -189,6 +207,11 @@ class MainActivity : FlutterActivity() {
                 }
             }
         } catch (_: Exception) {}
+    }
+
+    override fun onPause() {
+        BriefNotificationReceiver.setAppInForeground(applicationContext, false)
+        super.onPause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -231,6 +254,12 @@ class MainActivity : FlutterActivity() {
                     if (pendingOpenVoiceHub && events != null) {
                         pendingOpenVoiceHub = false
                         events.success(mapOf("status" to "OPEN_VOICE_HUB", "code" to 220, "message" to ""))
+                    }
+                    if (pendingOpenBriefUpload && events != null) {
+                        pendingOpenBriefUpload = false
+                        val tag = pendingBriefChallengeTag
+                        pendingBriefChallengeTag = ""
+                        events.success(mapOf("status" to "OPEN_BRIEF_UPLOAD", "code" to 221, "message" to tag))
                     }
                 }
                 override fun onCancel(arguments: Any?) {
@@ -534,11 +563,11 @@ class MainActivity : FlutterActivity() {
                 val targetUrl = call.argument<String>("url") ?: ""
                 showNativeEventNotification(title, body, targetUrl)
                 result.success(true)
-            } else if (call.method == "startBriefMockAlarm") {
-                BriefMockNotificationReceiver.start(applicationContext)
+            } else if (call.method == "enableBriefNotificationSchedule") {
+                BriefNotificationReceiver.enableSchedule(applicationContext)
                 result.success(true)
-            } else if (call.method == "stopBriefMockAlarm") {
-                BriefMockNotificationReceiver.stop(applicationContext)
+            } else if (call.method == "disableBriefNotificationSchedule") {
+                BriefNotificationReceiver.disableSchedule(applicationContext)
                 result.success(true)
             } else if (call.method == "showVoiceDraftPing") {
                 val hostNickname = call.argument<String>("hostNickname") ?: "Un aliado"

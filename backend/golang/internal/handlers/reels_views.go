@@ -269,6 +269,33 @@ func RecordReelView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Notificar hitos de visualizaciones (100, 500, 1,000, 5,000, 10,000) para motivar al creador
+	if counted && reel.CreatorID != uuid.Nil {
+		newViews := reel.ViewsCount + 1
+		var milestoneMsg string
+		switch newViews {
+		case 100:
+			milestoneMsg = "¡Tu Brief superó las 100 visualizaciones! Sigue así 🔥"
+		case 500:
+			milestoneMsg = "¡Tu Brief alcanzó 500 visualizaciones! Estás cerca de 1,000 🚀"
+		case 1000:
+			milestoneMsg = "¡Tu Brief llegó a 1,000 visualizaciones! Ya estás generando ingresos 💰"
+		case 5000:
+			milestoneMsg = "¡Tu Brief es tendencia con 5,000 visualizaciones! 🏆"
+		case 10000:
+			milestoneMsg = "¡Viral total! Tu Brief superó las 10,000 visualizaciones 🌟"
+		}
+		if milestoneMsg != "" {
+			reelIDCopy := reelID
+			notifyBriefInteraction(briefInteractionInput{
+				RecipientID: reel.CreatorID,
+				Type:        "milestone",
+				ReelID:      &reelIDCopy,
+				Snippet:     milestoneMsg,
+			})
+		}
+	}
+
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":           "ok",
 		"unique_counted":   counted,

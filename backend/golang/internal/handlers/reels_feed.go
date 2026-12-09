@@ -498,12 +498,15 @@ func enrichReelsFeedMetadata(reels []models.Reel, currentUser *models.User, nowU
 		followersMap[fc.FollowingID] = fc.Cnt
 	}
 
+	weeklyRanks := getWeeklyTopCreatorRanks()
+
 	for i := range reels {
 		resolveReelMediaURLs(&reels[i])
 		reels[i].IsBoosted = reels[i].BoostedUntil != nil && nowUTC.Before(reels[i].BoostedUntil.UTC())
 		reels[i].CreatorUsername = reels[i].Creator.Username
 		reels[i].CreatorAvatar = reels[i].Creator.ProfilePic
 		reels[i].CreatorIsPro = reels[i].Creator.HasActivePass(nowUTC)
+		reels[i].CreatorWeeklyRank = weeklyRanks[reels[i].CreatorID]
 		reels[i].CreatorFollowersCount = followersMap[reels[i].CreatorID]
 		if reels[i].Orientation == "" {
 			reels[i].Orientation = detectVideoOrientation(reels[i].Width, reels[i].Height, "")
@@ -515,6 +518,16 @@ func enrichReelsFeedMetadata(reels []models.Reel, currentUser *models.User, nowU
 		likedMap := make(map[uuid.UUID]bool)
 		savedMap := make(map[uuid.UUID]bool)
 		followingMap := make(map[uuid.UUID]bool)
+		myRatingMap := make(map[uuid.UUID]int)
+
+		var myRatings []models.ReelRating
+		database.DB.Model(&models.ReelRating{}).
+			Select("reel_id, score").
+			Where("user_id = ? AND reel_id IN ?", currentUser.ID, reelIDs).
+			Find(&myRatings)
+		for _, mr := range myRatings {
+			myRatingMap[mr.ReelID] = mr.Score
+		}
 
 		var likedIDs []uuid.UUID
 		database.DB.Model(&models.ReelLike{}).
@@ -544,6 +557,7 @@ func enrichReelsFeedMetadata(reels []models.Reel, currentUser *models.User, nowU
 			reels[i].HasLiked = likedMap[reels[i].ID]
 			reels[i].HasSaved = savedMap[reels[i].ID]
 			reels[i].IsFollowing = followingMap[reels[i].CreatorID]
+			reels[i].MyRating = myRatingMap[reels[i].ID]
 		}
 	}
 }

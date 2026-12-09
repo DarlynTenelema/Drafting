@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'native_service.dart';
 
@@ -66,32 +65,26 @@ class BriefNotificationItem {
   });
 }
 
-/// Motor de retos diarios/semanales y notificaciones psicológicas de Brief.
+/// Motor de retos diarios/semanales y notificaciones programadas de Brief.
 ///
-/// Incluye:
-/// 1. Retos variables por semana (4 semanas × 7 días = 28 retos distintos) para generar tendencia.
-/// 2. Notificaciones recurrentes mensuales (viralidad, tráfico a redes, $1.00 USD por cada 1,000 vistas).
-/// 3. Modo de pruebas MOCK que dispara una notificación real + banner in-app cada 10 segundos.
+/// Reglas de producción para notificaciones push locales:
+/// 1. Días permitidos: SOLO Lunes, Miércoles y Viernes (Sábado y Domingo de descanso total).
+/// 2. Máximo 1 notificación por día.
+/// 3. SOLO se muestra cuando el usuario está FUERA de la aplicación.
+/// 4. Las notificaciones que correspondían a Domingo pasan a la cola de reemplazo cuando
+///    se completa el ciclo principal.
 class BriefEngagementService {
   BriefEngagementService._();
   static final BriefEngagementService instance = BriefEngagementService._();
 
-  /// Flag de pruebas MOCK: cuando es `true`, dispara una notificación cada 10 segundos
-  /// alternando entre retos semanales y notificaciones recurrentes mensuales.
-  /// Cambiar a `false` antes de compilar para producción.
-  static const bool enableMockNotificationsEvery10s = true;
-  static const Duration mockInterval = Duration(seconds: 10);
+  /// Días establecidos para enviar notificaciones (Lunes, Miércoles y Viernes).
+  static const Set<int> allowedNotificationWeekdays = {
+    DateTime.monday,
+    DateTime.wednesday,
+    DateTime.friday,
+  };
 
-  final StreamController<BriefNotificationItem> _notifStreamCtrl =
-      StreamController<BriefNotificationItem>.broadcast();
-
-  Stream<BriefNotificationItem> get onNotification => _notifStreamCtrl.stream;
-
-  Timer? _mockTimer;
-  int _mockCursor = 0;
-  bool _isMockRunning = false;
-
-  bool get isMockRunning => _isMockRunning;
+  bool _scheduleConfigured = false;
 
   // ============================================================================
   // 1. NOTIFICACIONES RECURRENTES MENSUALES (SE REPITEN TODOS LOS MESES)
@@ -500,123 +493,22 @@ class BriefEngagementService {
         haystack.contains(today.hashtag.toLowerCase());
   }
 
-  /// Construye la cola intercalada de pruebas MOCK:
-  /// alterna 1 reto variable de la semana con 1 notificación recurrente mensual.
-  BriefNotificationItem _buildNextMockNotification() {
-    final weekChallenges = getCurrentWeekChallenges();
-    // Priorizar los 3 retos clave del usuario al inicio de las pruebas mock
-    final featuredTestChallenges = <BriefChallenge>[
-      weeklyChallengesCatalog[0], // La mejor robada de Barón
-      weeklyChallengesCatalog[1], // ¿Remontada épica?
-      weeklyChallengesCatalog[2], // Un día como jugador de LoL
-      ...weekChallenges.where(
-        (c) => c.id != 'w1_d1_baron' && c.id != 'w1_d2_comeback' && c.id != 'w1_d3_day_in_life',
-      ),
-    ];
-
-    final idx = _mockCursor++;
-    final isChallengeTurn = idx.isEven;
-
-    if (isChallengeTurn) {
-      final challengeIdx = (idx ~/ 2) % featuredTestChallenges.length;
-      final ch = featuredTestChallenges[challengeIdx];
-      return BriefNotificationItem(
-        id: 'mock_ch_${ch.id}_$idx',
-        kind: BriefNotificationKind.weeklyChallenge,
-        badge: 'RETO SEMANAL · TENDENCIA',
-        title: '${ch.emoji} Reto de hoy: ${ch.title}',
-        body: '${ch.subtitle} Súbelo a Brief y hazte viral.',
-        challenge: ch,
-        dispatchedAt: DateTime.now(),
-      );
-    } else {
-      final monthlyIdx = (idx ~/ 2) % monthlyRecurringTemplates.length;
-      final tpl = monthlyRecurringTemplates[monthlyIdx];
-      return BriefNotificationItem(
-        id: 'mock_m_${tpl['id']}_$idx',
-        kind: BriefNotificationKind.monthlyRecurring,
-        badge: tpl['badge'] ?? 'MENSUAL',
-        title: tpl['title'] ?? 'Sube tu primer video en Drafting',
-        body: tpl['body'] ?? 'Haz que más gente te conozca en Brief.',
-        challenge: getTodayChallenge(),
-        dispatchedAt: DateTime.now(),
-      );
-    }
-  }
-
-  /// Inicia el temporizador MOCK cada 10 segundos si está habilitado.
-  /// Solicita permiso de notificaciones en Android 13+ y activa también el AlarmManager nativo
-  /// para que las notificaciones aparezcan incluso fuera de la app.
-  Future<void> startMockTimerIfEnabled({bool fireImmediately = false}) async {
-    if (!enableMockNotificationsEvery10s) return;
-    if (_isMockRunning) return;
-
-    _isMockRunning = true;
-
-    // Asegurar permiso de notificaciones en Android 13+
+  /// Activa el programador nativo de producción (Lunes/Miércoles/Viernes, máx. 1/día, solo fuera de la app).
+  Future<void> configureProductionNotifications() async {
+    if (_scheduleConfigured) return;
+    _scheduleConfigured = true;
     try {
-      final enabled = await NativeService.areNotificationsEnabled();
-      if (!enabled) {
-        await NativeService.requestNotificationPermission();
-      }
-      await NativeService.startBriefMockAlarm();
-    } catch (_) {}
-
-    if (fireImmediately) {
-      _dispatchMockNotification();
+      await NativeService.enableBriefNotificationSchedule();
+      debugPrint('🔔 BriefEngagementService: Programador de producción activo (Lun/Mié/Vie, solo fuera de la app)');
+    } catch (e) {
+      debugPrint('⚠️ Error configurando notificaciones de Brief: $e');
     }
-    _mockTimer = Timer.periodic(mockInterval, (_) {
-      _dispatchMockNotification();
-    });
-    debugPrint('🔔 BriefEngagementService: Modo MOCK activo (1 notificación cada ${mockInterval.inSeconds}s)');
   }
 
-  /// Detiene el temporizador MOCK (in-app y alarma nativa en segundo plano).
-  void stopMockTimer() {
-    _mockTimer?.cancel();
-    _mockTimer = null;
-    _isMockRunning = false;
-    NativeService.stopBriefMockAlarm();
-    debugPrint('🔕 BriefEngagementService: Modo MOCK pausado');
-  }
-
-  /// Alterna el estado del modo MOCK (útil para el botón de pruebas en Brief).
-  bool toggleMockTimer() {
-    if (_isMockRunning) {
-      stopMockTimer();
-    } else {
-      _isMockRunning = true;
-      NativeService.startBriefMockAlarm();
-      _dispatchMockNotification();
-      _mockTimer = Timer.periodic(mockInterval, (_) {
-        _dispatchMockNotification();
-      });
-    }
-    return _isMockRunning;
-  }
-
-  /// Dispara manualmente una notificación de prueba inmediata.
-  Future<void> triggerTestNotificationNow() async {
-    await _dispatchMockNotification();
-  }
-
-  Future<void> _dispatchMockNotification() async {
-    final item = _buildNextMockNotification();
-    if (!_notifStreamCtrl.isClosed) {
-      _notifStreamCtrl.add(item);
-    }
-    // En Android, BriefMockNotificationReceiver (AlarmManager) ya dispara la notificación
-    // heads-up nativa cada 10s tanto dentro como fuera de la app sin duplicarla.
-    if (defaultTargetPlatform != TargetPlatform.android) {
-      try {
-        await NativeService.showEventNotification(
-          title: item.title,
-          body: item.body,
-          url: '',
-        );
-      } catch (e) {
-        debugPrint('⚠️ Error disparando notificación nativa mock de Brief: $e');
-      }
-    }
+  /// Devuelve los retos de Domingo reservados como cola de reemplazo para días activos.
+  List<BriefChallenge> getSundayReplacementChallenges() {
+    return weeklyChallengesCatalog
+        .where((c) => c.dayOfWeek == DateTime.sunday)
+        .toList();
   }
 }

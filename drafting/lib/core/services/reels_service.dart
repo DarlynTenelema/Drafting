@@ -26,10 +26,14 @@ class ReelModel {
   final int savesCount;
   final int viewsCount;
   final int verifiedViewsCount;
+  final double ratingAvg;
+  final int ratingCount;
+  final int videoRepliesCount;
   final double trendScore;
   final String creatorUsername;
   final String creatorAvatar;
   final bool creatorIsPro;
+  final int creatorWeeklyRank;
   final int creatorFollowersCount;
   final String moderationStatus;
   final String moderationReason;
@@ -43,6 +47,10 @@ class ReelModel {
   bool hasLiked;
   bool hasSaved;
   bool isFollowing;
+  int myRating;
+  double currentRatingAvg;
+  int currentRatingCount;
+  int currentVideoReplies;
   int currentLikes;
   int currentComments;
   int currentSaves;
@@ -68,10 +76,14 @@ class ReelModel {
     required this.savesCount,
     required this.viewsCount,
     this.verifiedViewsCount = 0,
+    this.ratingAvg = 0.0,
+    this.ratingCount = 0,
+    this.videoRepliesCount = 0,
     required this.trendScore,
     required this.creatorUsername,
     required this.creatorAvatar,
     this.creatorIsPro = false,
+    this.creatorWeeklyRank = 0,
     this.creatorFollowersCount = 0,
     this.moderationStatus = 'approved',
     this.moderationReason = '',
@@ -85,10 +97,14 @@ class ReelModel {
     this.hasLiked = false,
     this.hasSaved = false,
     this.isFollowing = false,
+    this.myRating = 0,
   })  : currentLikes = likesCount,
         currentComments = commentsCount,
         currentSaves = savesCount,
-        currentFollowers = creatorFollowersCount;
+        currentFollowers = creatorFollowersCount,
+        currentRatingAvg = ratingAvg,
+        currentRatingCount = ratingCount,
+        currentVideoReplies = videoRepliesCount;
 
   factory ReelModel.fromJson(Map<String, dynamic> json) {
     return ReelModel(
@@ -111,10 +127,14 @@ class ReelModel {
       savesCount: (json['saves_count'] as num?)?.toInt() ?? 0,
       viewsCount: (json['views_count'] as num?)?.toInt() ?? 0,
       verifiedViewsCount: (json['verified_views_count'] as num?)?.toInt() ?? 0,
+      ratingAvg: (json['rating_avg'] as num?)?.toDouble() ?? 0.0,
+      ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
+      videoRepliesCount: (json['video_replies_count'] as num?)?.toInt() ?? 0,
       trendScore: (json['trend_score'] as num?)?.toDouble() ?? 0.0,
       creatorUsername: json['creator_username']?.toString() ?? 'Invocador',
       creatorAvatar: json['creator_avatar']?.toString() ?? '',
       creatorIsPro: json['creator_is_pro'] == true,
+      creatorWeeklyRank: (json['creator_weekly_rank'] as num?)?.toInt() ?? 0,
       creatorFollowersCount: (json['creator_followers_count'] as num?)?.toInt() ?? 0,
       moderationStatus: json['moderation_status']?.toString() ?? 'approved',
       moderationReason: json['moderation_reason']?.toString() ?? '',
@@ -128,6 +148,7 @@ class ReelModel {
       hasLiked: json['has_liked'] == true,
       hasSaved: json['has_saved'] == true,
       isFollowing: json['is_following'] == true,
+      myRating: (json['my_rating'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -201,6 +222,8 @@ class ReelCommentModel {
   final String username;
   final String profilePic;
   final bool isPro;
+  final int authorRating;
+  final int weeklyRank;
   final String content;
   final DateTime createdAt;
 
@@ -213,6 +236,8 @@ class ReelCommentModel {
     required this.username,
     required this.profilePic,
     this.isPro = false,
+    this.authorRating = 0,
+    this.weeklyRank = 0,
     required this.content,
     required this.createdAt,
   });
@@ -235,6 +260,8 @@ class ReelCommentModel {
       username: json['username']?.toString() ?? 'Invocador',
       profilePic: json['profile_pic']?.toString() ?? '',
       isPro: json['is_pro'] == true,
+      authorRating: (json['author_rating'] as num?)?.toInt() ?? 0,
+      weeklyRank: (json['weekly_rank'] as num?)?.toInt() ?? 0,
       content: json['content']?.toString() ?? '',
       createdAt: parsedDate,
     );
@@ -923,8 +950,12 @@ class ReelsService {
     throw ApiException(_extractError(resp, 'Error al publicar el reel'));
   }
 
-  static Future<Map<String, dynamic>> getMyUploadedReels() async {
-    final resp = await ApiClient.get('/reels/me/uploaded', authenticated: true);
+  static Future<Map<String, dynamic>> getMyUploadedReels({String query = ''}) async {
+    final trimmed = query.trim();
+    final path = trimmed.isEmpty
+        ? '/reels/me/uploaded'
+        : '/reels/me/uploaded?q=${Uri.encodeQueryComponent(trimmed)}';
+    final resp = await ApiClient.get(path, authenticated: true);
     if (resp.statusCode == 200) {
       final data = jsonDecode(resp.body);
       final list = (data['reels'] as List?) ?? [];
@@ -1039,5 +1070,309 @@ class ReelsService {
     if (resp.statusCode != 200) {
       throw ApiException(_extractError(resp, 'No se pudo actualizar la solicitud de retiro'));
     }
+  }
+
+  // ============================================================================
+  // NOTIFICACIONES INTELIGENTES DE INTERACCIONES EN BRIEF (ESTILO TIKTOK)
+  // ============================================================================
+
+  static Future<ReelNotificationsPage> getMyNotifications() async {
+    final resp = await ApiClient.get('/reels/me/notifications', authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final rawList = (data['notifications'] as List?) ?? [];
+      final items = rawList
+          .whereType<Map<String, dynamic>>()
+          .map(ReelNotificationModel.fromJson)
+          .toList();
+      final unread = (data['unread_count'] as num?)?.toInt() ?? 0;
+      return ReelNotificationsPage(unreadCount: unread, notifications: items);
+    }
+    throw ApiException(_extractError(resp, 'No se pudieron cargar las notificaciones'));
+  }
+
+  static Future<int> markNotificationsRead({String? notificationId}) async {
+    final body = <String, dynamic>{};
+    if (notificationId != null && notificationId.trim().isNotEmpty) {
+      body['notification_id'] = notificationId.trim();
+    }
+    final resp = await ApiClient.post(
+      '/reels/me/notifications/read',
+      authenticated: true,
+      body: body,
+    );
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      return (data['unread_count'] as num?)?.toInt() ?? 0;
+    }
+    return 0;
+  }
+
+  static Future<ReelModel?> getReelById(String reelId) async {
+    final resp = await ApiClient.get('/reels/$reelId', authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (data['reel'] is Map<String, dynamic>) {
+        return ReelModel.fromJson(data['reel'] as Map<String, dynamic>);
+      }
+      return ReelModel.fromJson(data);
+    }
+    return null;
+  }
+
+  // ============================================================================
+  // CALIFICACIÓN INTERACTIVA (1-100%), RANKING SEMANAL Y DUELOS (VIDEO REPLIES)
+  // ============================================================================
+
+  static Future<Map<String, dynamic>> rateReel(String reelId, int score) async {
+    final resp = await ApiClient.post(
+      '/reels/$reelId/rate',
+      authenticated: true,
+      body: {'score': score.clamp(1, 100)},
+    );
+    if (resp.statusCode == 200) {
+      return jsonDecode(resp.body) as Map<String, dynamic>;
+    }
+    throw ApiException(_extractError(resp, 'No se pudo guardar tu calificación'));
+  }
+
+  static Future<WeeklyLeaderboardModel> getWeeklyLeaderboard() async {
+    final resp = await ApiClient.get('/reels/leaderboard/weekly', authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final topReels = ((data['top_reels'] as List?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(ReelModel.fromJson)
+          .toList();
+      final topCreators = ((data['top_creators'] as List?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(WeeklyCreatorRankModel.fromJson)
+          .toList();
+      return WeeklyLeaderboardModel(
+        topReels: topReels,
+        topCreators: topCreators,
+      );
+    }
+    throw ApiException(_extractError(resp, 'No se pudo cargar el ranking semanal'));
+  }
+
+  static Future<List<ReelVideoReplyModel>> getVideoReplies(
+    String parentReelId, {
+    String query = '',
+  }) async {
+    final trimmed = query.trim();
+    final path = trimmed.isEmpty
+        ? '/reels/$parentReelId/video-replies'
+        : '/reels/$parentReelId/video-replies?q=${Uri.encodeQueryComponent(trimmed)}';
+    final resp = await ApiClient.get(path, authenticated: true);
+    if (resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final list = (data['replies'] as List?) ?? [];
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(ReelVideoReplyModel.fromJson)
+          .toList();
+    }
+    throw ApiException(_extractError(resp, 'No se pudieron cargar las respuestas en video'));
+  }
+
+  static Future<ReelVideoReplyModel> createVideoReply(
+    String parentReelId,
+    String replyReelId, {
+    String caption = '',
+  }) async {
+    final resp = await ApiClient.post(
+      '/reels/$parentReelId/video-replies',
+      authenticated: true,
+      body: {
+        'reply_reel_id': replyReelId,
+        'caption': caption.trim(),
+      },
+    );
+    if (resp.statusCode == 201 || resp.statusCode == 200) {
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      return ReelVideoReplyModel.fromJson(
+        (data['reply'] as Map<String, dynamic>?) ?? data,
+      );
+    }
+    throw ApiException(_extractError(resp, 'No se pudo publicar tu duelo en video'));
+  }
+
+  static Future<void> deleteVideoReply(String parentReelId, String replyReelId) async {
+    final resp = await ApiClient.delete(
+      '/reels/$parentReelId/video-replies/$replyReelId',
+      authenticated: true,
+    );
+    if (resp.statusCode != 200) {
+      throw ApiException(_extractError(resp, 'No se pudo eliminar la respuesta en video'));
+    }
+  }
+}
+
+class WeeklyCreatorRankModel {
+  final int rank;
+  final String userId;
+  final String username;
+  final String profilePic;
+  final bool isPro;
+  final double weeklyScore;
+  final int totalViews;
+  final int totalLikes;
+  final int reelsCount;
+  final double avgRating;
+
+  const WeeklyCreatorRankModel({
+    required this.rank,
+    required this.userId,
+    required this.username,
+    required this.profilePic,
+    required this.isPro,
+    required this.weeklyScore,
+    required this.totalViews,
+    required this.totalLikes,
+    required this.reelsCount,
+    required this.avgRating,
+  });
+
+  factory WeeklyCreatorRankModel.fromJson(Map<String, dynamic> json) {
+    return WeeklyCreatorRankModel(
+      rank: (json['rank'] as num?)?.toInt() ?? 0,
+      userId: json['user_id']?.toString() ?? '',
+      username: json['username']?.toString() ?? 'Invocador',
+      profilePic: json['profile_pic']?.toString() ?? '',
+      isPro: json['is_pro'] == true,
+      weeklyScore: (json['weekly_score'] as num?)?.toDouble() ?? 0.0,
+      totalViews: (json['total_views'] as num?)?.toInt() ?? 0,
+      totalLikes: (json['total_likes'] as num?)?.toInt() ?? 0,
+      reelsCount: (json['reels_count'] as num?)?.toInt() ?? 0,
+      avgRating: (json['avg_rating'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class WeeklyLeaderboardModel {
+  final List<ReelModel> topReels;
+  final List<WeeklyCreatorRankModel> topCreators;
+
+  const WeeklyLeaderboardModel({
+    required this.topReels,
+    required this.topCreators,
+  });
+}
+
+class ReelVideoReplyModel {
+  final String id;
+  final String parentReelId;
+  final String replyReelId;
+  final String userId;
+  final String caption;
+  final DateTime createdAt;
+  final ReelModel? replyReel;
+
+  const ReelVideoReplyModel({
+    required this.id,
+    required this.parentReelId,
+    required this.replyReelId,
+    required this.userId,
+    required this.caption,
+    required this.createdAt,
+    this.replyReel,
+  });
+
+  factory ReelVideoReplyModel.fromJson(Map<String, dynamic> json) {
+    DateTime parsed;
+    try {
+      parsed = DateTime.parse(json['created_at'].toString()).toLocal();
+    } catch (_) {
+      parsed = DateTime.now();
+    }
+    return ReelVideoReplyModel(
+      id: json['id']?.toString() ?? '',
+      parentReelId: json['parent_reel_id']?.toString() ?? '',
+      replyReelId: json['reply_reel_id']?.toString() ?? '',
+      userId: json['user_id']?.toString() ?? '',
+      caption: json['caption']?.toString() ?? '',
+      createdAt: parsed,
+      replyReel: json['reply_reel'] is Map<String, dynamic>
+          ? ReelModel.fromJson(json['reply_reel'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class ReelNotificationsPage {
+  final int unreadCount;
+  final List<ReelNotificationModel> notifications;
+
+  const ReelNotificationsPage({
+    required this.unreadCount,
+    required this.notifications,
+  });
+}
+
+class ReelNotificationModel {
+  final String id;
+  final String recipientId;
+  final String actorId;
+  final String type; // like, save, comment, reply, follow, milestone
+  final String reelId;
+  final String commentId;
+  final String snippet;
+  final int aggregatedCount;
+  bool isRead;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String actorUsername;
+  final String actorAvatar;
+  final bool actorIsPro;
+  final String reelTitle;
+  final String reelThumbnail;
+
+  ReelNotificationModel({
+    required this.id,
+    required this.recipientId,
+    required this.actorId,
+    required this.type,
+    required this.reelId,
+    required this.commentId,
+    required this.snippet,
+    required this.aggregatedCount,
+    required this.isRead,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.actorUsername,
+    required this.actorAvatar,
+    required this.actorIsPro,
+    required this.reelTitle,
+    required this.reelThumbnail,
+  });
+
+  factory ReelNotificationModel.fromJson(Map<String, dynamic> json) {
+    DateTime parseDate(dynamic raw) {
+      try {
+        return DateTime.parse(raw.toString()).toLocal();
+      } catch (_) {
+        return DateTime.now();
+      }
+    }
+
+    return ReelNotificationModel(
+      id: json['id']?.toString() ?? '',
+      recipientId: json['recipient_id']?.toString() ?? '',
+      actorId: json['actor_id']?.toString() ?? '',
+      type: json['type']?.toString() ?? 'like',
+      reelId: json['reel_id']?.toString() ?? '',
+      commentId: json['comment_id']?.toString() ?? '',
+      snippet: json['snippet']?.toString() ?? '',
+      aggregatedCount: (json['aggregated_count'] as num?)?.toInt() ?? 1,
+      isRead: json['is_read'] == true,
+      createdAt: parseDate(json['created_at']),
+      updatedAt: parseDate(json['updated_at'] ?? json['created_at']),
+      actorUsername: json['actor_username']?.toString() ?? '',
+      actorAvatar: json['actor_avatar']?.toString() ?? '',
+      actorIsPro: json['actor_is_pro'] == true,
+      reelTitle: json['reel_title']?.toString() ?? '',
+      reelThumbnail: json['reel_thumbnail']?.toString() ?? '',
+    );
   }
 }

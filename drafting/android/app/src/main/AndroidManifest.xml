@@ -92,9 +92,9 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
 
-        <!-- Receiver de pruebas MOCK de notificaciones de Brief cada 10s en segundo plano -->
+        <!-- Programador nativo de notificaciones de Brief (Lunes/Miércoles/Viernes, 1/día, solo fuera de la app) -->
         <receiver
-            android:name=".BriefMockNotificationReceiver"
+            android:name=".BriefNotificationReceiver"
             android:enabled="true"
             android:exported="false" />
     </application>

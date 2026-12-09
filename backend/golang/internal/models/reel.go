@@ -34,6 +34,9 @@ type Reel struct {
 	ViewsCount         int     `gorm:"default:0" json:"views_count"`
 	VerifiedViewsCount int     `gorm:"default:0" json:"verified_views_count"`
 	ReportsCount       int     `gorm:"default:0" json:"reports_count"`
+	RatingAvg          float64 `gorm:"type:numeric(5,2);default:0" json:"rating_avg"`
+	RatingCount        int     `gorm:"default:0" json:"rating_count"`
+	VideoRepliesCount  int     `gorm:"default:0" json:"video_replies_count"`
 	TrendScore         float64 `gorm:"default:0.0;index" json:"trend_score"`
 
 	// Boost de viralidad ($0.99 / 24h) + Botón directo a redes sociales
@@ -59,9 +62,11 @@ type Reel struct {
 	HasLiked              bool   `gorm:"-" json:"has_liked"`
 	HasSaved              bool   `gorm:"-" json:"has_saved"`
 	IsFollowing           bool   `gorm:"-" json:"is_following"`
+	MyRating              int    `gorm:"-" json:"my_rating"` // 0 si no calificó, 1..100 si calificó
 	CreatorUsername       string `gorm:"-" json:"creator_username,omitempty"`
 	CreatorAvatar         string `gorm:"-" json:"creator_avatar,omitempty"`
 	CreatorIsPro          bool   `gorm:"-" json:"creator_is_pro"`
+	CreatorWeeklyRank     int    `gorm:"-" json:"creator_weekly_rank"` // 1, 2 o 3 si está en el Top Semanal
 	CreatorFollowersCount int64  `gorm:"-" json:"creator_followers_count"`
 }
 
@@ -95,9 +100,11 @@ type ReelComment struct {
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Campos virtuales
-	Username   string `gorm:"-" json:"username"`
-	ProfilePic string `gorm:"-" json:"profile_pic"`
-	IsPro      bool   `gorm:"-" json:"is_pro"`
+	Username     string `gorm:"-" json:"username"`
+	ProfilePic   string `gorm:"-" json:"profile_pic"`
+	IsPro        bool   `gorm:"-" json:"is_pro"`
+	AuthorRating int    `gorm:"-" json:"author_rating"` // 0 si no calificó el video, 1..100 si lo calificó
+	WeeklyRank   int    `gorm:"-" json:"weekly_rank"`   // 1, 2 o 3 si el autor está en el Top Semanal de Brief
 }
 
 // ReelCommentReport registra denuncias de usuarios sobre comentarios ofensivos o discriminatorios
@@ -192,4 +199,50 @@ type UserReelsProfileStats struct {
 	AvailableBalanceUSD   float64 `json:"available_balance_usd"`
 	MinPayoutUSD          float64 `json:"min_payout_usd"`
 	CanWithdraw           bool    `json:"can_withdraw"`
+}
+
+// ReelNotification almacena interacciones inteligentes de Brief (likes, comentarios, respuestas, guardados, seguidores e hitos)
+type ReelNotification struct {
+	ID              uuid.UUID  `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	RecipientID     uuid.UUID  `gorm:"type:uuid;not null;index" json:"recipient_id"`
+	ActorID         *uuid.UUID `gorm:"type:uuid;index" json:"actor_id,omitempty"`
+	Type            string     `gorm:"type:varchar(24);not null;index" json:"type"` // 'like', 'save', 'comment', 'reply', 'follow', 'milestone'
+	ReelID          *uuid.UUID `gorm:"type:uuid;index" json:"reel_id,omitempty"`
+	CommentID       *uuid.UUID `gorm:"type:uuid" json:"comment_id,omitempty"`
+	Snippet         string     `gorm:"type:varchar(200);default:''" json:"snippet,omitempty"`
+	AggregatedCount int        `gorm:"not null;default:1" json:"aggregated_count"`
+	IsRead          bool       `gorm:"not null;default:false;index" json:"is_read"`
+	LastPushedAt    *time.Time `json:"-"`
+	CreatedAt       time.Time  `gorm:"index" json:"created_at"`
+	UpdatedAt       time.Time  `gorm:"index" json:"updated_at"`
+
+	// Campos virtuales enriquecidos para el cliente
+	ActorUsername string `gorm:"-" json:"actor_username"`
+	ActorAvatar   string `gorm:"-" json:"actor_avatar"`
+	ActorIsPro    bool   `gorm:"-" json:"actor_is_pro"`
+	ReelTitle     string `gorm:"-" json:"reel_title,omitempty"`
+	ReelThumbnail string `gorm:"-" json:"reel_thumbnail,omitempty"`
+}
+
+// ReelRating guarda la calificación porcentual (1..100) que un usuario dio a un Brief
+type ReelRating struct {
+	ID        uuid.UUID `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	ReelID    uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_reel_user_rating" json:"reel_id"`
+	UserID    uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_reel_user_rating" json:"user_id"`
+	Score     int       `gorm:"not null" json:"score"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ReelVideoReply vincula un Brief propio como respuesta/duelo ("Superar esta jugada") sobre otro Brief
+type ReelVideoReply struct {
+	ID           uuid.UUID `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	ParentReelID uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_reel_video_reply_pair" json:"parent_reel_id"`
+	ReplyReelID  uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:uq_reel_video_reply_pair" json:"reply_reel_id"`
+	UserID       uuid.UUID `gorm:"type:uuid;not null;index" json:"user_id"`
+	Caption      string    `gorm:"type:varchar(180);default:''" json:"caption"`
+	CreatedAt    time.Time `json:"created_at"`
+
+	// Campos virtuales enriquecidos
+	ReplyReel *Reel `gorm:"-" json:"reply_reel,omitempty"`
 }

@@ -72,9 +72,6 @@ class _IndexScreenState extends State<IndexScreen>
 
   final GlobalKey<EventsScreenState> _eventsKey = GlobalKey<EventsScreenState>();
   final GlobalKey<ReelsScreenState> _reelsKey = GlobalKey<ReelsScreenState>();
-  StreamSubscription<BriefNotificationItem>? _briefNotifSub;
-  BriefNotificationItem? _activeBriefBanner;
-  Timer? _briefBannerHideTimer;
   Map<String, dynamic>? _liveEvent;
 
   int _currentTab = 1; // 0: Reels, 1: Home, 2: Game 2D
@@ -121,7 +118,26 @@ class _IndexScreenState extends State<IndexScreen>
               BriefEngagementService.instance.getTodayChallenge();
           _openBriefFromNotification(challenge: challenge, openUpload: openUpload);
         });
-        _initBriefMockNotifications();
+        PushNotificationService.instance.setBriefInteractionHandlers(
+          onOpen: ({String? reelId}) {
+            if (!mounted) return;
+            setState(() {
+              _visitedTabs.add(0);
+              _currentTab = 0;
+            });
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _reelsKey.currentState?.openNotificationsInbox(reelId: reelId);
+              }
+            });
+          },
+          onForegroundReceived: () {
+            if (mounted) {
+              _reelsKey.currentState?.refreshUnreadNotificationsBadge();
+            }
+          },
+        );
+        BriefEngagementService.instance.configureProductionNotifications();
         _maybeShowIosLaunchPopupOnce();
       }
     });
@@ -141,32 +157,12 @@ class _IndexScreenState extends State<IndexScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _eventSubscription?.cancel();
-    _briefNotifSub?.cancel();
-    _briefBannerHideTimer?.cancel();
-    BriefEngagementService.instance.stopMockTimer();
     super.dispose();
-  }
-
-  void _initBriefMockNotifications() {
-    _briefNotifSub?.cancel();
-    _briefNotifSub = BriefEngagementService.instance.onNotification.listen((item) {
-      if (!mounted) return;
-      _briefBannerHideTimer?.cancel();
-      setState(() => _activeBriefBanner = item);
-      _briefBannerHideTimer = Timer(const Duration(seconds: 6), () {
-        if (mounted) {
-          setState(() => _activeBriefBanner = null);
-        }
-      });
-    });
-    BriefEngagementService.instance.startMockTimerIfEnabled();
   }
 
   void _openBriefFromNotification({BriefChallenge? challenge, bool openUpload = true}) {
     if (!mounted) return;
-    _briefBannerHideTimer?.cancel();
     setState(() {
-      _activeBriefBanner = null;
       _visitedTabs.add(0);
       _currentTab = 0;
     });
@@ -262,6 +258,12 @@ class _IndexScreenState extends State<IndexScreen>
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
         );
+      } else if (code == 221) {
+        // Notificación de Brief tocada fuera de la app: ir directo a Brief con el reto
+        final tag = event['message']?.toString().trim() ?? '';
+        final challenge = BriefEngagementService.instance.findChallenge(hashtag: tag) ??
+            BriefEngagementService.instance.getTodayChallenge();
+        _openBriefFromNotification(challenge: challenge, openUpload: true);
       }
     });
   }
@@ -1332,157 +1334,49 @@ class _IndexScreenState extends State<IndexScreen>
           drawer: _buildDrawer(),
           backgroundColor: AppTheme.darkScaffold,
           extendBody: false,
-          body: Stack(
+          body: IndexedStack(
+            index: AppConfig.enableCoachChat
+                ? _currentTab
+                : _currentTab.clamp(0, 2),
             children: [
-              IndexedStack(
-                index: AppConfig.enableCoachChat
-                    ? _currentTab
-                    : _currentTab.clamp(0, 2),
-                children: [
-                  _buildPrioritizedTab(
-                    0,
-                    () => ReelsScreen(
-                      key: _reelsKey,
-                      isTab: true,
-                      isActive: _currentTab == 0,
-                      userPhotoUrl: _user.userPhotoUrl,
-                      userEmail: _user.userEmail,
-                      currentUserId: _user.userId,
-                    ),
-                  ),
-                  _buildPrioritizedTab(
-                    1,
-                    _buildHomeContent,
-                  ),
-                  _buildPrioritizedTab(
-                    2,
-                    () => SimulatorHubScreen(
-                      userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                          ? _user.userName!
-                          : 'Invocador',
-                      userPhotoUrl: _user.userPhotoUrl,
-                    ),
-                  ),
-                  if (AppConfig.enableCoachChat)
-                    _buildPrioritizedTab(
-                      3,
-                      () => CoachChatScreen(
-                        userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                            ? _user.userName!
-                            : 'Invocador',
-                      ),
-                    ),
-                ],
+              _buildPrioritizedTab(
+                0,
+                () => ReelsScreen(
+                  key: _reelsKey,
+                  isTab: true,
+                  isActive: _currentTab == 0,
+                  userPhotoUrl: _user.userPhotoUrl,
+                  userEmail: _user.userEmail,
+                  currentUserId: _user.userId,
+                ),
               ),
-              if (_activeBriefBanner != null)
-                _buildBriefMockPushOverlay(_activeBriefBanner!),
+              _buildPrioritizedTab(
+                1,
+                _buildHomeContent,
+              ),
+              _buildPrioritizedTab(
+                2,
+                () => SimulatorHubScreen(
+                  userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                      ? _user.userName!
+                      : 'Invocador',
+                  userPhotoUrl: _user.userPhotoUrl,
+                ),
+              ),
+              if (AppConfig.enableCoachChat)
+                _buildPrioritizedTab(
+                  3,
+                  () => CoachChatScreen(
+                    userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                        ? _user.userName!
+                        : 'Invocador',
+                  ),
+                ),
             ],
           ),
           bottomNavigationBar: _buildBottomNav(),
         );
       },
-    );
-  }
-
-  Widget _buildBriefMockPushOverlay(BriefNotificationItem item) {
-    final isChallenge = item.kind == BriefNotificationKind.weeklyChallenge;
-    final accent = isChallenge ? AppTheme.hextechGold : AppTheme.hextechCyan;
-
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _openBriefFromNotification(
-                challenge: item.challenge,
-                openUpload: true,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xF20B1220),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: accent.withValues(alpha: 0.75), width: 1.3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        isChallenge ? Icons.local_fire_department_rounded : Icons.notifications_active_rounded,
-                        color: accent,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            item.badge,
-                            style: AppTypography.display(
-                              color: accent,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.display(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.body,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.body(color: Colors.white70, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () {
-                        _briefBannerHideTimer?.cancel();
-                        setState(() => _activeBriefBanner = null);
-                      },
-                      child: const Icon(Icons.close_rounded, color: Colors.white54, size: 18),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 

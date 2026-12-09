@@ -458,4 +458,52 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 		created_at timestamp with time zone DEFAULT NOW()
 	)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_voice_mod_events_user ON voice_moderation_events(user_id, created_at DESC)`)
+
+	// Notificaciones inteligentes de interacciones en Brief (likes, comentarios, respuestas, guardados, seguidores, hitos)
+	db.Exec(`CREATE TABLE IF NOT EXISTS reel_notifications (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		recipient_id uuid NOT NULL,
+		actor_id uuid,
+		type varchar(24) NOT NULL,
+		reel_id uuid,
+		comment_id uuid,
+		snippet varchar(200) DEFAULT '',
+		aggregated_count integer NOT NULL DEFAULT 1,
+		is_read boolean NOT NULL DEFAULT false,
+		last_pushed_at timestamp with time zone,
+		created_at timestamp with time zone DEFAULT NOW(),
+		updated_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_notifs_recipient_updated ON reel_notifications(recipient_id, updated_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_notifs_agg_lookup ON reel_notifications(recipient_id, type, reel_id, is_read, updated_at DESC)`)
+
+	// Calificaciones interactivas (1-100%), Respuestas en Video (Duelos) y Ranking Semanal de Brief
+	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS rating_avg numeric(5,2) NOT NULL DEFAULT 0`)
+	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS rating_count integer NOT NULL DEFAULT 0`)
+	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS video_replies_count integer NOT NULL DEFAULT 0`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS reel_ratings (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		reel_id uuid NOT NULL,
+		user_id uuid NOT NULL,
+		score integer NOT NULL CHECK (score >= 1 AND score <= 100),
+		created_at timestamp with time zone NOT NULL DEFAULT NOW(),
+		updated_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_reel_user_rating ON reel_ratings(reel_id, user_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_ratings_reel ON reel_ratings(reel_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_ratings_user ON reel_ratings(user_id)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS reel_video_replies (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		parent_reel_id uuid NOT NULL,
+		reply_reel_id uuid NOT NULL,
+		user_id uuid NOT NULL,
+		caption varchar(180) NOT NULL DEFAULT '',
+		created_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_reel_video_reply_pair ON reel_video_replies(parent_reel_id, reply_reel_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_video_replies_parent ON reel_video_replies(parent_reel_id, created_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_video_replies_user ON reel_video_replies(user_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reels_weekly_ranking ON reels(created_at DESC) WHERE active = true AND deleted_at IS NULL`)
 }
