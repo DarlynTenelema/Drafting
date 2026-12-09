@@ -1312,14 +1312,18 @@ func ExtractDraftVision(ctx context.Context, base64Image string, fallbackRole ..
 	const visionPrompt = `Extract the Wild Rift champion select state from this screenshot.
 Return ONLY valid JSON with this exact schema:
 {"role":"Baron|Jungle|Mid|Dragon|Support","draft_phase":"first_pick|mid_draft|last_pick|full_locked","my_slot":0,"my_pick":"","bans":[],"allies":[],"enemies":[]}
+CRITICAL TEAM IDENTIFICATION RULES (BLUE vs RED):
+- The BLUE team column (blue borders/vertical blue bars, normally on the left) is ALWAYS the local player's team (allies + my_pick).
+- The RED team column (red borders/vertical red bars, normally on the right, labeled "Jugador 1..5" / "Player 1..5") is ALWAYS the enemy team (enemies).
+- Even if the screenshot appears rotated or cropped, ALWAYS identify allies/my_pick strictly from the BLUE column and enemies strictly from the RED column. NEVER place a RED-column champion in allies or my_pick.
 Rules:
-- role: the local player's assigned lane (highlighted in gold on the left: Solo/Barón=Baron, Jungla=Jungle, Central/Mid=Mid, Dúo/Dragón=Dragon, Apoyo/Soporte=Support).
-- my_slot: 1 to 5 indicating which row (top=1, bottom=5) on the left ally column belongs to the local player (gold highlight). 0 if unclear.
-- draft_phase: "first_pick" if 0 enemies picked yet; "last_pick" if my_slot==5 or 4-5 enemies picked and local player hasn't locked (CONFIRMAR/CONFIRM button visible); "full_locked" if the local player already locked their champion or all 10 champions are locked; otherwise "mid_draft".
-- my_pick: champion name already LOCKED by the local player ("" if still hovering/selecting with CONFIRMAR/CONFIRM visible).
+- role: the local player's assigned lane (highlighted in gold on the BLUE team column: Solo/Barón=Baron, Jungla=Jungle, Central/Mid=Mid, Dúo/Dragón=Dragon, Apoyo/Soporte=Support).
+- my_slot: 1 to 5 indicating which row (top=1, bottom=5) on the BLUE ally column belongs to the local player (gold highlight). 0 if unclear.
+- draft_phase: "first_pick" if 0 enemies picked yet; "last_pick" if my_slot==5 or 4-5 enemies picked and local player hasn't locked (CONFIRMAR/CONFIRM/FIJAR PRESELECCIÓN button visible); "full_locked" if the local player already locked their champion or all 10 champions are locked; otherwise "mid_draft".
+- my_pick: champion name already LOCKED by the local player on the BLUE column ("" if still hovering/selecting with CONFIRMAR/CONFIRM/FIJAR visible).
 - bans: 0 to 10 banned champion names (top-left and top-right squares).
-- allies: 0 to 4 other allied picked champion names (read the uppercase text labels next to the left circles, excluding my_pick).
-- enemies: 0 to 5 enemy picked champion names (read the uppercase text labels next to the right circles).
+- allies: 0 to 4 other allied picked champion names from the BLUE column (read the uppercase text labels next to the BLUE circles, excluding my_pick).
+- enemies: 0 to 5 enemy picked champion names from the RED column (read the uppercase text labels next to the RED circles).
 - Use official Wild Rift champion names only. No explanations.`
 
 	contents := []*genai.Content{
