@@ -42,6 +42,9 @@ func main() {
 	// Iniciar worker periódico en lote para trend_score de Reels (evita sobrecarga por vista)
 	handlers.StartReelsTrendWorker()
 
+	// Iniciar worker orgánico de publicaciones para el feed de Debates
+	handlers.StartDebatesBotWorker()
+
 	// Initialize Vertex AI (Agent Platform) Client
 	if err := gemini.InitVertexClient(); err != nil {
 		log.Fatalf("Failed to initialize Vertex AI client: %v", err)
@@ -134,6 +137,14 @@ func main() {
 				r.Post("/reels/{id}/view/start", handlers.StartReelViewSession)
 				r.Post("/reels/{id}/view", handlers.RecordReelView)
 			})
+
+			// Debates / Polémicas estilo X-Facebook (Lectura pública con estado de likes si hay sesión)
+			r.Get("/debates", handlers.GetDebatesFeed)
+			r.Get("/debates/{id}/comments", handlers.GetDebateComments)
+			r.Group(func(r chi.Router) {
+				r.Use(reelsViewRateLimit)
+				r.Post("/debates/{id}/share", handlers.ShareDebatePost)
+			})
 		})
 
 		// Authenticated Routes
@@ -199,6 +210,17 @@ func main() {
 			r.Delete("/reels/{id}/video-replies/{reply_reel_id}", handlers.DeleteReelVideoReply)
 			r.Delete("/reels/{id}", handlers.DeleteMyReel)
 			r.Get("/reels/me/blocked", handlers.GetBlockedUsers)
+
+			// Debates / Polémicas estilo X-Facebook (Publicar, Citar al compartir, Me encanta y Comentar/Responder)
+			r.Group(func(r chi.Router) {
+				r.Use(reelsWriteRateLimit)
+				r.Post("/debates", handlers.CreateDebatePost)
+				r.Post("/debates/{id}/like", handlers.ToggleLikeDebatePost)
+				r.Post("/debates/{id}/comments", handlers.CreateDebateComment)
+				r.Post("/debates/comments/{comment_id}/like", handlers.ToggleLikeDebateComment)
+			})
+			r.Delete("/debates/{id}", handlers.DeleteDebatePost)
+			r.Delete("/debates/comments/{comment_id}", handlers.DeleteDebateComment)
 
 			// Moderación Admin de Reels reportados y retiros de creadores
 			r.Get("/reels/admin/reported", handlers.AdminListReportedReels)

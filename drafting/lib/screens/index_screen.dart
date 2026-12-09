@@ -18,6 +18,7 @@ import '../core/services/brief_engagement_service.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../core/services/push_notification_service.dart';
+import '../core/services/reels_service.dart';
 import '../core/services/session_service.dart';
 import '../core/services/update_service.dart';
 import '../shared/widgets/champion_picker_sheet.dart';
@@ -31,6 +32,7 @@ import '../shared/widgets/tutorial_dialog.dart';
 import '../features/simulator/screens/simulator_hub_screen.dart';
 import 'app_guide_screen.dart';
 import 'coach_chat_screen.dart';
+import 'debates_screen.dart';
 import 'donations_screen.dart';
 import 'events_screen.dart';
 import 'login_screen.dart';
@@ -72,9 +74,10 @@ class _IndexScreenState extends State<IndexScreen>
 
   final GlobalKey<EventsScreenState> _eventsKey = GlobalKey<EventsScreenState>();
   final GlobalKey<ReelsScreenState> _reelsKey = GlobalKey<ReelsScreenState>();
+  int _briefUnreadNotificationsCount = 0;
   Map<String, dynamic>? _liveEvent;
 
-  int _currentTab = 1; // 0: Reels, 1: Home, 2: Game 2D
+  int _currentTab = 1; // 0: Reels, 1: Home, 2: Game 2D, 3: Debates
 
   /// Sistema de Lazy Load y Priorización estilo SO:
   /// - Solo se montan en RAM las pestañas que el usuario realmente ha visitado.
@@ -133,10 +136,12 @@ class _IndexScreenState extends State<IndexScreen>
           },
           onForegroundReceived: () {
             if (mounted) {
+              _refreshBriefUnreadNotificationsCount();
               _reelsKey.currentState?.refreshUnreadNotificationsBadge();
             }
           },
         );
+        _refreshBriefUnreadNotificationsCount();
         BriefEngagementService.instance.configureProductionNotifications();
         _maybeShowIosLaunchPopupOnce();
       }
@@ -158,6 +163,29 @@ class _IndexScreenState extends State<IndexScreen>
     WidgetsBinding.instance.removeObserver(this);
     _eventSubscription?.cancel();
     super.dispose();
+  }
+
+  Future<void> _refreshBriefUnreadNotificationsCount() async {
+    try {
+      final page = await ReelsService.getMyNotifications();
+      if (mounted) {
+        setState(() => _briefUnreadNotificationsCount = page.unreadCount);
+      }
+    } catch (_) {}
+  }
+
+  void _openBriefNotificationsFromIndex() {
+    HapticFeedback.lightImpact();
+    setState(() {
+      _visitedTabs.add(0);
+      _currentTab = 0;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _reelsKey.currentState?.openNotificationsInbox();
+        _refreshBriefUnreadNotificationsCount();
+      }
+    });
   }
 
   void _openBriefFromNotification({BriefChallenge? challenge, bool openUpload = true}) {
@@ -1337,7 +1365,7 @@ class _IndexScreenState extends State<IndexScreen>
           body: IndexedStack(
             index: AppConfig.enableCoachChat
                 ? _currentTab
-                : _currentTab.clamp(0, 2),
+                : _currentTab.clamp(0, 3),
             children: [
               _buildPrioritizedTab(
                 0,
@@ -1348,6 +1376,11 @@ class _IndexScreenState extends State<IndexScreen>
                   userPhotoUrl: _user.userPhotoUrl,
                   userEmail: _user.userEmail,
                   currentUserId: _user.userId,
+                  onUnreadNotificationsChanged: (count) {
+                    if (mounted) {
+                      setState(() => _briefUnreadNotificationsCount = count);
+                    }
+                  },
                 ),
               ),
               _buildPrioritizedTab(
@@ -1363,9 +1396,18 @@ class _IndexScreenState extends State<IndexScreen>
                   userPhotoUrl: _user.userPhotoUrl,
                 ),
               ),
+              _buildPrioritizedTab(
+                3,
+                () => DebatesScreen(
+                  userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                      ? _user.userName!
+                      : 'Invocador',
+                  userPhotoUrl: _user.userPhotoUrl,
+                ),
+              ),
               if (AppConfig.enableCoachChat)
                 _buildPrioritizedTab(
-                  3,
+                  4,
                   () => CoachChatScreen(
                     userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
                         ? _user.userName!
@@ -1438,28 +1480,53 @@ class _IndexScreenState extends State<IndexScreen>
                       ),
                       const SizedBox(width: 8),
                       InkWell(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
-                          );
-                        },
+                        onTap: _openBriefNotificationsFromIndex,
                         borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: AppTheme.hextechGold.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppTheme.hextechGold.withValues(alpha: 0.45),
-                              width: 1.1,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: AppTheme.hextechGold.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: AppTheme.hextechGold.withValues(alpha: 0.45),
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.notifications_none_rounded,
+                                color: AppTheme.hextechGold,
+                                size: 18,
+                              ),
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.headset_mic_rounded,
-                            color: AppTheme.hextechGold,
-                            size: 18,
-                          ),
+                            if (_briefUnreadNotificationsCount > 0)
+                              Positioned(
+                                right: -5,
+                                top: -5,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.hextechCrimson,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.black, width: 1.2),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    _briefUnreadNotificationsCount > 99
+                                        ? '99+'
+                                        : '$_briefUnreadNotificationsCount',
+                                    style: AppTypography.display(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -2203,9 +2270,15 @@ class _IndexScreenState extends State<IndexScreen>
                 activeColor: AppTheme.hextechEmerald,
                 tooltip: 'Game 2D',
               ),
+              _buildNavItem(
+                index: 3,
+                icon: Icons.forum_rounded,
+                activeColor: AppTheme.hextechCyan,
+                tooltip: 'Post',
+              ),
               if (AppConfig.enableCoachChat)
                 _buildNavItem(
-                  index: 3,
+                  index: 4,
                   icon: Icons.auto_awesome,
                   activeColor: AppTheme.hextechPurple,
                   tooltip: 'Aureon',
