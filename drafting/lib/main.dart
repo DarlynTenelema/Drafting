@@ -7,6 +7,7 @@ import 'theme/app_theme.dart';
 import 'screens/dodge_simulator_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/voice_hub_screen.dart';
+import 'core/config/app_config.dart';
 import 'core/services/api_client.dart';
 import 'core/services/iap_service.dart';
 import 'core/services/language_service.dart';
@@ -61,8 +62,8 @@ Future<void> _initializeBackgroundServices() async {
   // 1. Inicializar Google Sign-In de forma segura
   try {
     await GoogleSignIn.instance.initialize(
-      clientId: kIsWeb ? '373092520666-e4ltfq0ed1b3scgcc2v3hj7aqno7rkut.apps.googleusercontent.com' : null,
-      serverClientId: '373092520666-e4ltfq0ed1b3scgcc2v3hj7aqno7rkut.apps.googleusercontent.com',
+      clientId: kIsWeb ? AppConfig.googleServerClientId : null,
+      serverClientId: AppConfig.googleServerClientId,
     );
   } catch (e) {
     debugPrint('⚠️ Error inicializando GoogleSignIn: $e');

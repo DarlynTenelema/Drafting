@@ -19,18 +19,18 @@ class SocialPlatform {
       case 'tiktok':
         return AppTheme.hextechPink;
       case 'facebook':
-        return const Color(0xFF1877F2);
+        return AppColors.brandFacebook;
       case 'discord':
-        return const Color(0xFF5865F2);
+        return AppColors.brandDiscord;
       case 'x':
       case 'twitter':
         return AppTheme.hextechCyan;
       case 'twitch':
-        return const Color(0xFF9146FF);
+        return AppColors.brandTwitch;
       case 'kick':
-        return const Color(0xFF53FC18);
+        return AppColors.brandKick;
       case 'youtube':
-        return const Color(0xFFFF0000);
+        return AppColors.brandYoutube;
       default:
         return AppTheme.hextechGold;
     }
@@ -40,9 +40,9 @@ class SocialPlatform {
   Color get creatorAccentColor {
     switch (normalizedId) {
       case 'twitch':
-        return const Color(0xFF9146FF);
+        return AppColors.brandTwitch;
       case 'kick':
-        return const Color(0xFF53FC18);
+        return AppColors.brandKick;
       default:
         return AppTheme.hextechPink;
     }

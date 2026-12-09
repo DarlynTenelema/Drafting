@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../../core/constants/app_constants.dart';
 import '../../theme/app_theme.dart';
 import 'hextech_ui.dart';
@@ -84,7 +82,7 @@ class _ChampionPickerSheetState extends State<ChampionPickerSheet> {
                 Expanded(
                   child: Text(
                     widget.title,
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: widget.leadingHeaderIcon != null ? 16 : 17,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
@@ -147,7 +145,7 @@ class _ChampionPickerSheetState extends State<ChampionPickerSheet> {
                   ),
                   title: Text(
                     champ,
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 15,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       color: isSelected ? AppTheme.hextechCyan : Colors.white,

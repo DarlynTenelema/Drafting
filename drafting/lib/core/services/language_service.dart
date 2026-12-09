@@ -1,7 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../i18n/app_translations.dart';
@@ -137,7 +136,7 @@ class LanguageService {
   /// Muestra el selector Hextech de idiomas con 1 clic
   Future<void> showLanguagePickerModal(BuildContext context) async {
     HapticFeedback.selectionClick();
-    await showModalBottomSheet(
+    await HextechModalSheet.show(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -174,7 +173,7 @@ class LanguageService {
                           children: [
                             Text(
                               tr('lang_modal_title'),
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
@@ -230,7 +229,7 @@ class LanguageService {
                                   children: [
                                     Text(
                                       opt.name,
-                                      style: GoogleFonts.outfit(
+                                      style: AppTypography.display(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
                                         color: Colors.white,

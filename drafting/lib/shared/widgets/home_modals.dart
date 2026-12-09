@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/storage_keys.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/user_profile.dart';
@@ -23,7 +23,7 @@ class HomeModals {
     final lang = LanguageService.instance;
     final q = user.queries;
 
-    showModalBottomSheet(
+    HextechModalSheet.show(
       context: context,
       backgroundColor: AppTheme.background,
       shape: const RoundedRectangleBorder(
@@ -44,7 +44,7 @@ class HomeModals {
                   const SizedBox(width: 10),
                   Text(
                     lang.tr('bd_title', {'count': '${q.available}'}),
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
@@ -191,7 +191,7 @@ class HomeModals {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
@@ -228,7 +228,7 @@ class HomeModals {
     required VoidCallback onConfirmLogout,
   }) {
     final lang = LanguageService.instance;
-    showDialog(
+    HextechDialog.show(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
@@ -261,7 +261,7 @@ class HomeModals {
     required VoidCallback onObtainQueries,
   }) {
     final lang = LanguageService.instance;
-    showDialog(
+    HextechDialog.show(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
@@ -302,7 +302,7 @@ class HomeModals {
 
   static Future<bool> checkAndShowDisclosure(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    final hasAccepted = prefs.getBool('hasAcceptedDisclosure') ?? false;
+    final hasAccepted = prefs.getBool(StorageKeys.hasAcceptedDisclosure) ?? false;
 
     if (hasAccepted) {
       return true;
@@ -311,7 +311,7 @@ class HomeModals {
     if (!context.mounted) return false;
     final lang = LanguageService.instance;
 
-    final result = await showDialog<bool>(
+    final result = await HextechDialog.show<bool>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
@@ -345,7 +345,7 @@ class HomeModals {
     );
 
     if (result == true) {
-      await prefs.setBool('hasAcceptedDisclosure', true);
+      await prefs.setBool(StorageKeys.hasAcceptedDisclosure, true);
       return true;
     }
     return false;
@@ -353,12 +353,12 @@ class HomeModals {
 
   static Future<void> showBatteryOptimizationDialog(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    final bool alreadyAsked = prefs.getBool('hasAskedBatteryOptimization') ?? false;
+    final bool alreadyAsked = prefs.getBool(StorageKeys.hasAskedBatteryOptimization) ?? false;
     if (alreadyAsked) return;
 
     if (!context.mounted) return;
     final lang = LanguageService.instance;
-    final proceed = await showDialog<bool>(
+    final proceed = await HextechDialog.show<bool>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext ctx) {
@@ -399,7 +399,7 @@ class HomeModals {
       },
     );
 
-    await prefs.setBool('hasAskedBatteryOptimization', true);
+    await prefs.setBool(StorageKeys.hasAskedBatteryOptimization, true);
     if (proceed == true) {
       await NativeService.requestIgnoreBatteryOptimizations();
     }
@@ -407,7 +407,7 @@ class HomeModals {
 
   static void showSecurityInfoDialog(BuildContext context) {
     HapticFeedback.lightImpact();
-    showDialog(
+    HextechDialog.show(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
@@ -422,7 +422,7 @@ class HomeModals {
             Expanded(
               child: Text(
                 '100% Seguro & Anti-Ban',
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                   fontSize: 17,
@@ -438,7 +438,7 @@ class HomeModals {
             children: [
               Text(
                 '¿Drafting puede causar ban en Wild Rift?',
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   color: AppTheme.hextechEmerald,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
@@ -451,7 +451,7 @@ class HomeModals {
                 '• NO accede a la memoria interna del juego.\n'
                 '• Funciona como una guía estratégica externa (igual que Porofessor o Blitz en PC).\n\n'
                 'Además, si prefieres no usar la burbuja flotante, puedes usar el Modo Manual sin permisos de pantalla.',
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   color: Colors.white70,
                   fontSize: 13,
                   height: 1.45,

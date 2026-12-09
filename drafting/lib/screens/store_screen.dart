@@ -1,8 +1,9 @@
 import 'dart:async';
+import '../core/constants/storage_keys.dart';
+import '../shared/widgets/hextech_ui.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
@@ -106,12 +107,12 @@ class _StoreScreenState extends State<StoreScreen>
         final bool eligibleIntro = data['eligible_for_intro_offer'] != false;
 
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('has_active_pass', active);
-        await prefs.setBool('is_subscribed', active);
-        await prefs.setString('pass_status', status);
-        await prefs.setString('pass_plan', plan);
-        await prefs.setInt('pass_days_remaining', days);
-        await prefs.setBool('has_used_free_trial', usedTrial);
+        await prefs.setBool(StorageKeys.hasActivePass, active);
+        await prefs.setBool(StorageKeys.isSubscribed, active);
+        await prefs.setString(StorageKeys.passStatus, status);
+        await prefs.setString(StorageKeys.passPlan, plan);
+        await prefs.setInt(StorageKeys.passDaysRemaining, days);
+        await prefs.setBool(StorageKeys.hasUsedFreeTrial, usedTrial);
 
         if (mounted) {
           setState(() {
@@ -154,7 +155,7 @@ class _StoreScreenState extends State<StoreScreen>
   }
 
   void _showActivationDialog({required String title, required String subtitle}) {
-    showDialog(
+    HextechDialog.show(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.background,
@@ -181,7 +182,7 @@ class _StoreScreenState extends State<StoreScreen>
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 21,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -191,7 +192,7 @@ class _StoreScreenState extends State<StoreScreen>
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 13.5,
                 color: Colors.white70,
                 height: 1.4,
@@ -210,7 +211,7 @@ class _StoreScreenState extends State<StoreScreen>
                 ),
                 child: Text(
                   '¡A jugar!',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: AppTypography.display(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
               ),
             ),
@@ -272,7 +273,7 @@ class _StoreScreenState extends State<StoreScreen>
             const SizedBox(width: 8),
             Text(
               'Drafting Pass',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -306,9 +307,7 @@ class _StoreScreenState extends State<StoreScreen>
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.hextechCyan),
-            )
+          ? const HextechLoadingView()
           : RefreshIndicator(
               onRefresh: _fetchPassStatus,
               color: AppTheme.hextechCyan,
@@ -328,7 +327,7 @@ class _StoreScreenState extends State<StoreScreen>
                   Text(
                     'Actualiza para desbloquear\ntodo el potencial de Drafting',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 23,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -339,7 +338,7 @@ class _StoreScreenState extends State<StoreScreen>
                   Text(
                     'Cancela cuando quieras. Tu asistente de Draft IA Local siempre es gratis e ilimitado.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 13,
                       color: Colors.white60,
                       height: 1.4,
@@ -408,7 +407,7 @@ class _StoreScreenState extends State<StoreScreen>
                               ),
                               child: Text(
                                 'RECOMENDADO',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                   color: AppTheme.hextechCyan,
@@ -425,7 +424,7 @@ class _StoreScreenState extends State<StoreScreen>
                                 ),
                                 child: Text(
                                   'AHORRA 16%',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     color: AppTheme.hextechEmerald,
@@ -441,7 +440,7 @@ class _StoreScreenState extends State<StoreScreen>
                                 ),
                                 child: Text(
                                   'PRIMER MES',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     color: AppTheme.hextechEmerald,
@@ -453,7 +452,7 @@ class _StoreScreenState extends State<StoreScreen>
                         const SizedBox(height: 12),
                         Text(
                           'Drafting Pass',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
@@ -463,7 +462,7 @@ class _StoreScreenState extends State<StoreScreen>
                         if (!_isAnnual && showMonthlyIntro) ...[
                           Text(
                             monthlyRegularPrice,
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: Colors.white54,
@@ -479,7 +478,7 @@ class _StoreScreenState extends State<StoreScreen>
                             children: [
                               Text(
                                 monthlyIntroPrice,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 34,
                                   fontWeight: FontWeight.w900,
                                   color: AppTheme.hextechEmerald,
@@ -488,7 +487,7 @@ class _StoreScreenState extends State<StoreScreen>
                               const SizedBox(width: 6),
                               Text(
                                 'al mes',
-                                style: GoogleFonts.inter(
+                                style: AppTypography.body(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.hextechEmerald,
@@ -499,7 +498,7 @@ class _StoreScreenState extends State<StoreScreen>
                           const SizedBox(height: 4),
                           Text(
                             'por 1 mes, después $monthlyRegularPrice al mes',
-                            style: GoogleFonts.inter(
+                            style: AppTypography.body(
                               fontSize: 12.5,
                               color: Colors.white70,
                             ),
@@ -511,7 +510,7 @@ class _StoreScreenState extends State<StoreScreen>
                             children: [
                               Text(
                                 activePrice,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 34,
                                   fontWeight: FontWeight.w900,
                                   color: Colors.white,
@@ -520,7 +519,7 @@ class _StoreScreenState extends State<StoreScreen>
                               const SizedBox(width: 6),
                               Text(
                                 activeSuffix,
-                                style: GoogleFonts.inter(
+                                style: AppTypography.body(
                                   fontSize: 14,
                                   color: Colors.white70,
                                 ),
@@ -560,7 +559,7 @@ class _StoreScreenState extends State<StoreScreen>
                                     !AppConfig.enablePaymentPlans
                                         ? 'Se establecerá pronto'
                                         : 'Obtener Drafting Pass ($activePrice $activeSuffix)',
-                                    style: GoogleFonts.outfit(
+                                    style: AppTypography.display(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 15,
                                     ),
@@ -572,94 +571,94 @@ class _StoreScreenState extends State<StoreScreen>
                         const Divider(color: Colors.white12),
                         const SizedBox(height: 16),
 
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.offline_pin_rounded,
-                          color: AppTheme.hextechEmerald,
-                          label: 'Videos 100% offline (100/día durante 30 días)',
+                          iconColor: AppTheme.hextechEmerald,
+                          title: 'Videos 100% offline (100/día durante 30 días)',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Guarda hasta 100 videos recientes al día para ver Reels sin conexión',
+                        const HextechCheckRow(
+                          text: 'Guarda hasta 100 videos recientes al día para ver Reels sin conexión',
                         ),
-                        _buildBenefitRow(
-                          'Rotación automática inteligente que protege el espacio de tu teléfono',
+                        const HextechCheckRow(
+                          text: 'Rotación automática inteligente que protege el espacio de tu teléfono',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.all_inclusive_rounded,
-                          color: const Color(0xFFFB923C),
-                          label: 'Juega en Trivia sin tiempo de espera',
+                          iconColor: AppColors.hextechOrangeLight,
+                          title: 'Juega en Trivia sin tiempo de espera',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Uso ilimitado en todas las modalidades de Trivia sin perder vidas ni esperar 24 horas',
+                        const HextechCheckRow(
+                          text: 'Uso ilimitado en todas las modalidades de Trivia sin perder vidas ni esperar 24 horas',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.rocket_launch_rounded,
-                          color: AppTheme.hextechPink,
-                          label: 'Muestra tus redes sociales a la comunidad de Wild Rift',
+                          iconColor: AppTheme.hextechPink,
+                          title: 'Muestra tus redes sociales a la comunidad de Wild Rift',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Conecta tus enlaces de Twitch, TikTok, Facebook, Kick y YouTube desde "Impulsa tu Canal"',
+                        const HextechCheckRow(
+                          text: 'Conecta tus enlaces de Twitch, TikTok, Facebook, Kick y YouTube desde "Impulsa tu Canal"',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.verified_user_rounded,
-                          color: const Color(0xFF00B4FF),
-                          label: 'Insignia Pro de Drafting Pass',
+                          iconColor: AppColors.hextechCyanAlt,
+                          title: 'Insignia Pro de Drafting Pass',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Círculo azul brillante alrededor de tu avatar en tu perfil, Reels y comentarios',
+                        const HextechCheckRow(
+                          text: 'Círculo azul brillante alrededor de tu avatar en tu perfil, Reels y comentarios',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.auto_awesome_rounded,
-                          color: AppTheme.hextechPurple,
-                          label: 'Chat Coach para analizar tus partidas',
+                          iconColor: AppTheme.hextechPurple,
+                          title: 'Chat Coach para analizar tus partidas',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Analiza tus partidas, builds y decisiones junto al Chat Coach con IA',
+                        const HextechCheckRow(
+                          text: 'Analiza tus partidas, builds y decisiones junto al Chat Coach con IA',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.forum_rounded,
-                          color: AppTheme.hextechCyan,
-                          label: 'Acceso al muro social',
+                          iconColor: AppTheme.hextechCyan,
+                          title: 'Acceso al muro social',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Publica, interactúa y comparte estrategias con toda la comunidad',
+                        const HextechCheckRow(
+                          text: 'Publica, interactúa y comparte estrategias con toda la comunidad',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.emoji_events_rounded,
-                          color: AppTheme.hextechGold,
-                          label: 'Entradas a todos los torneos organizados',
+                          iconColor: AppTheme.hextechGold,
+                          title: 'Entradas a todos los torneos organizados',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Participa en todos los torneos oficiales que organicemos en Drafting',
+                        const HextechCheckRow(
+                          text: 'Participa en todos los torneos oficiales que organicemos en Drafting',
                         ),
 
                         const SizedBox(height: 14),
-                        _buildSectionLabel(
+                        const HextechSectionHeader(
                           icon: Icons.construction_rounded,
-                          color: AppTheme.accent,
-                          label: 'Acceso a todas nuestras futuras herramientas',
+                          iconColor: AppTheme.accent,
+                          title: 'Acceso a todas nuestras futuras herramientas',
                         ),
                         const SizedBox(height: 10),
-                        _buildBenefitRow(
-                          'Acceso automático a cada nueva herramienta que sigamos desarrollando para ti',
+                        const HextechCheckRow(
+                          text: 'Acceso automático a cada nueva herramienta que sigamos desarrollando para ti',
                         ),
                       ],
                     ),
@@ -669,7 +668,7 @@ class _StoreScreenState extends State<StoreScreen>
                   Text(
                     'Puedes cancelar o gestionar tu suscripción en cualquier momento desde Google Play.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+                    style: AppTypography.body(fontSize: 12, color: Colors.white54),
                   ),
                 ],
               ),
@@ -715,7 +714,7 @@ class _StoreScreenState extends State<StoreScreen>
               children: [
                 Text(
                   'Se establecerá pronto',
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.hextechGold,
@@ -724,7 +723,7 @@ class _StoreScreenState extends State<StoreScreen>
                 const SizedBox(height: 4),
                 Text(
                   'Actualmente Drafting está en lanzamiento MVP gratuito para que pruebes la app sin costo. Los planes de suscripción se habilitarán muy pronto.',
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 12.5,
                     color: Colors.white70,
                     height: 1.4,
@@ -774,7 +773,7 @@ class _StoreScreenState extends State<StoreScreen>
               children: [
                 Text(
                   'Drafting Pass Activo • ${_planDisplayName(_passPlan)}',
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -785,7 +784,7 @@ class _StoreScreenState extends State<StoreScreen>
                   _daysRemaining > 0
                       ? 'Te quedan $_daysRemaining ${_daysRemaining == 1 ? "día" : "días"} de acceso PRO.'
                       : 'Acceso PRO vigente.',
-                  style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white70),
+                  style: AppTypography.body(fontSize: 12.5, color: Colors.white70),
                 ),
               ],
             ),
@@ -815,7 +814,7 @@ class _StoreScreenState extends State<StoreScreen>
           children: [
             Text(
               title,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: selected ? Colors.black : Colors.white70,
@@ -824,7 +823,7 @@ class _StoreScreenState extends State<StoreScreen>
             if (subtitle != null)
               Text(
                 subtitle,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   color: selected ? Colors.black87 : AppTheme.hextechEmerald,
@@ -832,52 +831,6 @@ class _StoreScreenState extends State<StoreScreen>
               ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildSectionLabel({
-    required IconData icon,
-    required Color color,
-    required String label,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, color: color, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: GoogleFonts.outfit(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBenefitRow(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.check_rounded, color: AppTheme.hextechEmerald, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.86),
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

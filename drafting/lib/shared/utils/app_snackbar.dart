@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 
 /// Utilidad centralizada para mostrar SnackBars con el estilo Hextech original.
@@ -23,13 +22,18 @@ class AppSnackBar {
     String message, {
     IconData? icon,
     Duration duration = const Duration(seconds: 3),
-    double borderRadius = 12,
+    double borderRadius = AppRadii.lg,
     bool useOutfitFont = false,
+    bool hideCurrent = false,
   }) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    if (hideCurrent) {
+      messenger.hideCurrentSnackBar();
+    }
+    messenger.showSnackBar(
       SnackBar(
-        backgroundColor: AppTheme.hextechEmerald,
+        backgroundColor: AppColors.hextechEmerald,
         behavior: SnackBarBehavior.floating,
         duration: duration,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(borderRadius)),
@@ -42,7 +46,7 @@ class AppSnackBar {
                     child: Text(
                       message,
                       style: useOutfitFont
-                          ? GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w600)
+                          ? AppTypography.display(color: Colors.white, fontWeight: FontWeight.w600)
                           : const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -51,7 +55,7 @@ class AppSnackBar {
             : Text(
                 message,
                 style: useOutfitFont
-                    ? GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w600)
+                    ? AppTypography.display(color: Colors.white, fontWeight: FontWeight.w600)
                     : const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
       ),
@@ -62,8 +66,9 @@ class AppSnackBar {
     BuildContext context,
     String message, {
     bool hideCurrent = true,
-    Color backgroundColor = AppTheme.hextechCrimson,
-    double borderRadius = 12,
+    Color backgroundColor = AppColors.hextechCrimson,
+    Duration duration = const Duration(seconds: 3),
+    double borderRadius = AppRadii.lg,
   }) {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -74,10 +79,11 @@ class AppSnackBar {
       SnackBar(
         backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
+        duration: duration,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(borderRadius)),
         content: Text(
           message,
-          style: GoogleFonts.outfit(color: Colors.white),
+          style: AppTypography.display(color: Colors.white),
         ),
       ),
     );
@@ -88,8 +94,9 @@ class AppSnackBar {
     String message, {
     bool hideCurrent = true,
     IconData? icon = Icons.info_outline_rounded,
-    Color iconColor = AppTheme.hextechCyan,
-    double borderRadius = 12,
+    Color iconColor = AppColors.hextechCyan,
+    Duration duration = const Duration(seconds: 3),
+    double borderRadius = AppRadii.lg,
   }) {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -98,8 +105,9 @@ class AppSnackBar {
     }
     messenger.showSnackBar(
       SnackBar(
-        backgroundColor: AppTheme.surface,
+        backgroundColor: AppColors.surface,
         behavior: SnackBarBehavior.floating,
+        duration: duration,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(borderRadius)),
         content: icon != null
             ? Row(
@@ -109,14 +117,86 @@ class AppSnackBar {
                   Expanded(
                     child: Text(
                       message,
-                      style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w500),
+                      style: AppTypography.display(color: Colors.white, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
               )
             : Text(
                 message,
-                style: GoogleFonts.outfit(color: Colors.white),
+                style: AppTypography.display(color: Colors.white),
+              ),
+      ),
+    );
+  }
+
+  static void showWarning(
+    BuildContext context,
+    String message, {
+    bool hideCurrent = true,
+    Duration duration = const Duration(seconds: 3),
+    double borderRadius = AppRadii.lg,
+  }) {
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (hideCurrent) {
+      messenger.hideCurrentSnackBar();
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.hextechAmber,
+        behavior: SnackBarBehavior.floating,
+        duration: duration,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(borderRadius)),
+        content: Text(
+          message,
+          style: AppTypography.display(color: Colors.black, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+
+  static void showCustom(
+    BuildContext context, {
+    required String message,
+    Color backgroundColor = AppColors.surface,
+    Color textColor = Colors.white,
+    IconData? icon,
+    Color? iconColor,
+    Duration duration = const Duration(seconds: 3),
+    bool hideCurrent = false,
+    bool floating = true,
+    double borderRadius = AppRadii.lg,
+  }) {
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (hideCurrent) {
+      messenger.hideCurrentSnackBar();
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: backgroundColor,
+        behavior: floating ? SnackBarBehavior.floating : SnackBarBehavior.fixed,
+        duration: duration,
+        shape: floating
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(borderRadius))
+            : null,
+        content: icon != null
+            ? Row(
+                children: [
+                  Icon(icon, color: iconColor ?? textColor, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: AppTypography.body(color: textColor, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                message,
+                style: AppTypography.body(color: textColor, fontWeight: FontWeight.w500),
               ),
       ),
     );

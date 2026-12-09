@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../../theme/app_theme.dart';
 
 /// Avatar local de campeones de Wild Rift cargado desde `assets/champions/{slug}.webp`.
@@ -96,7 +94,7 @@ class ChampionAvatar extends StatelessWidget {
           errorBuilder: (_, _, _) => Center(
             child: Text(
               initial,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: size * 0.42,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
 import '../../core/services/language_service.dart';
 
+import '../../theme/app_theme.dart';
 class HextechOrb extends StatefulWidget {
   final bool isActive;
   final VoidCallback onTap;
@@ -49,7 +49,7 @@ class _HextechOrbState extends State<HextechOrb> with SingleTickerProviderStateM
     // Paleta Hextech
     // Azul brillante cuando está activo, azul oscuro/apagado cuando está inactivo
     final Color orbColor = widget.customOrbColor ??
-        (widget.isActive ? const Color(0xFF00E5FF) : const Color(0xFF006064));
+        (widget.isActive ? AppColors.hextechCyan : const Color(0xFF006064));
     final Color glowColor = widget.customGlowColor ??
         (widget.customOrbColor ??
             (widget.isActive ? const Color(0xFF00B0FF) : const Color(0xFF00363A)));
@@ -134,7 +134,7 @@ class _HextechOrbState extends State<HextechOrb> with SingleTickerProviderStateM
             // --- 4. TEXTO CON EFECTO NEÓN / ICONO ---
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 400),
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: widget.icon != null ? 18 : (widget.isActive ? 26 : 20),
                 fontWeight: FontWeight.w900,
                 color: textColor,
@@ -212,10 +212,10 @@ class _HextechRingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.square
       ..shader = const SweepGradient(
         colors: [
-          Color(0xFFC89B3C), // Oro oscuro
-          Color(0xFFF0E6D2), // Brillo luz
-          Color(0xFF785A28), // Sombra metal
-          Color(0xFFC89B3C), // Oro oscuro
+          AppColors.hextechGold, // Oro oscuro
+          AppColors.hextechGoldLight, // Brillo luz
+          AppColors.hextechGoldDark, // Sombra metal
+          AppColors.hextechGold, // Oro oscuro
         ],
         stops: [0.0, 0.3, 0.7, 1.0],
       ).createShader(rect);
@@ -236,7 +236,7 @@ class _HextechRingPainter extends CustomPainter {
       
       // Puntos de luz (remaches mágicos) en los cortes
       final Paint dotPaint = Paint()
-        ..color = const Color(0xFFF0E6D2)
+        ..color = AppColors.hextechGoldLight
         ..style = PaintingStyle.fill;
         
       canvas.drawCircle(Offset(center + radius * math.cos(0.5), center + radius * math.sin(0.5)), 4, dotPaint);

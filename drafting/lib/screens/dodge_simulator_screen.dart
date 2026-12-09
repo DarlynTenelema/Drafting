@@ -5,696 +5,18 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../theme/app_theme.dart';
 
+import '../core/constants/storage_keys.dart';
 import '../core/models/dodge_models.dart';
+import '../shared/widgets/virtual_joystick_painter.dart';
 export '../core/models/dodge_models.dart';
 
-/// Motor del juego desacoplado del árbol de Widgets (Zero-Rebuild Game Loop).
-class DodgeGameEngine extends ChangeNotifier {
-  DodgeDifficulty difficulty = DodgeDifficulty.easy;
+part '../features/dodge_simulator/dodge_game_engine.dart';
+part '../features/dodge_simulator/dodge_arena_painter.dart';
 
-  // Filtro de campeones activos (todos activos por defecto)
-  final Set<SimChampion> enabledChampions = {
-    SimChampion.lux,
-    SimChampion.ezreal,
-    SimChampion.chogath,
-    SimChampion.ziggs,
-    SimChampion.malphite,
-  };
-
-  // Modo Práctica Infinita (Inmortal: la vida no baja de 50 HP)
-  bool immortalPracticeMode = false;
-
-  // Sensibilidad del Joystick
-  double joystickSensitivity = 1.0;
-
-  // Conservamos el campo amplio y estético que te gustó (2800 x 1750, cámara en 2150)
-  static const double worldWidth = 2800.0;
-  static const double worldHeight = 1750.0;
-
-  // Tamaño compacto del jugador (44u)
-  static const double playerHitboxRadius = 44.0;
-  static const double baseMoveSpeed = 344.25;
-
-  Offset playerPos = Offset.zero;
-  Offset joystickVector = Offset.zero;
-  Offset lastFacingDir = const Offset(1, 0);
-
-  double maxHp = 1000.0;
-  double currentHp = 1000.0;
-
-  // Estados alterados
-  double knockupTimer = 0.0;
-  double slowTimer = 0.0;
-  double sprintTimer = 0.0;
-  double hitFlashTimer = 0.0;
-
-  // Cooldown del FLASH (Destello): 10.0 segundos o 5 habilidades esquivadas
-  static const double flashMaxCooldown = 10.0;
-  static const double sprintMaxCooldown = 7.5;
-  double flashCooldown = 0.0;
-  double sprintCooldown = 0.0;
-  int dodgesSinceLastFlash = 0;
-
-  int _totalSpawnedCount = 0;
-
-  // Efecto visual de Flash
-  Offset? lastFlashOrigin;
-  double flashVfxTimer = 0.0;
-
-  // Métricas de la partida actual
-  double survivalTime = 0.0;
-  int dodgedCount = 0;
-  int hitsTaken = 0;
-  int currentStreak = 0;
-  int bestStreak = 0;
-  final List<double> reactionTimesMs = [];
-
-  // Récords históricos guardados en SharedPreferences por dificultad
-  double recordSurvivalTime = 0.0;
-  int recordDodgedCount = 0;
-  int recordBestStreak = 0;
-  int recordBestReactionMs = 0;
-  bool achievedNewRecord = false;
-
-  // Control del Spawner
-  double spawnTimer = 0.45;
-  bool isRunning = true;
-  bool isPaused = false;
-  bool isGameOver = false;
-
-  final List<ActiveSkillshot> skillshots = [];
-  final List<QueuedComboAttack> _comboQueue = [];
-  final List<FloatingCombatText> floatingTexts = [];
-  final math.Random _rng = math.Random();
-
-  Offset _prevJoystickDir = Offset.zero;
-
-  /// Notificador separado para la UI del HUD (~10 Hz y eventos discretos),
-  /// evitando reconstruir widgets 60 veces por segundo mientras el Canvas corre fluido.
-  final ValueNotifier<int> hudNotifier = ValueNotifier<int>(0);
-  double _hudSyncAccum = 0.0;
-
-  void _notifyHud() {
-    hudNotifier.value++;
-  }
-
-  @override
-  void dispose() {
-    hudNotifier.dispose();
-    super.dispose();
-  }
-
-  /// Intervalo entre apariciones de ataques (emocionante y constante):
-  double get spawnInterval {
-    switch (difficulty) {
-      case DodgeDifficulty.easy:
-        return 1.85; // Cada 1.85s un ataque preciso buscando al jugador
-      case DodgeDifficulty.medium:
-        return 1.35; // Más rápido + Combos Dobles
-      case DodgeDifficulty.hard:
-        return 0.95; // Intenso + Crossfire
-    }
-  }
-
-  /// Multiplicador de velocidad de proyectiles (rápidos y peligrosos si no reaccionas)
-  double get projectileSpeedMultiplier {
-    switch (difficulty) {
-      case DodgeDifficulty.easy:
-        return 1.02;
-      case DodgeDifficulty.medium:
-        return 1.15;
-      case DodgeDifficulty.hard:
-        return 1.28;
-    }
-  }
-
-  int get averageReactionMs {
-    if (reactionTimesMs.isEmpty) return 0;
-    final sum = reactionTimesMs.fold<double>(0.0, (a, b) => a + b);
-    return (sum / reactionTimesMs.length).round();
-  }
-
-  String get _diffKey => difficulty.name;
-
-  Future<void> loadRecords() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      recordSurvivalTime = prefs.getDouble('dodge_best_time_$_diffKey') ?? 0.0;
-      recordDodgedCount = prefs.getInt('dodge_best_dodges_$_diffKey') ?? 0;
-      recordBestStreak = prefs.getInt('dodge_best_streak_$_diffKey') ?? 0;
-      recordBestReactionMs = prefs.getInt('dodge_best_ms_$_diffKey') ?? 0;
-      _notifyHud();
-      notifyListeners();
-    } catch (_) {}
-  }
-
-  Future<void> _saveRecordsIfNeeded() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      bool isNew = false;
-
-      if (survivalTime > recordSurvivalTime) {
-        recordSurvivalTime = survivalTime;
-        await prefs.setDouble('dodge_best_time_$_diffKey', recordSurvivalTime);
-        isNew = true;
-      }
-      if (dodgedCount > recordDodgedCount) {
-        recordDodgedCount = dodgedCount;
-        await prefs.setInt('dodge_best_dodges_$_diffKey', recordDodgedCount);
-        isNew = true;
-      }
-      if (bestStreak > recordBestStreak) {
-        recordBestStreak = bestStreak;
-        await prefs.setInt('dodge_best_streak_$_diffKey', recordBestStreak);
-      }
-      final int avgMs = averageReactionMs;
-      if (avgMs > 0 && (recordBestReactionMs == 0 || avgMs < recordBestReactionMs)) {
-        recordBestReactionMs = avgMs;
-        await prefs.setInt('dodge_best_ms_$_diffKey', recordBestReactionMs);
-      }
-      if (isNew) {
-        achievedNewRecord = true;
-        _notifyHud();
-        notifyListeners();
-      }
-    } catch (_) {}
-  }
-
-  void togglePause() {
-    if (isGameOver) return;
-    isPaused = !isPaused;
-    _notifyHud();
-    notifyListeners();
-  }
-
-  void toggleChampionFilter(SimChampion champ) {
-    if (enabledChampions.contains(champ)) {
-      if (enabledChampions.length > 1) {
-        enabledChampions.remove(champ);
-      }
-    } else {
-      enabledChampions.add(champ);
-    }
-    _notifyHud();
-    notifyListeners();
-  }
-
-  void resetGame({DodgeDifficulty? newDifficulty}) {
-    if (newDifficulty != null) {
-      difficulty = newDifficulty;
-      loadRecords();
-    }
-    playerPos = Offset.zero;
-    joystickVector = Offset.zero;
-    lastFacingDir = const Offset(1, 0);
-    currentHp = maxHp;
-    knockupTimer = 0.0;
-    slowTimer = 0.0;
-    sprintTimer = 0.0;
-    hitFlashTimer = 0.0;
-    flashCooldown = 0.0;
-    sprintCooldown = 0.0;
-    dodgesSinceLastFlash = 0;
-    _totalSpawnedCount = 0;
-    lastFlashOrigin = null;
-    flashVfxTimer = 0.0;
-
-    survivalTime = 0.0;
-    dodgedCount = 0;
-    hitsTaken = 0;
-    currentStreak = 0;
-    bestStreak = 0;
-    achievedNewRecord = false;
-    reactionTimesMs.clear();
-
-    skillshots.clear();
-    _comboQueue.clear();
-    floatingTexts.clear();
-    spawnTimer = 0.45;
-    _hudSyncAccum = 0.0;
-    isGameOver = false;
-    isPaused = false;
-    isRunning = true;
-    _notifyHud();
-    notifyListeners();
-  }
-
-  void setJoystick(Offset deltaNormalized) {
-    final Offset scaled = Offset(
-      (deltaNormalized.dx * joystickSensitivity).clamp(-1.0, 1.0),
-      (deltaNormalized.dy * joystickSensitivity).clamp(-1.0, 1.0),
-    );
-    final double mag = scaled.distance;
-
-    // Velocidad 100% constante: superada una pequeña zona muerta (0.12),
-    // siempre normalizamos el vector a magnitud 1.0 para que el personaje nunca
-    // pierda velocidad al girar o cambiar de dirección cerca de un bot.
-    if (mag > 0.12) {
-      final Offset dir = scaled / mag;
-      final double dot = dir.dx * _prevJoystickDir.dx + dir.dy * _prevJoystickDir.dy;
-      if (_prevJoystickDir == Offset.zero || dot < 0.7) {
-        for (final s in skillshots) {
-          if (!s.isApproaching &&
-              s.playerReactionMs == null &&
-              s.activeAbilityElapsed > 0.04 &&
-              s.activeAbilityElapsed < 0.95) {
-            s.playerReactionMs = s.activeAbilityElapsed * 1000.0;
-            reactionTimesMs.add(s.playerReactionMs!);
-            if (reactionTimesMs.length > 35) {
-              reactionTimesMs.removeAt(0);
-            }
-          }
-        }
-        _prevJoystickDir = dir;
-      }
-      lastFacingDir = dir;
-      joystickVector = dir;
-    } else {
-      _prevJoystickDir = Offset.zero;
-      joystickVector = Offset.zero;
-    }
-  }
-
-  /// Hechizo Principal: FLASH (Destello) - Enfriamiento de 10 segundos o 5 habilidades esquivadas.
-  bool castFlash() {
-    if (isGameOver || isPaused || !isRunning || flashCooldown > 0 || knockupTimer > 0) {
-      return false;
-    }
-    HapticFeedback.lightImpact();
-    flashCooldown = flashMaxCooldown;
-    dodgesSinceLastFlash = 0;
-    lastFlashOrigin = playerPos;
-    flashVfxTimer = 0.45;
-
-    final Offset dir = joystickVector.distance > 0.15
-        ? (joystickVector / joystickVector.distance)
-        : lastFacingDir;
-
-    const double flashDistance = 350.0;
-    final Offset next = playerPos + dir * flashDistance;
-    playerPos = Offset(
-      next.dx.clamp(-worldWidth / 2 + 80, worldWidth / 2 - 80),
-      next.dy.clamp(-worldHeight / 2 + 80, worldHeight / 2 - 80),
-    );
-
-    for (final s in skillshots) {
-      if (!s.isApproaching && s.playerReactionMs == null && s.activeAbilityElapsed > 0.03) {
-        s.playerReactionMs = s.activeAbilityElapsed * 1000.0;
-        reactionTimesMs.add(s.playerReactionMs!);
-      }
-    }
-
-    floatingTexts.add(
-      FloatingCombatText(
-        text: '¡FLASH!',
-        position: playerPos + const Offset(0, -65),
-        color: const Color(0xFFFDE047),
-      ),
-    );
-    _notifyHud();
-    notifyListeners();
-    return true;
-  }
-
-  /// Hechizo 2: Sprint (+35% Velocidad por 3s)
-  bool castSprint() {
-    if (isGameOver || isPaused || !isRunning || sprintCooldown > 0) {
-      return false;
-    }
-    HapticFeedback.selectionClick();
-    sprintCooldown = sprintMaxCooldown;
-    sprintTimer = 3.0;
-    floatingTexts.add(
-      FloatingCombatText(
-        text: '+35% VELOCIDAD',
-        position: playerPos + const Offset(0, -65),
-        color: const Color(0xFF38BDF8),
-      ),
-    );
-    _notifyHud();
-    notifyListeners();
-    return true;
-  }
-
-  void update(double dt) {
-    if (!isRunning || isPaused || isGameOver) return;
-
-    final double safeDt = dt.clamp(0.0, 0.05);
-    survivalTime += safeDt;
-
-    // 1. Actualizar temporizadores de estado y cooldowns
-    if (knockupTimer > 0) knockupTimer = math.max(0.0, knockupTimer - safeDt);
-    slowTimer = 0.0;
-    if (sprintTimer > 0) sprintTimer = math.max(0.0, sprintTimer - safeDt);
-    if (hitFlashTimer > 0) hitFlashTimer = math.max(0.0, hitFlashTimer - safeDt);
-    if (flashVfxTimer > 0) flashVfxTimer = math.max(0.0, flashVfxTimer - safeDt);
-    if (flashCooldown > 0) flashCooldown = math.max(0.0, flashCooldown - safeDt);
-    if (sprintCooldown > 0) sprintCooldown = math.max(0.0, sprintCooldown - safeDt);
-
-    // 2. Movimiento del jugador a velocidad base constante (sin ralentizaciones ocultas cerca de bots)
-    double currentMoveSpeed = baseMoveSpeed;
-    if (sprintTimer > 0) currentMoveSpeed *= 1.35;
-
-    if (knockupTimer <= 0 && joystickVector != Offset.zero) {
-      final Offset velocity = joystickVector * currentMoveSpeed;
-      final Offset nextPos = playerPos + velocity * safeDt;
-      playerPos = Offset(
-        nextPos.dx.clamp(-worldWidth / 2 + 70, worldWidth / 2 - 70),
-        nextPos.dy.clamp(-worldHeight / 2 + 70, worldHeight / 2 - 70),
-      );
-    }
-
-    // 3. Cola de ataques secundarios en combo (para Medio y Difícil)
-    for (int i = _comboQueue.length - 1; i >= 0; i--) {
-      final q = _comboQueue[i];
-      q.delayRemaining -= safeDt;
-      if (q.delayRemaining <= 0) {
-        _spawnSingleAttack(
-          currentMoveSpeed,
-          forcedType: q.forcedType,
-          angleOffsetRad: q.angleOffsetRad,
-        );
-        _comboQueue.removeAt(i);
-      }
-    }
-
-    // 4. Spawner principal de campeones enemigos
-    spawnTimer -= safeDt;
-    if (spawnTimer <= 0) {
-      spawnTimer = spawnInterval;
-      _triggerAttackWave(currentMoveSpeed);
-    }
-
-    // 5. Actualizar cada habilidad activa
-    for (int i = skillshots.length - 1; i >= 0; i--) {
-      final s = skillshots[i];
-      s.elapsed += safeDt;
-
-      // FASE 1: PERSECUCIÓN ACTIVA
-      // Mientras el campeón se acerca, NO se queda atrás donde estabas antes:
-      // se mueve activamente persiguiendo tu posición actual (`playerPos`) hasta ponerse a rango (`engageDistance`).
-      if (s.isApproaching) {
-        _updateActiveChase(s, safeDt);
-        continue;
-      }
-
-      // Al terminar el acercamiento, el campeón ya está encima/cerca de ti y dispara de inmediato
-      // calculando hacia dónde te estás moviendo (con límite fijo `maxCastRange`).
-      if (!s.hasLockedAim) {
-        s.hasLockedAim = true;
-        _lockPrecisionAimWithFixedMaxRange(s, currentMoveSpeed);
-      }
-
-      final bool shouldRemove = _updateAndCheckActiveSkillshot(s, safeDt);
-      if (shouldRemove) {
-        if (!s.hasDealtDamage && !s.countedAsDodged) {
-          s.countedAsDodged = true;
-          dodgedCount++;
-          currentStreak++;
-          if (currentStreak > bestStreak) bestStreak = currentStreak;
-
-          if (flashCooldown > 0) {
-            dodgesSinceLastFlash++;
-            if (dodgesSinceLastFlash >= 5) {
-              flashCooldown = 0.0;
-              dodgesSinceLastFlash = 0;
-              floatingTexts.add(
-                FloatingCombatText(
-                  text: '¡FLASH LISTO!',
-                  position: playerPos + const Offset(0, -90),
-                  color: const Color(0xFFFACC15),
-                ),
-              );
-            }
-          }
-
-          floatingTexts.add(
-            FloatingCombatText(
-              text: currentStreak > 2 ? '¡ESQUIVADO x$currentStreak!' : '¡ESQUIVADO!',
-              position: playerPos + const Offset(0, -60),
-              color: const Color(0xFF10B981),
-            ),
-          );
-          _notifyHud();
-        }
-        skillshots.removeAt(i);
-      }
-    }
-
-    // 6. Actualizar textos flotantes
-    for (int i = floatingTexts.length - 1; i >= 0; i--) {
-      final ft = floatingTexts[i];
-      ft.elapsed += safeDt;
-      ft.position = ft.position.translate(0, -45 * safeDt);
-      if (ft.elapsed >= ft.duration) {
-        floatingTexts.removeAt(i);
-      }
-    }
-
-    // 7. Regeneración moderada de vida
-    if (currentHp < maxHp && currentHp > 0) {
-      final double regenPerSec = difficulty == DodgeDifficulty.easy
-          ? 8.0
-          : (difficulty == DodgeDifficulty.medium ? 4.5 : 2.0);
-      currentHp = math.min(maxHp, currentHp + regenPerSec * safeDt);
-    }
-
-    // Sincronizar el HUD a ~10 Hz (el tiempo y cooldowns se muestran con 1 decimal)
-    _hudSyncAccum += safeDt;
-    if (_hudSyncAccum >= 0.1) {
-      _hudSyncAccum = 0.0;
-      _notifyHud();
-    }
-
-    notifyListeners();
-  }
-
-  /// Hace que el campeón enemigo (ej. Malphite o Cho'Gath) o el Pin de Ubicación
-  /// persiga activamente al jugador durante la fase de acercamiento para que nunca dispare lejos.
-  void _updateActiveChase(ActiveSkillshot s, double dt) {
-    final Offset toPlayer = playerPos - s.casterPos;
-    final double dist = toPlayer.distance;
-    if (dist <= 0.001) return;
-
-    final Offset dirToPlayer = toPlayer / dist;
-
-    if (dist > s.engageDistance) {
-      // El campeón corre hacia el jugador más rápido que la velocidad base del jugador
-      // para recortarle distancia y ponerse en rango real de ataque.
-      final double step = math.min(dist - s.engageDistance, s.chaseSpeed * dt);
-      s.casterPos = _clampToWorld(s.casterPos + dirToPlayer * step);
-    } else if (!s.walksInDuringApproach && dist < s.engageDistance * 0.75) {
-      // Si es un campeón de rango lejano (Ziggs/Lux R), mantiene su distancia táctica
-      final double stepBack = (s.engageDistance * 0.75 - dist).clamp(0.0, s.chaseSpeed * dt);
-      s.casterPos = _clampToWorld(s.casterPos - dirToPlayer * stepBack);
-    }
-
-    s.origin = s.casterPos;
-    s.currentPos = s.casterPos;
-    s.direction = _normalize(playerPos - s.casterPos);
-  }
-
-  List<SkillshotType> _getNonMalphitePool() {
-    final List<SkillshotType> pool = [];
-    if (enabledChampions.contains(SimChampion.lux)) {
-      pool.addAll([SkillshotType.luxQ, SkillshotType.luxE, SkillshotType.luxR]);
-    }
-    if (enabledChampions.contains(SimChampion.ezreal)) {
-      pool.addAll([SkillshotType.ezrealQ, SkillshotType.ezrealR]);
-    }
-    if (enabledChampions.contains(SimChampion.chogath)) {
-      pool.add(SkillshotType.chogathQ);
-    }
-    if (enabledChampions.contains(SimChampion.ziggs)) {
-      pool.add(SkillshotType.ziggsR);
-    }
-    if (pool.isEmpty) {
-      pool.add(SkillshotType.malphiteR);
-    }
-    return pool;
-  }
-
-  void _triggerAttackWave(double playerSpeed) {
-    _spawnSingleAttack(playerSpeed);
-
-    // En Medio y Difícil, probabilidad de lanzar un segundo campeón en combo
-    if (difficulty == DodgeDifficulty.easy) return;
-
-    final double comboChance =
-        difficulty == DodgeDifficulty.medium ? 0.35 : 0.55;
-    if (_rng.nextDouble() < comboChance) {
-      _comboQueue.add(
-        QueuedComboAttack(
-          delayRemaining: difficulty == DodgeDifficulty.medium ? 0.30 : 0.18,
-          angleOffsetRad: math.pi / 2.2, // Ataque cruzado a ~80°
-        ),
-      );
-    }
-  }
-
-  /// Spawnea un campeón que persigue al jugador y se lanza rápido sin perder tiempo.
-  void _spawnSingleAttack(
-    double playerSpeed, {
-    SkillshotType? forcedType,
-    double angleOffsetRad = 0.0,
-  }) {
-    _totalSpawnedCount++;
-
-    SkillshotType chosen;
-    if (forcedType != null) {
-      chosen = forcedType;
-    } else if (enabledChampions.contains(SimChampion.malphite) &&
-        (_totalSpawnedCount % 5 == 0 ||
-            _getNonMalphitePool().first == SkillshotType.malphiteR)) {
-      chosen = SkillshotType.malphiteR;
-    } else {
-      final pool = _getNonMalphitePool();
-      chosen = pool[_rng.nextInt(pool.length)];
-    }
-
-    // Si el jugador se está moviendo, hacemos que los campeones aparezcan preferentemente
-    // por delante o en diagonal a su camino (para cortarle el paso y obligarlo a esquivar).
-    double baseAngle;
-    if (joystickVector.distance > 0.15) {
-      final double moveAngle = math.atan2(joystickVector.dy, joystickVector.dx);
-      baseAngle = moveAngle + (_rng.nextDouble() - 0.5) * 2.2;
-    } else {
-      baseAngle = _rng.nextDouble() * 2 * math.pi;
-    }
-    final double angle = baseAngle + angleOffsetRad;
-    final Offset dirFromPlayer = Offset(math.cos(angle), math.sin(angle));
-
-    skillshots.add(
-      SkillshotFactory.create(
-        type: chosen,
-        playerPos: playerPos,
-        dirFromPlayer: dirFromPlayer,
-        difficulty: difficulty,
-        speedMult: projectileSpeedMultiplier,
-        clampToWorld: _clampToWorld,
-        normalize: _normalize,
-      ),
-    );
-  }
-
-  /// Calcula la puntería con predicción inteligente (*Smart Lead Intercept*) en el instante
-  /// en que el campeón termina de acercarse, manteniendo el límite de alcance fijo (`maxCastRange`).
-  void _lockPrecisionAimWithFixedMaxRange(ActiveSkillshot s, double playerSpeed) {
-    final Offset playerVel =
-        joystickVector.distance > 0.05 ? joystickVector * playerSpeed : Offset.zero;
-    final double currentDist = (playerPos - s.casterPos).distance;
-
-    // Tiempo estimado en el que el golpe llegará a la posición del jugador
-    double estimatedArrivalTime;
-    if (s.travelSpeed > 0) {
-      estimatedArrivalTime = s.castDuration + (currentDist / s.travelSpeed);
-    } else {
-      estimatedArrivalTime = s.castDuration;
-    }
-
-    // Factor de precisión: entre 0.45 y 0.95 del movimiento futuro del jugador,
-    // de modo que si el jugador sigue caminando en línea recta o se queda quieto, ¡LE PEGA!
-    // Tiene que reaccionar cambiando de dirección o usando Flash.
-    final double minLead = difficulty == DodgeDifficulty.easy ? 0.35 : 0.55;
-    final double maxLead = difficulty == DodgeDifficulty.easy
-        ? 0.82
-        : (difficulty == DodgeDifficulty.medium ? 0.96 : 1.05);
-    final double leadFactor = minLead + _rng.nextDouble() * (maxLead - minLead);
-
-    final Offset predictedPos = _clampToWorld(
-      playerPos + playerVel * (estimatedArrivalTime * leadFactor),
-    );
-
-    final Offset vecToAim = predictedPos - s.casterPos;
-    final double distToAim = vecToAim.distance;
-    final Offset dir = _normalize(vecToAim);
-
-    // Límite estricto del alcance máximo fijo (`maxCastRange`) desde donde el campeón se detuvo (`casterPos`)
-    final double clampedDist = math.min(distToAim, s.maxCastRange);
-    final Offset clampedTarget = _clampToWorld(s.casterPos + dir * clampedDist);
-
-    s.origin = s.casterPos;
-    s.currentPos = s.casterPos;
-    s.direction = dir;
-    s.lockAimTarget(clampedTarget, dir);
-  }
-
-  /// Actualiza polimórficamente la habilidad una vez que ya terminó la Fase 1 (acercamiento)
-  bool _updateAndCheckActiveSkillshot(ActiveSkillshot s, double dt) {
-    return s.updateAndCheckCollision(
-      playerPos: playerPos,
-      playerHitboxRadius: playerHitboxRadius,
-      onApplyDamage: _applyDamageToPlayer,
-      // Velocidad constante: no aplicamos ralentizaciones silenciosas cerca de bots o zonas
-      onApplySlow: (_) {},
-      distancePointToSegment: _distancePointToSegment,
-    );
-  }
-
-  void _applyDamageToPlayer(ActiveSkillshot s, double dmg) {
-    if (s.hasDealtDamage) return;
-    s.hasDealtDamage = true;
-    hitsTaken++;
-    currentStreak = 0;
-
-    if (immortalPracticeMode) {
-      currentHp = math.max(50.0, currentHp - dmg);
-    } else {
-      currentHp = math.max(0.0, currentHp - dmg);
-    }
-
-    hitFlashTimer = 0.28;
-    HapticFeedback.heavyImpact();
-
-    if (s.appliesKnockup) {
-      knockupTimer = 0.38;
-    }
-
-    floatingTexts.add(
-      FloatingCombatText(
-        text: '-${dmg.round()} (${s.championName} ${s.abilityKey})',
-        position: playerPos + const Offset(0, -65),
-        color: const Color(0xFFEF4444),
-      ),
-    );
-
-    if (currentHp <= 0 && !immortalPracticeMode) {
-      isGameOver = true;
-      isRunning = false;
-      _saveRecordsIfNeeded();
-    }
-    _notifyHud();
-  }
-
-  Offset _clampToWorld(Offset p) {
-    return Offset(
-      p.dx.clamp(-worldWidth / 2 + 120, worldWidth / 2 - 120),
-      p.dy.clamp(-worldHeight / 2 + 120, worldHeight / 2 - 120),
-    );
-  }
-
-  Offset _normalize(Offset v) {
-    final double d = v.distance;
-    if (d < 0.0001) return const Offset(1, 0);
-    return v / d;
-  }
-
-  double _distancePointToSegment(Offset p, Offset a, Offset b) {
-    final Offset ab = b - a;
-    final double lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
-    if (lenSq == 0) return (p - a).distance;
-    final double t =
-        (((p.dx - a.dx) * ab.dx + (p.dy - a.dy) * ab.dy) / lenSq).clamp(0.0, 1.0);
-    final Offset projection = Offset(a.dx + t * ab.dx, a.dy + t * ab.dy);
-    return (p - projection).distance;
-  }
-}
-
-/// Pantalla del Simulador de Esquivo de Habilidades (Wild Rift Reflex Trainer).
 class DodgeSimulatorScreen extends StatefulWidget {
   final String userName;
   final String? userPhotoUrl;
@@ -936,7 +258,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                     animation: _joystickTick,
                     builder: (context, _) {
                       return CustomPaint(
-                        painter: _JoystickOverlayPainter(
+                        painter: VirtualJoystickPainter(
                           origin: _joystickOrigin,
                           knob: _joystickKnob,
                           maxRadius: _joystickMaxRadius,
@@ -972,7 +294,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0F172A).withValues(alpha: 0.9),
+                                color: AppColors.background.withValues(alpha: 0.9),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: Colors.white24),
                               ),
@@ -984,7 +306,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                                   const SizedBox(width: 4),
                                   Text(
                                     'Salir',
-                                    style: GoogleFonts.outfit(
+                                    style: AppTypography.display(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
@@ -1008,12 +330,12 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                                   decoration: BoxDecoration(
                                     color: _engine.isPaused
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
-                                        : const Color(0xFF0F172A).withValues(alpha: 0.9),
+                                        ? AppColors.hextechCyan.withValues(alpha: 0.25)
+                                        : AppColors.background.withValues(alpha: 0.9),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: _engine.isPaused
-                                          ? const Color(0xFF00E5FF)
+                                          ? AppColors.hextechCyan
                                           : Colors.white24,
                                     ),
                                   ),
@@ -1024,13 +346,13 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                                         _engine.isPaused
                                             ? Icons.play_arrow_rounded
                                             : Icons.tune_rounded,
-                                        color: const Color(0xFF00E5FF),
+                                        color: AppColors.hextechCyan,
                                         size: 15,
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
                                         'Campeones (${_engine.enabledChampions.length}/5)',
-                                        style: GoogleFonts.outfit(
+                                        style: AppTypography.display(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 11,
@@ -1051,10 +373,10 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0F172A).withValues(alpha: 0.9),
+                              color: AppColors.background.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                color: AppColors.hextechCyan.withValues(alpha: 0.35),
                               ),
                             ),
                             child: Row(
@@ -1062,28 +384,28 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                               children: [
                                 _buildHudMetric(
                                   icon: Icons.timer_outlined,
-                                  color: const Color(0xFF00E5FF),
+                                  color: AppColors.hextechCyan,
                                   label: 'TIEMPO',
                                   value: '${_engine.survivalTime.toStringAsFixed(1)}s',
                                 ),
                                 const SizedBox(width: 10),
                                 _buildHudMetric(
                                   icon: Icons.shield_rounded,
-                                  color: const Color(0xFF10B981),
+                                  color: AppColors.hextechEmerald,
                                   label: 'ESQUIVES',
                                   value: '${_engine.dodgedCount}',
                                 ),
                                 const SizedBox(width: 10),
                                 _buildHudMetric(
                                   icon: Icons.local_fire_department_rounded,
-                                  color: const Color(0xFFF59E0B),
+                                  color: AppColors.hextechAmber,
                                   label: 'RACHA',
                                   value: 'x${_engine.currentStreak}',
                                 ),
                                 const SizedBox(width: 10),
                                 _buildHudMetric(
                                   icon: Icons.bolt_rounded,
-                                  color: const Color(0xFFA855F7),
+                                  color: AppColors.hextechPurpleBright,
                                   label: 'REFLEJO',
                                   value: _engine.averageReactionMs > 0
                                       ? '${_engine.averageReactionMs} ms'
@@ -1114,7 +436,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                           _buildSummonerSpellButton(
                             label: 'Sprint',
                             icon: Icons.directions_run_rounded,
-                            color: const Color(0xFF38BDF8),
+                            color: AppColors.accent,
                             cooldown: _engine.sprintCooldown,
                             maxCooldown: DodgeGameEngine.sprintMaxCooldown,
                             onTap: _engine.castSprint,
@@ -1124,7 +446,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                           _buildSummonerSpellButton(
                             label: 'FLASH (10s)',
                             icon: Icons.flash_on_rounded,
-                            color: const Color(0xFFFACC15),
+                            color: AppColors.hextechYellow,
                             cooldown: _engine.flashCooldown,
                             maxCooldown: DodgeGameEngine.flashMaxCooldown,
                             onTap: _engine.castFlash,
@@ -1170,7 +492,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
         return Container(
           padding: const EdgeInsets.all(2.5),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.9),
+            color: AppColors.background.withValues(alpha: 0.9),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.white12),
           ),
@@ -1180,17 +502,17 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
               _buildDiffChip(
                 diff: DodgeDifficulty.easy,
                 label: 'Fácil',
-                activeColor: const Color(0xFF10B981),
+                activeColor: AppColors.hextechEmerald,
               ),
               _buildDiffChip(
                 diff: DodgeDifficulty.medium,
                 label: 'Medio',
-                activeColor: const Color(0xFFF59E0B),
+                activeColor: AppColors.hextechAmber,
               ),
               _buildDiffChip(
                 diff: DodgeDifficulty.hard,
                 label: 'Difícil',
-                activeColor: const Color(0xFFEF4444),
+                activeColor: AppColors.hextechCrimson,
               ),
             ],
           ),
@@ -1224,7 +546,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
         ),
         child: Text(
           label,
-          style: GoogleFonts.outfit(
+          style: AppTypography.display(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             color: selected ? Colors.white : Colors.white54,
@@ -1251,7 +573,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
           children: [
             Text(
               label,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 8,
                 fontWeight: FontWeight.w700,
                 color: Colors.white54,
@@ -1259,7 +581,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
             ),
             Text(
               value,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
@@ -1291,7 +613,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF0F172A),
+              color: AppColors.background,
               border: Border.all(
                 color: isReady ? color : Colors.white24,
                 width: 2.8,
@@ -1323,7 +645,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                     alignment: Alignment.center,
                     child: Text(
                       cooldown.toStringAsFixed(1),
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,
                         fontSize: 15,
@@ -1336,7 +658,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
           const SizedBox(height: 4),
           Text(
             label,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               color: isReady ? Colors.white : Colors.white38,
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
@@ -1357,10 +679,10 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
           margin: const EdgeInsets.all(12),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            color: AppColors.background,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.45), width: 1.5),
+                color: AppColors.hextechCyan.withValues(alpha: 0.45), width: 1.5),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1371,11 +693,11 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.tune_rounded, color: Color(0xFF00E5FF), size: 20),
+                      const Icon(Icons.tune_rounded, color: AppColors.hextechCyan, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         'CONFIGURAR ENTRENAMIENTO 2D',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           color: Colors.white,
                           fontSize: 15,
                           fontWeight: FontWeight.w900,
@@ -1394,7 +716,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
               const SizedBox(height: 8),
               Text(
                 'Selecciona los campeones enemigos que deseas esquivar:',
-                style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+                style: AppTypography.body(color: Colors.white70, fontSize: 12),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -1404,27 +726,27 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                   _buildChampFilterChip(
                     champ: SimChampion.malphite,
                     label: 'Malphite (Te persigue + R)',
-                    color: const Color(0xFFD97706),
+                    color: AppColors.hextechAmberDark,
                   ),
                   _buildChampFilterChip(
                     champ: SimChampion.chogath,
                     label: "Cho'Gath (Te persigue + Q)",
-                    color: const Color(0xFFA855F7),
+                    color: AppColors.hextechPurpleBright,
                   ),
                   _buildChampFilterChip(
                     champ: SimChampion.ziggs,
                     label: 'Ziggs (Pin + Mega Bomba)',
-                    color: const Color(0xFFF97316),
+                    color: AppColors.hextechOrange,
                   ),
                   _buildChampFilterChip(
                     champ: SimChampion.lux,
                     label: 'Lux (Pin + Q, E, R)',
-                    color: const Color(0xFFF43F5E),
+                    color: AppColors.hextechRose,
                   ),
                   _buildChampFilterChip(
                     champ: SimChampion.ezreal,
                     label: 'Ezreal (Pin + Q, R)',
-                    color: const Color(0xFF38BDF8),
+                    color: AppColors.accent,
                   ),
                 ],
               ),
@@ -1441,12 +763,12 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: _engine.immortalPracticeMode
-                        ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                        ? AppColors.hextechEmerald.withValues(alpha: 0.15)
                         : Colors.white.withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _engine.immortalPracticeMode
-                          ? const Color(0xFF10B981)
+                          ? AppColors.hextechEmerald
                           : Colors.white12,
                     ),
                   ),
@@ -1457,7 +779,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                             ? Icons.verified_user_rounded
                             : Icons.shield_outlined,
                         color: _engine.immortalPracticeMode
-                            ? const Color(0xFF10B981)
+                            ? AppColors.hextechEmerald
                             : Colors.white54,
                         size: 18,
                       ),
@@ -1465,7 +787,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       Expanded(
                         child: Text(
                           'Modo Práctica Infinita (Inmortal)',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             color: Colors.white,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -1474,7 +796,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       ),
                       Switch(
                         value: _engine.immortalPracticeMode,
-                        activeThumbColor: const Color(0xFF10B981),
+                        activeThumbColor: AppColors.hextechEmerald,
                         onChanged: (val) {
                           setState(() {
                             _engine.immortalPracticeMode = val;
@@ -1501,7 +823,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       icon: const Icon(Icons.refresh_rounded, size: 16),
                       label: Text(
                         'Reiniciar',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                             fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
@@ -1511,8 +833,8 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                     child: ElevatedButton.icon(
                       onPressed: _engine.togglePause,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00E5FF),
-                        foregroundColor: const Color(0xFF090D16),
+                        backgroundColor: AppColors.hextechCyan,
+                        foregroundColor: AppColors.deepDarkBg,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
@@ -1520,7 +842,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       icon: const Icon(Icons.play_arrow_rounded, size: 18),
                       label: Text(
                         'Continuar',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                             fontWeight: FontWeight.w900, fontSize: 13),
                       ),
                     ),
@@ -1569,7 +891,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
             const SizedBox(width: 5),
             Text(
               label,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 color: active ? Colors.white : Colors.white54,
                 fontSize: 11.5,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -1591,10 +913,10 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
           margin: const EdgeInsets.all(12),
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            color: AppColors.background,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.45), width: 1.5),
+                color: AppColors.hextechCyan.withValues(alpha: 0.45), width: 1.5),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1604,8 +926,8 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                 children: [
                   Text(
                     'ENTRENAMIENTO FINALIZADO',
-                    style: GoogleFonts.outfit(
-                      color: const Color(0xFF00E5FF),
+                    style: AppTypography.display(
+                      color: AppColors.hextechCyan,
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1615,14 +937,14 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFACC15).withValues(alpha: 0.2),
+                        color: AppColors.hextechYellow.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFFACC15)),
+                        border: Border.all(color: AppColors.hextechYellow),
                       ),
                       child: Text(
                         '¡NUEVO RÉCORD!',
-                        style: GoogleFonts.outfit(
-                          color: const Color(0xFFFACC15),
+                        style: AppTypography.display(
+                          color: AppColors.hextechYellow,
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                         ),
@@ -1676,7 +998,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       ),
                       child: Text(
                         'Volver a Drafting',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+                        style: AppTypography.display(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -1685,7 +1007,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                     child: ElevatedButton.icon(
                       onPressed: () => _engine.resetGame(),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
+                        backgroundColor: AppColors.hextechEmerald,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(
@@ -1694,7 +1016,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
                       icon: const Icon(Icons.replay_rounded, size: 18),
                       label: Text(
                         'Jugar de Nuevo',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+                        style: AppTypography.display(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -1712,7 +1034,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
       children: [
         Text(
           value,
-          style: GoogleFonts.outfit(
+          style: AppTypography.display(
             color: Colors.white,
             fontSize: 18,
             fontWeight: FontWeight.w900,
@@ -1721,7 +1043,7 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
         const SizedBox(height: 2),
         Text(
           label,
-          style: GoogleFonts.inter(
+          style: AppTypography.body(
             color: Colors.white70,
             fontSize: 11,
             fontWeight: FontWeight.w600,
@@ -1730,8 +1052,8 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
         const SizedBox(height: 2),
         Text(
           subRecord,
-          style: GoogleFonts.outfit(
-            color: const Color(0xFF00E5FF),
+          style: AppTypography.display(
+            color: AppColors.hextechCyan,
             fontSize: 10,
             fontWeight: FontWeight.w700,
           ),
@@ -1743,723 +1065,3 @@ class _DodgeSimulatorScreenState extends State<DodgeSimulatorScreen>
 
 /// Renderizador 2D que conserva el campo amplio (zoom 2150) y las figuras compactas,
 /// mostrando a los campeones persiguiendo activamente al jugador antes de lanzar.
-class _DodgeArenaPainter extends CustomPainter {
-  final DodgeGameEngine engine;
-  final String userName;
-  final ui.Image? avatarImage;
-  final Map<SimChampion, ui.Image> championImages;
-
-  _DodgeArenaPainter({
-    required this.engine,
-    required this.userName,
-    required this.avatarImage,
-    required this.championImages,
-  }) : super(repaint: engine);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 10 || size.height <= 10) return;
-
-    // Conservamos exactamente la escala amplia y estética que aprobaste (2150u)
-    final double longerSide = math.max(size.width, size.height);
-    final double scale = longerSide / 2150.0;
-    final Offset screenCenter = Offset(size.width / 2, size.height / 2);
-
-    canvas.save();
-    final Offset cameraOffset = screenCenter - (engine.playerPos * scale * 0.55);
-    canvas.translate(cameraOffset.dx, cameraOffset.dy);
-    canvas.scale(scale, scale);
-
-    // 1. PINTAR SUELO TÁCTICO DE LA ARENA
-    _drawArenaFloor(canvas);
-
-    // 2. PINTAR EFECTO RESIDUAL DE FLASH
-    if (engine.flashVfxTimer > 0 && engine.lastFlashOrigin != null) {
-      final double alpha = (engine.flashVfxTimer / 0.45).clamp(0.0, 1.0);
-      canvas.drawCircle(
-        engine.lastFlashOrigin!,
-        DodgeGameEngine.playerHitboxRadius * (1.5 - alpha * 0.4),
-        Paint()
-          ..color = const Color(0xFFFDE047).withValues(alpha: alpha * 0.65)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6.0,
-      );
-    }
-
-    // 3. PINTAR CAMPEONES PERSIGUIÉNDOTE Y SUS HABILIDADES
-    for (final s in engine.skillshots) {
-      if (s.walksInDuringApproach) {
-        if (s.isApproaching || s.isCasting) {
-          _drawChasingChampion(canvas, s);
-        }
-      } else {
-        if (s.isApproaching || s.isCasting) {
-          _drawLocationPinWithChampion(canvas, s);
-        }
-      }
-
-      if (!s.isApproaching) {
-        _drawActiveSkillshotGeometry(canvas, s);
-      }
-    }
-
-    // 4. PINTAR JUGADOR
-    _drawPlayer(canvas);
-
-    // 5. PINTAR TEXTOS FLOTANTES
-    for (final ft in engine.floatingTexts) {
-      _drawFloatingText(canvas, ft);
-    }
-
-    canvas.restore();
-  }
-
-  /// Dibuja a Malphite o Cho'Gath acercándose activamente al jugador con su anillo de alcance fijo.
-  void _drawChasingChampion(Canvas canvas, ActiveSkillshot s) {
-    final Offset pos = s.casterPos;
-    const double r = 45.0;
-    final ui.Image? champImg = championImages[s.champion];
-
-    // Anillo del alcance máximo fijo que se mueve con el campeón mientras te persigue
-    if (s.isApproaching) {
-      canvas.drawCircle(
-        pos,
-        s.maxCastRange,
-        Paint()
-          ..color = s.dangerColor.withValues(alpha: 0.16)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8,
-      );
-      // Línea de persecución apuntando directo al jugador
-      canvas.drawLine(
-        pos,
-        engine.playerPos,
-        Paint()
-          ..color = s.dangerColor.withValues(alpha: 0.30)
-          ..strokeWidth = 3.0,
-      );
-    }
-
-    final double ringScale = 1.50 - 0.50 * s.approachProgress;
-    canvas.drawCircle(
-      pos,
-      r * ringScale,
-      Paint()
-        ..color = s.dangerColor.withValues(alpha: 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5,
-    );
-
-    final Rect imgRect = Rect.fromCircle(center: pos, radius: r);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(imgRect));
-    if (champImg != null) {
-      paintImage(
-        canvas: canvas,
-        rect: imgRect,
-        image: champImg,
-        fit: BoxFit.cover,
-      );
-    } else {
-      canvas.drawCircle(pos, r, Paint()..color = const Color(0xFF1E293B));
-    }
-    canvas.restore();
-
-    canvas.drawCircle(
-      pos,
-      r,
-      Paint()
-        ..color = s.primaryColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0,
-    );
-
-    final double remainingSec =
-        math.max(0.0, s.approachDuration - s.elapsed);
-    final String alertLabel = s.isApproaching
-        ? '¡${s.championName} [${s.abilityKey}] (${remainingSec.toStringAsFixed(1)}s)!'
-        : '¡${s.championName} [${s.abilityKey}]!';
-
-    _drawAbilityTag(
-      canvas,
-      pos + const Offset(0, -r - 20),
-      alertLabel,
-      color: const Color(0xFFFDE047),
-    );
-  }
-
-  /// Dibuja el Pin Rojo 3D de Ubicación (compacto) que sigue al jugador a distancia de tiro
-  void _drawLocationPinWithChampion(Canvas canvas, ActiveSkillshot s) {
-    final Offset pinTipPos = s.casterPos;
-    final Offset headCenter = pinTipPos + const Offset(0, -56);
-    const double headRadius = 38.0;
-
-    // Línea de puntería tenue durante los últimos instantes del aviso
-    if (s.isApproaching && s.approachProgress > 0.5) {
-      canvas.drawLine(
-        pinTipPos,
-        engine.playerPos,
-        Paint()
-          ..color = s.dangerColor.withValues(alpha: 0.22)
-          ..strokeWidth = 2.5,
-      );
-    }
-
-    final Path pinPath = Path()
-      ..moveTo(pinTipPos.dx, pinTipPos.dy)
-      ..quadraticBezierTo(
-        headCenter.dx - headRadius * 1.05,
-        headCenter.dy + headRadius * 0.55,
-        headCenter.dx - headRadius,
-        headCenter.dy,
-      )
-      ..arcToPoint(
-        Offset(headCenter.dx + headRadius, headCenter.dy),
-        radius: const Radius.circular(headRadius),
-        clockwise: true,
-      )
-      ..quadraticBezierTo(
-        headCenter.dx + headRadius * 1.05,
-        headCenter.dy + headRadius * 0.55,
-        pinTipPos.dx,
-        pinTipPos.dy,
-      )
-      ..close();
-
-    canvas.drawPath(
-      pinPath.shift(const Offset(0, 5)),
-      Paint()..color = Colors.black.withValues(alpha: 0.45),
-    );
-    canvas.drawPath(
-      pinPath,
-      Paint()..color = const Color(0xFFF45B5B),
-    );
-    canvas.drawPath(
-      pinPath,
-      Paint()
-        ..color = const Color(0xFFFF9494)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0,
-    );
-
-    final Rect innerRect =
-        Rect.fromCircle(center: headCenter, radius: headRadius * 0.74);
-    final ui.Image? champImg = championImages[s.champion];
-
-    canvas.save();
-    canvas.clipPath(Path()..addOval(innerRect));
-    if (champImg != null) {
-      paintImage(
-        canvas: canvas,
-        rect: innerRect,
-        image: champImg,
-        fit: BoxFit.cover,
-      );
-    } else {
-      canvas.drawCircle(
-          headCenter, headRadius * 0.74, Paint()..color = const Color(0xFF0F172A));
-    }
-    canvas.restore();
-
-    canvas.drawArc(
-      Rect.fromCircle(center: headCenter, radius: headRadius * 0.82),
-      -math.pi / 2,
-      2 * math.pi * (s.isApproaching ? s.approachProgress : 1.0),
-      false,
-      Paint()
-        ..color = const Color(0xFFFDE047)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5,
-    );
-
-    final double rem = math.max(0.0, s.approachDuration - s.elapsed);
-    final String pinText = s.isApproaching
-        ? '${s.championName} [${s.abilityKey}] ${rem.toStringAsFixed(1)}s'
-        : '¡${s.championName} [${s.abilityKey}]!';
-    _drawAbilityTag(
-      canvas,
-      headCenter + const Offset(0, -headRadius - 18),
-      pinText,
-      color: const Color(0xFFFFB4B4),
-    );
-  }
-
-  void _drawArenaFloor(Canvas canvas) {
-    const Rect arenaRect = Rect.fromLTWH(
-      -DodgeGameEngine.worldWidth / 2,
-      -DodgeGameEngine.worldHeight / 2,
-      DodgeGameEngine.worldWidth,
-      DodgeGameEngine.worldHeight,
-    );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(arenaRect, const Radius.circular(36)),
-      Paint()..color = const Color(0xFF0E1726),
-    );
-
-    final Paint gridPaint = Paint()
-      ..color = const Color(0xFF1E293B).withValues(alpha: 0.75)
-      ..strokeWidth = 2.0;
-
-    for (double x = -DodgeGameEngine.worldWidth / 2;
-        x <= DodgeGameEngine.worldWidth / 2;
-        x += 200) {
-      canvas.drawLine(
-        Offset(x, -DodgeGameEngine.worldHeight / 2),
-        Offset(x, DodgeGameEngine.worldHeight / 2),
-        gridPaint,
-      );
-    }
-    for (double y = -DodgeGameEngine.worldHeight / 2;
-        y <= DodgeGameEngine.worldHeight / 2;
-        y += 200) {
-      canvas.drawLine(
-        Offset(-DodgeGameEngine.worldWidth / 2, y),
-        Offset(DodgeGameEngine.worldWidth / 2, y),
-        gridPaint,
-      );
-    }
-
-    canvas.drawCircle(
-      Offset.zero,
-      360,
-      Paint()
-        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.10)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.5,
-    );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(arenaRect, const Radius.circular(36)),
-      Paint()
-        ..color = const Color(0xFF00E5FF).withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6.0,
-    );
-  }
-
-  void _drawActiveSkillshotGeometry(Canvas canvas, ActiveSkillshot s) {
-    switch (s.type) {
-      case SkillshotType.chogathQ:
-        final double progress = s.castProgress;
-        canvas.drawCircle(
-          s.target,
-          s.radius * progress,
-          Paint()
-            ..color = s.dangerColor.withValues(alpha: 0.18 + 0.25 * progress)
-            ..style = PaintingStyle.fill,
-        );
-        canvas.drawCircle(
-          s.target,
-          s.radius,
-          Paint()
-            ..color = s.hasImpacted ? Colors.white : s.dangerColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = s.hasImpacted ? 8.0 : 4.5,
-        );
-        _drawAbilityTag(canvas, s.target, "Cho'Gath Q");
-        break;
-
-      case SkillshotType.ziggsR:
-        final double progress = s.castProgress;
-        canvas.drawCircle(
-          s.target,
-          s.outerRadius,
-          Paint()
-            ..color = s.primaryColor.withValues(alpha: 0.14 + 0.12 * progress)
-            ..style = PaintingStyle.fill,
-        );
-        canvas.drawCircle(
-          s.target,
-          s.outerRadius,
-          Paint()
-            ..color = s.primaryColor.withValues(alpha: 0.85)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.5,
-        );
-        canvas.drawCircle(
-          s.target,
-          s.radius * progress,
-          Paint()
-            ..color = s.dangerColor.withValues(alpha: 0.28 + 0.32 * progress)
-            ..style = PaintingStyle.fill,
-        );
-        canvas.drawCircle(
-          s.target,
-          s.radius,
-          Paint()
-            ..color = s.hasImpacted ? Colors.white : s.dangerColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = s.hasImpacted ? 10.0 : 4.5,
-        );
-        _drawAbilityTag(canvas, s.target, 'Ziggs R');
-        break;
-
-      case SkillshotType.luxR:
-        final double angle = math.atan2(s.direction.dy, s.direction.dx);
-        canvas.save();
-        canvas.translate(s.origin.dx, s.origin.dy);
-        canvas.rotate(angle);
-
-        if (!s.hasImpacted) {
-          final double progress = s.castProgress;
-          final Rect hitboxRect = Rect.fromLTWH(
-            0,
-            -s.radius,
-            s.actualFlightDistance,
-            s.radius * 2,
-          );
-          canvas.drawRect(
-            hitboxRect,
-            Paint()..color = s.dangerColor.withValues(alpha: 0.16),
-          );
-          canvas.drawRect(
-            hitboxRect,
-            Paint()
-              ..color = s.dangerColor.withValues(alpha: 0.55)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.2,
-          );
-          canvas.drawLine(
-            Offset.zero,
-            Offset(s.actualFlightDistance, 0),
-            Paint()
-              ..color = Colors.white.withValues(alpha: 0.5 + 0.5 * progress)
-              ..strokeWidth = 3.5 + 6.5 * progress,
-          );
-        } else {
-          final Rect beamRect = Rect.fromLTWH(
-            0,
-            -s.radius,
-            s.actualFlightDistance,
-            s.radius * 2,
-          );
-          canvas.drawRect(
-            beamRect,
-            Paint()..color = s.primaryColor.withValues(alpha: 0.82),
-          );
-          canvas.drawRect(
-            Rect.fromLTWH(
-              0,
-              -s.radius * 0.45,
-              s.actualFlightDistance,
-              s.radius * 0.9,
-            ),
-            Paint()..color = Colors.white,
-          );
-        }
-        canvas.restore();
-        break;
-
-      case SkillshotType.luxE:
-        canvas.drawCircle(
-          s.target,
-          s.radius,
-          Paint()
-            ..color = s.dangerColor.withValues(alpha: 0.16)
-            ..style = PaintingStyle.fill,
-        );
-        canvas.drawCircle(
-          s.target,
-          s.radius,
-          Paint()
-            ..color = s.hasImpacted ? Colors.white : s.dangerColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = s.hasImpacted ? 8.0 : 4.0,
-        );
-        canvas.drawCircle(
-          s.currentPos,
-          28.0,
-          Paint()..color = s.primaryColor,
-        );
-        break;
-
-      case SkillshotType.luxQ:
-      case SkillshotType.ezrealQ:
-        if (!s.isCasting) {
-          final double angle = math.atan2(s.direction.dy, s.direction.dx);
-          canvas.save();
-          canvas.translate(s.currentPos.dx, s.currentPos.dy);
-          canvas.rotate(angle);
-
-          final RRect capsule = RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset.zero,
-              width: s.radius * 2.3,
-              height: s.radius * 1.9,
-            ),
-            Radius.circular(s.radius),
-          );
-          canvas.drawRRect(capsule, Paint()..color = s.primaryColor);
-          canvas.drawRRect(
-            capsule,
-            Paint()
-              ..color = Colors.white
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 3.0,
-          );
-          canvas.restore();
-        }
-        break;
-
-      case SkillshotType.ezrealR:
-        final double angle = math.atan2(s.direction.dy, s.direction.dx);
-        if (!s.isCasting) {
-          canvas.save();
-          canvas.translate(s.currentPos.dx, s.currentPos.dy);
-          canvas.rotate(angle);
-
-          final Path crescent = Path()
-            ..addArc(
-              Rect.fromCircle(center: Offset.zero, radius: s.radius),
-              -math.pi / 2,
-              math.pi,
-            )
-            ..arcTo(
-              Rect.fromCircle(
-                  center: const Offset(-32, 0), radius: s.radius * 0.82),
-              math.pi / 2,
-              -math.pi,
-              false,
-            )
-            ..close();
-
-          canvas.drawPath(crescent, Paint()..color = s.primaryColor);
-          canvas.drawPath(
-            crescent,
-            Paint()
-              ..color = Colors.white
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 3.5,
-          );
-          canvas.restore();
-        }
-        break;
-
-      case SkillshotType.malphiteR:
-        canvas.drawCircle(
-          s.target,
-          s.radius,
-          Paint()
-            ..color = s.dangerColor.withValues(alpha: 0.28)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4.0,
-        );
-        final ui.Image? malphImg = championImages[SimChampion.malphite];
-        final Rect mRect = Rect.fromCircle(center: s.currentPos, radius: 50);
-        canvas.save();
-        canvas.clipPath(Path()..addOval(mRect));
-        if (malphImg != null) {
-          paintImage(canvas: canvas, rect: mRect, image: malphImg, fit: BoxFit.cover);
-        } else {
-          canvas.drawCircle(s.currentPos, 50, Paint()..color = s.primaryColor);
-        }
-        canvas.restore();
-        canvas.drawCircle(
-          s.currentPos,
-          s.radius,
-          Paint()
-            ..color = s.dangerColor.withValues(alpha: 0.6)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5.5,
-        );
-        break;
-    }
-  }
-
-  void _drawPlayer(Canvas canvas) {
-    final Offset pos = engine.playerPos;
-    const double r = DodgeGameEngine.playerHitboxRadius; // 44u compacto
-
-    final Color ringColor = engine.hitFlashTimer > 0
-        ? const Color(0xFFEF4444)
-        : (engine.sprintTimer > 0
-            ? const Color(0xFF38BDF8)
-            : const Color(0xFF00E5FF));
-
-    canvas.drawCircle(
-      pos,
-      r,
-      Paint()
-        ..color = ringColor.withValues(alpha: 0.22)
-        ..style = PaintingStyle.fill,
-    );
-
-    final Rect avatarRect = Rect.fromCircle(center: pos, radius: r * 0.86);
-    canvas.save();
-    canvas.clipPath(Path()..addOval(avatarRect));
-    if (avatarImage != null) {
-      paintImage(
-        canvas: canvas,
-        rect: avatarRect,
-        image: avatarImage!,
-        fit: BoxFit.cover,
-      );
-    } else {
-      canvas.drawCircle(pos, r * 0.86, Paint()..color = const Color(0xFF1E293B));
-      final TextPainter tp = TextPainter(
-        text: TextSpan(
-          text: userName.isNotEmpty ? userName[0].toUpperCase() : 'D',
-          style: const TextStyle(
-            color: Color(0xFF00E5FF),
-            fontSize: 32,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
-    }
-    canvas.restore();
-
-    canvas.drawCircle(
-      pos,
-      r,
-      Paint()
-        ..color = ringColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.0,
-    );
-
-    const double barWidth = 115.0;
-    const double barHeight = 13.0;
-    final Offset barTopLeft = pos + const Offset(-barWidth / 2, -r - 26);
-
-    final TextPainter namePainter = TextPainter(
-      text: TextSpan(
-        text: engine.knockupTimer > 0 ? '¡INMOVILIZADO!' : userName,
-        style: TextStyle(
-          color: engine.knockupTimer > 0 ? const Color(0xFFFDE047) : Colors.white,
-          fontSize: 16,
-          fontWeight: FontWeight.w800,
-          shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    namePainter.paint(
-      canvas,
-      Offset(pos.dx - namePainter.width / 2, barTopLeft.dy - 20),
-    );
-
-    final RRect barBg = RRect.fromRectAndRadius(
-      Rect.fromLTWH(barTopLeft.dx, barTopLeft.dy, barWidth, barHeight),
-      const Radius.circular(4),
-    );
-    canvas.drawRRect(barBg, Paint()..color = const Color(0xFF090D16));
-
-    final double hpRatio = (engine.currentHp / engine.maxHp).clamp(0.0, 1.0);
-    final Color hpColor = hpRatio > 0.5
-        ? const Color(0xFF22C55E)
-        : (hpRatio > 0.25 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(barTopLeft.dx, barTopLeft.dy, barWidth * hpRatio, barHeight),
-        const Radius.circular(4),
-      ),
-      Paint()..color = hpColor,
-    );
-
-    canvas.drawRRect(
-      barBg,
-      Paint()
-        ..color = const Color(0xFFC89B3C)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8,
-    );
-  }
-
-  void _drawAbilityTag(
-    Canvas canvas,
-    Offset pos,
-    String label, {
-    Color color = Colors.white,
-  }) {
-    final TextPainter tp = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: color,
-          fontSize: 15.5,
-          fontWeight: FontWeight.w900,
-          shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
-  }
-
-  void _drawFloatingText(Canvas canvas, FloatingCombatText ft) {
-    final double alpha = (1.0 - (ft.elapsed / ft.duration)).clamp(0.0, 1.0);
-    final TextPainter tp = TextPainter(
-      text: TextSpan(
-        text: ft.text,
-        style: TextStyle(
-          color: ft.color.withValues(alpha: alpha),
-          fontSize: 20,
-          fontWeight: FontWeight.w900,
-          shadows: [
-            Shadow(
-              color: Colors.black.withValues(alpha: alpha),
-              blurRadius: 6,
-            ),
-          ],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, ft.position - Offset(tp.width / 2, tp.height / 2));
-  }
-
-  @override
-  bool shouldRepaint(covariant _DodgeArenaPainter oldDelegate) => true;
-}
-
-/// Dibuja el Joystick virtual en la esquina inferior izquierda
-class _JoystickOverlayPainter extends CustomPainter {
-  final Offset? origin;
-  final Offset knob;
-  final double maxRadius;
-
-  _JoystickOverlayPainter({
-    required this.origin,
-    required this.knob,
-    required this.maxRadius,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    final Offset baseCenter = origin ?? Offset(110, size.height - 95);
-    final Offset knobCenter = origin != null ? knob : baseCenter;
-
-    canvas.drawCircle(
-      baseCenter,
-      maxRadius,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.35)
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawCircle(
-      baseCenter,
-      maxRadius,
-      Paint()
-        ..color = const Color(0xFFC89B3C).withValues(alpha: 0.65)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
-    );
-
-    canvas.drawCircle(
-      knobCenter,
-      24,
-      Paint()
-        ..color = origin != null
-            ? const Color(0xFF00E5FF).withValues(alpha: 0.88)
-            : Colors.white.withValues(alpha: 0.5),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _JoystickOverlayPainter oldDelegate) => true;
-}

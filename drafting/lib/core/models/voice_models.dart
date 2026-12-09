@@ -40,7 +40,7 @@ class VoiceCardStyle {
           code: 'orange',
           label: 'Tarjeta Naranja • 21–40 pts',
           description: 'Riesgo alto. Recuperas +2 pts/día y +1 pt por partida limpia hasta volver a Azul.',
-          color: Color(0xFFF97316),
+          color: AppColors.hextechOrange,
           icon: Icons.report_problem_rounded,
         );
       case 'red':

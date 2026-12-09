@@ -39,7 +39,7 @@ class VoiceService {
     final body = <String, dynamic>{
       if (wrNickname != null) 'wr_nickname': wrNickname.trim(),
       if (wrAlias != null) 'wr_alias': wrAlias.trim(),
-      if (voiceOptIn != null) 'voice_opt_in': voiceOptIn,
+      'voice_opt_in': ?voiceOptIn,
       if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
     };
 

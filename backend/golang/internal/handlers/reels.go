@@ -24,9 +24,9 @@ import (
 )
 
 const (
-	MaxReelUploadBytes       = 15 << 20 // 15 MB máximo para videos 720p comprimidos (10-30s)
-	MinReelDurationSeconds   = 10
-	MaxReelDurationSeconds   = 30
+	MaxReelUploadBytes       = 20 << 20 // 20 MB máximo para videos 720p comprimidos (5-60s)
+	MinReelDurationSeconds   = 5
+	MaxReelDurationSeconds   = 60
 	MaxReelsPerDayPerCreator = 2
 	MinVerifiedWatchPercent  = 90
 	MinReportsToAutoSilence  = 10

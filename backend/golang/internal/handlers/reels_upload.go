@@ -46,7 +46,7 @@ func PresignReelUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.DurationSeconds > 0 && (req.DurationSeconds < MinReelDurationSeconds || req.DurationSeconds > MaxReelDurationSeconds) {
-		http.Error(w, `{"error":"El video debe durar obligatoriamente entre 10 y 30 segundos"}`, http.StatusBadRequest)
+		http.Error(w, `{"error":"El video debe durar obligatoriamente entre 5 y 60 segundos"}`, http.StatusBadRequest)
 		return
 	}
 
@@ -202,9 +202,9 @@ func CreateReel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Regla obligatoria: duración estricta entre 10 y 30 segundos
+	// Regla obligatoria: duración entre 5 y 60 segundos
 	if req.DurationSeconds < MinReelDurationSeconds || req.DurationSeconds > MaxReelDurationSeconds {
-		http.Error(w, `{"error":"El video debe durar entre 10 y 30 segundos"}`, http.StatusBadRequest)
+		http.Error(w, `{"error":"El video debe durar entre 5 y 60 segundos"}`, http.StatusBadRequest)
 		return
 	}
 

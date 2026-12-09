@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
 /// Aro circular azul brillante alrededor del avatar para distinguir
 /// a los usuarios de pago (Drafting Pass activo) de los usuarios normales.
 class ProAvatarRing extends StatelessWidget {
@@ -9,9 +10,9 @@ class ProAvatarRing extends StatelessWidget {
   final double padding;
   final bool showDefaultBorder;
 
-  static const Color brightBlue = Color(0xFF00B4FF);
+  static const Color brightBlue = AppColors.hextechCyanAlt;
   static const Color electricCyan = Color(0xFF38E8FF);
-  static const Color deepBlue = Color(0xFF2563EB);
+  static const Color deepBlue = AppColors.primaryDark;
 
   const ProAvatarRing({
     super.key,
@@ -69,7 +70,7 @@ class ProAvatarRing extends StatelessWidget {
         padding: EdgeInsets.all(padding),
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          color: Color(0xFF0B0E14),
+          color: AppColors.darkScaffold,
         ),
         child: child,
       ),

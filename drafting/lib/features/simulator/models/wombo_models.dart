@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../../../theme/app_theme.dart';
 /// Tipos de Control de Masas (CC) fieles a Wild Rift que puede recibir el Maniquí.
 enum CcType {
   none,
@@ -85,23 +86,23 @@ extension CcTypeInfo on CcType {
       case CcType.none:
         return Colors.white;
       case CcType.slow:
-        return const Color(0xFF38BDF8);
+        return AppColors.accent;
       case CcType.silence:
         return const Color(0xFFA78BFA);
       case CcType.root:
-        return const Color(0xFFFDE047);
+        return AppColors.hextechYellowLight;
       case CcType.sleep:
         return const Color(0xFFE879F9);
       case CcType.fear:
-        return const Color(0xFFF97316);
+        return AppColors.hextechOrange;
       case CcType.charm:
-        return const Color(0xFFEC4899);
+        return AppColors.hextechPinkSoft;
       case CcType.stun:
-        return const Color(0xFFF59E0B);
+        return AppColors.hextechAmber;
       case CcType.suppression:
-        return const Color(0xFFDC2626);
+        return AppColors.hextechCrimsonDark;
       case CcType.knockup:
-        return const Color(0xFFEF4444);
+        return AppColors.hextechCrimson;
     }
   }
 }

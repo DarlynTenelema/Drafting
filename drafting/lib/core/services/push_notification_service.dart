@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/constants/storage_keys.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -49,6 +50,23 @@ class PushNotificationService {
   VoidCallback? _onOpenVoiceHub;
   bool _pendingOpenIosLaunch = false;
   VoidCallback? _onOpenIosLaunch;
+  Map<String, dynamic>? _pendingBriefPayload;
+  void Function({String? challengeId, String? challengeTag, bool openUpload})? _onOpenBrief;
+
+  void setBriefHandler(
+    void Function({String? challengeId, String? challengeTag, bool openUpload}) handler,
+  ) {
+    _onOpenBrief = handler;
+    if (_pendingBriefPayload != null) {
+      final p = _pendingBriefPayload!;
+      _pendingBriefPayload = null;
+      handler(
+        challengeId: p['challenge_id']?.toString(),
+        challengeTag: p['challenge_tag']?.toString(),
+        openUpload: p['open_upload'] == true,
+      );
+    }
+  }
 
   void setVoiceHubHandler(VoidCallback handler) {
     _onOpenVoiceHub = handler;
@@ -107,7 +125,7 @@ class PushNotificationService {
 
       // Si el usuario ya tenía las notificaciones habilitadas, asegurar suscripción a tópicos
       final prefs = await SharedPreferences.getInstance();
-      final hasEnabled = prefs.getBool('notifications_push_enabled') ?? true;
+      final hasEnabled = prefs.getBool(StorageKeys.notificationsPushEnabled) ?? true;
       if (hasEnabled) {
         await _subscribeToTopicsSilently();
       }
@@ -143,6 +161,25 @@ class PushNotificationService {
       }
       return;
     }
+    if (msgType == 'brief_challenge' || msgType == 'brief_upload') {
+      final challengeId = (data['challenge_id'] ?? '').toString().trim();
+      final challengeTag = (data['challenge_tag'] ?? '').toString().trim();
+      final openUpload = (data['open_upload'] ?? 'true').toString().toLowerCase() != 'false';
+      if (_onOpenBrief != null) {
+        _onOpenBrief!.call(
+          challengeId: challengeId.isEmpty ? null : challengeId,
+          challengeTag: challengeTag.isEmpty ? null : challengeTag,
+          openUpload: openUpload,
+        );
+      } else {
+        _pendingBriefPayload = {
+          'challenge_id': challengeId,
+          'challenge_tag': challengeTag,
+          'open_upload': openUpload,
+        };
+      }
+      return;
+    }
     final actionUrl = (data['action_url'] ?? data['url'] ?? '').toString().trim();
     if (actionUrl.isNotEmpty) {
       NativeService.openExternalUrl(actionUrl);
@@ -154,7 +191,7 @@ class PushNotificationService {
       await FirebaseMessaging.instance.subscribeToTopic(topicLiveEvents);
       await FirebaseMessaging.instance.subscribeToTopic(topicAllUsers);
       final prefs = await SharedPreferences.getInstance();
-      final hasDonated = prefs.getBool('has_donated_ios_launch') ?? false;
+      final hasDonated = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
       if (!hasDonated) {
         await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
       }
@@ -189,12 +226,12 @@ class PushNotificationService {
       await FirebaseMessaging.instance.subscribeToTopic(topicAllUsers);
 
       final prefs = await SharedPreferences.getInstance();
-      final hasDonated = prefs.getBool('has_donated_ios_launch') ?? false;
+      final hasDonated = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
       if (!hasDonated) {
         await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
       }
-      await prefs.setBool('notifications_push_enabled', true);
-      await prefs.setBool('has_shown_events_notif_modal', true);
+      await prefs.setBool(StorageKeys.notificationsPushEnabled, true);
+      await prefs.setBool(StorageKeys.hasShownEventsNotifModal, true);
 
       return isAuthorized;
     } catch (e) {
@@ -207,7 +244,7 @@ class PushNotificationService {
     try {
       await FirebaseMessaging.instance.unsubscribeFromTopic(topicLiveEvents);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('notifications_push_enabled', false);
+      await prefs.setBool(StorageKeys.notificationsPushEnabled, false);
     } catch (_) {}
   }
 
@@ -216,7 +253,7 @@ class PushNotificationService {
       final nativeEnabled = await NativeService.areNotificationsEnabled();
       if (!nativeEnabled) return false;
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool('notifications_push_enabled') ?? true;
+      return prefs.getBool(StorageKeys.notificationsPushEnabled) ?? true;
     } catch (_) {
       return true;
     }

@@ -1,8 +1,8 @@
 import 'dart:async';
+import '../core/constants/storage_keys.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/models/event_models.dart';
@@ -79,10 +79,10 @@ class EventsScreenState extends State<EventsScreen>
   Future<void> onTabVisitedFirstTime() async {
     await _checkNotificationsState();
     final prefs = await SharedPreferences.getInstance();
-    final alreadyShownModal = prefs.getBool('has_shown_events_notif_modal') ?? false;
+    final alreadyShownModal = prefs.getBool(StorageKeys.hasShownEventsNotifModal) ?? false;
 
     if (!_notificationsEnabled && !alreadyShownModal && mounted) {
-      await prefs.setBool('has_shown_events_notif_modal', true);
+      await prefs.setBool(StorageKeys.hasShownEventsNotifModal, true);
       if (mounted) {
         _showOneClickNotificationModal();
       }
@@ -132,10 +132,10 @@ class EventsScreenState extends State<EventsScreen>
         // Si hay un directo en vivo nuevo que aún no habíamos notificado en el teléfono, lanzar notificación nativa
         if (liveEvent != null) {
           final String notifKey = liveEvent.notificationDedupeKey;
-          final String lastNotifiedKey = prefs.getString('last_notified_live_event') ?? '';
+          final String lastNotifiedKey = prefs.getString(StorageKeys.lastNotifiedLiveEvent) ?? '';
 
           if (liveEvent.id.isNotEmpty && notifKey != lastNotifiedKey) {
-            await prefs.setString('last_notified_live_event', notifKey);
+            await prefs.setString(StorageKeys.lastNotifiedLiveEvent, notifKey);
             await NativeService.showEventNotification(
               title: '🔴 ${liveEvent.title.isNotEmpty ? liveEvent.title : "¡Drafting está en Directo!"}',
               body: liveEvent.subtitle.isNotEmpty
@@ -157,7 +157,7 @@ class EventsScreenState extends State<EventsScreen>
   /// Modal estilo red social para activar notificaciones con 1 solo clic al entrar a Eventos
   Future<void> _showOneClickNotificationModal() async {
     if (!mounted) return;
-    await showModalBottomSheet(
+    await HextechModalSheet.show(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -190,7 +190,7 @@ class EventsScreenState extends State<EventsScreen>
               Text(
                 tr('ev_notif_modal_title'),
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
@@ -236,7 +236,7 @@ class EventsScreenState extends State<EventsScreen>
                   icon: const Icon(Icons.bolt_rounded, size: 22),
                   label: Text(
                     tr('ev_notif_modal_btn'),
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -283,12 +283,7 @@ class EventsScreenState extends State<EventsScreen>
       if (res.statusCode == 200) {
         await _fetchEventsData();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              backgroundColor: AppTheme.hextechEmerald,
-              content: Text('Publicación eliminada correctamente.'),
-            ),
-          );
+          AppSnackBar.showSuccess(context, 'Publicación eliminada correctamente.');
         }
       }
     } catch (_) {}
@@ -306,7 +301,7 @@ class EventsScreenState extends State<EventsScreen>
     String mode = 'live'; // 'live' | 'event' | 'social'
     bool isSubmitting = false;
 
-    showModalBottomSheet(
+    HextechModalSheet.show(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.background,
@@ -337,7 +332,7 @@ class EventsScreenState extends State<EventsScreen>
                             const SizedBox(width: 8),
                             Text(
                               'Panel Admin • Directos y Redes',
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
@@ -496,21 +491,11 @@ class EventsScreenState extends State<EventsScreen>
                                         if (ctx.mounted) Navigator.pop(ctx);
                                         await _fetchEventsData();
                                         if (mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(
-                                              backgroundColor: AppTheme.hextechEmerald,
-                                              content: Text('¡Publicado y sincronizado en vivo!'),
-                                            ),
-                                          );
+                                          AppSnackBar.showSuccess(context, '¡Publicado y sincronizado en vivo!');
                                         }
                                       } else {
                                         if (mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              backgroundColor: Colors.redAccent,
-                                              content: Text(res.body),
-                                            ),
-                                          );
+                                          AppSnackBar.showError(context, res.body, backgroundColor: Colors.redAccent);
                                         }
                                       }
                                     } catch (e) {
@@ -554,7 +539,7 @@ class EventsScreenState extends State<EventsScreen>
             const SizedBox(width: 8),
             Text(
               tr('ev_appbar'),
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -594,9 +579,7 @@ class EventsScreenState extends State<EventsScreen>
           backgroundColor: AppTheme.background,
           onRefresh: () => _fetchEventsData(),
           child: _isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(color: AppTheme.hextechCyan),
-                )
+              ? const HextechLoadingView()
               : ListView(
                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -611,20 +594,14 @@ class EventsScreenState extends State<EventsScreen>
                     ],
 
                     // 3. Sección: Síguenos en Redes Sociales Oficiales (1 Clic a la App Nativa)
-                    Row(
-                      children: [
-                        const Icon(Icons.share_rounded, color: AppTheme.hextechGold, size: 18),
-                        const SizedBox(width: 8),
-                        Text(
-                          tr('ev_socials_header'),
-                          style: GoogleFonts.outfit(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.0,
-                            color: AppTheme.hextechGold,
-                          ),
-                        ),
-                      ],
+                    HextechSectionHeader(
+                      icon: Icons.share_rounded,
+                      iconColor: AppTheme.hextechGold,
+                      title: tr('ev_socials_header'),
+                      titleColor: AppTheme.hextechGold,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -640,20 +617,15 @@ class EventsScreenState extends State<EventsScreen>
                     const SizedBox(height: 24),
 
                     // 4. Sección: Eventos, Directos y Noticias Oficiales
-                    Row(
-                      children: [
-                        const Icon(Icons.bolt_rounded, color: AppTheme.hextechCyan, size: 20),
-                        const SizedBox(width: 6),
-                        Text(
-                          tr('ev_feed_header'),
-                          style: GoogleFonts.outfit(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.0,
-                            color: AppTheme.hextechCyan,
-                          ),
-                        ),
-                      ],
+                    HextechSectionHeader(
+                      icon: Icons.bolt_rounded,
+                      iconColor: AppTheme.hextechCyan,
+                      iconSize: 20,
+                      title: tr('ev_feed_header'),
+                      titleColor: AppTheme.hextechCyan,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
                     ),
                     const SizedBox(height: 12),
                     ..._events.map(_buildEventCard),
@@ -689,7 +661,7 @@ class EventsScreenState extends State<EventsScreen>
               children: [
                 Text(
                   tr('ev_notif_banner_title'),
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
@@ -773,7 +745,7 @@ class EventsScreenState extends State<EventsScreen>
                       const SizedBox(width: 5),
                       Text(
                         '${tr("ev_live_now_tag")} • ${social.label.toUpperCase()}',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -790,7 +762,7 @@ class EventsScreenState extends State<EventsScreen>
             const SizedBox(height: 12),
             Text(
               title,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
@@ -820,7 +792,7 @@ class EventsScreenState extends State<EventsScreen>
                   const SizedBox(width: 8),
                   Text(
                     tr('ev_live_join_btn'),
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -881,7 +853,7 @@ class EventsScreenState extends State<EventsScreen>
                         item.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -942,7 +914,7 @@ class EventsScreenState extends State<EventsScreen>
                     ),
                     child: Text(
                       ev.badgeText,
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                         color: accent,
@@ -980,7 +952,7 @@ class EventsScreenState extends State<EventsScreen>
               const SizedBox(height: 10),
               Text(
                 ev.title,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
@@ -1003,7 +975,7 @@ class EventsScreenState extends State<EventsScreen>
                     ev.isLive
                         ? tr('ev_go_live')
                         : tr('ev_open_in', {'platform': social.label}),
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: accent,

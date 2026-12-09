@@ -1,40 +1,62 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'app_colors.dart';
+
+export 'app_colors.dart';
+export 'app_radii.dart';
+export 'app_typography.dart';
+export 'app_decorations.dart';
 
 class AppTheme {
-  // Base Colors
-  static const Color background = Color(0xFF0F172A); // Slate 900
-  static const Color surface = Color(0xFF1E293B); // Slate 800
-  static const Color primary = Color(0xFF3B82F6); // Blue 500
-  static const Color primaryDark = Color(0xFF2563EB); // Blue 600
-  static const Color textLight = Color(0xFFF8FAFC); // Slate 50
-  static const Color textMuted = Color(0xFF94A3B8); // Slate 400
-  static const Color accent = Color(0xFF38BDF8); // Light Blue
+  // Base Colors (delegados a AppColors como fuente única de verdad)
+  static const Color background = AppColors.background;
+  static const Color surface = AppColors.surface;
+  static const Color surfaceBorder = AppColors.surfaceBorder;
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color textLight = AppColors.textLight;
+  static const Color textMuted = AppColors.textMuted;
+  static const Color accent = AppColors.accent;
+  static const Color accentLight = AppColors.accentLight;
+  static const Color accentDark = AppColors.accentDark;
+  static const Color sky = AppColors.sky;
 
-  // Hextech Design System Palette (Internal standardization, identical hex values)
-  static const Color hextechCyan = Color(0xFF00E5FF);
-  static const Color hextechBlue = Color(0xFF0052D4);
-  static const Color hextechGold = Color(0xFFC89B3C);
-  static const Color hextechEmerald = Color(0xFF10B981);
-  static const Color hextechCrimson = Color(0xFFEF4444);
-  static const Color hextechAmber = Color(0xFFF59E0B);
-  static const Color hextechPurple = Color(0xFF8B5CF6);
-  static const Color hextechPink = Color(0xFFFF0050);
+  // Hextech Design System Palette
+  static const Color hextechCyan = AppColors.hextechCyan;
+  static const Color hextechCyanAlt = AppColors.hextechCyanAlt;
+  static const Color hextechBlue = AppColors.hextechBlue;
+  static const Color hextechGold = AppColors.hextechGold;
+  static const Color hextechGoldLight = AppColors.hextechGoldLight;
+  static const Color hextechGoldDark = AppColors.hextechGoldDark;
+  static const Color hextechYellow = AppColors.hextechYellow;
+  static const Color hextechYellowLight = AppColors.hextechYellowLight;
+  static const Color hextechEmerald = AppColors.hextechEmerald;
+  static const Color hextechEmeraldLight = AppColors.hextechEmeraldLight;
+  static const Color hextechGreen = AppColors.hextechGreen;
+  static const Color hextechCrimson = AppColors.hextechCrimson;
+  static const Color hextechCrimsonLight = AppColors.hextechCrimsonLight;
+  static const Color hextechCrimsonDark = AppColors.hextechCrimsonDark;
+  static const Color hextechRose = AppColors.hextechRose;
+  static const Color hextechAmber = AppColors.hextechAmber;
+  static const Color hextechAmberLight = AppColors.hextechAmberLight;
+  static const Color hextechAmberDark = AppColors.hextechAmberDark;
+  static const Color hextechOrange = AppColors.hextechOrange;
+  static const Color hextechOrangeLight = AppColors.hextechOrangeLight;
+  static const Color hextechOrangeSoft = AppColors.hextechOrangeSoft;
+  static const Color hextechPurple = AppColors.hextechPurple;
+  static const Color hextechPurpleBright = AppColors.hextechPurpleBright;
+  static const Color hextechPurpleLight = AppColors.hextechPurpleLight;
+  static const Color hextechPink = AppColors.hextechPink;
+  static const Color hextechPinkSoft = AppColors.hextechPinkSoft;
 
-  static const Color darkScaffold = Color(0xFF0B0E14);
-  static const Color deepDarkBg = Color(0xFF090D16);
-  static const Color darkGradientBottom = Color(0xFF080B11);
-  static const Color cardDark = Color(0xFF131B2E);
-  static const Color storeCardDark = Color(0xFF111827);
+  static const Color darkScaffold = AppColors.darkScaffold;
+  static const Color deepDarkBg = AppColors.deepDarkBg;
+  static const Color darkGradientBottom = AppColors.darkGradientBottom;
+  static const Color cardDark = AppColors.cardDark;
+  static const Color storeCardDark = AppColors.storeCardDark;
+  static const Color hudDark = AppColors.hudDark;
 
-  static const LinearGradient screenBackgroundGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      background,
-      darkGradientBottom,
-    ],
-  );
+  static const LinearGradient screenBackgroundGradient = AppColors.screenBackgroundGradient;
 
   static InputDecoration hextechInputDecoration({
     required String hintText,

@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../shared/widgets/hextech_ui.dart';
 import '../../theme/app_theme.dart';
+import '../config/app_config.dart';
 import 'api_client.dart';
 import 'language_service.dart';
 import 'native_service.dart';
@@ -149,7 +149,7 @@ class UpdateService {
 
       final String storeUrl = (data != null && data['play_store_url'] != null)
           ? data['play_store_url'].toString()
-          : 'https://play.google.com/store/apps/details?id=com.drafting.app';
+          : AppConfig.playStoreUrl;
 
       final String defaultNotes =
           (data != null && data['release_notes'] != null) ? data['release_notes'].toString() : '';
@@ -296,7 +296,7 @@ class UpdateService {
             Expanded(
               child: Text(
                 lang.tr('upd_snack_downloaded', null, langCode),
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -343,7 +343,7 @@ class UpdateService {
     final lang = LanguageService.instance;
     final notes = status.localizedNotes(langCode);
 
-    await showModalBottomSheet(
+    await HextechModalSheet.show(
       context: context,
       isDismissible: !status.forceUpdate,
       enableDrag: !status.forceUpdate,
@@ -397,7 +397,7 @@ class UpdateService {
                             ),
                             child: Text(
                               'v${status.latestVersionName} (+${status.latestVersionCode})',
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.hextechEmerald,
@@ -411,7 +411,7 @@ class UpdateService {
                               null,
                               langCode,
                             ),
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -446,7 +446,7 @@ class UpdateService {
                       children: [
                         Text(
                           lang.tr('upd_whats_new', null, langCode),
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.6,
@@ -504,7 +504,7 @@ class UpdateService {
                         null,
                         langCode,
                       ),
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),

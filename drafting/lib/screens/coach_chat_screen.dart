@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../shared/widgets/hextech_ui.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,101 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../theme/app_theme.dart';
+import '../shared/utils/app_snackbar.dart';
 
-class _AttachedScreenshot {
-  final String imagePath;
-  final String screenLabel;
-  final String structuredJson;
-  final List<String> alerts;
-
-  const _AttachedScreenshot({
-    required this.imagePath,
-    required this.screenLabel,
-    required this.structuredJson,
-    this.alerts = const [],
-  });
-
-  Map<String, dynamic> toJson() => {
-        'imagePath': imagePath,
-        'screenLabel': screenLabel,
-        'alerts': alerts,
-      };
-
-  factory _AttachedScreenshot.fromJson(Map<String, dynamic> j) {
-    final rawAlerts = j['alerts'];
-    return _AttachedScreenshot(
-      imagePath: j['imagePath']?.toString() ?? '',
-      screenLabel: j['screenLabel']?.toString() ?? 'Wild Rift',
-      structuredJson: '',
-      alerts: rawAlerts is List ? rawAlerts.map((e) => e.toString()).toList() : const [],
-    );
-  }
-}
-
-class _CoachMessage {
-  final String id;
-  final bool isUser;
-  String text;
-  final List<_AttachedScreenshot> attachments;
-  bool isStreaming;
-
-  _CoachMessage({
-    required this.id,
-    required this.isUser,
-    required this.text,
-    this.attachments = const [],
-    this.isStreaming = false,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'isUser': isUser,
-        'text': text,
-        'attachments': attachments
-            .where((a) => a.imagePath.isNotEmpty && File(a.imagePath).existsSync())
-            .map((a) => a.toJson())
-            .toList(),
-      };
-
-  factory _CoachMessage.fromJson(Map<String, dynamic> j) {
-    final rawAtt = j['attachments'];
-    final atts = <_AttachedScreenshot>[];
-    if (rawAtt is List) {
-      for (final item in rawAtt) {
-        if (item is Map<String, dynamic>) {
-          final a = _AttachedScreenshot.fromJson(item);
-          if (a.imagePath.isNotEmpty && File(a.imagePath).existsSync()) {
-            atts.add(a);
-          }
-        }
-      }
-    }
-    return _CoachMessage(
-      id: j['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      isUser: j['isUser'] == true,
-      text: j['text']?.toString() ?? '',
-      attachments: atts,
-    );
-  }
-}
-
-class _TemplateItem {
-  final String emoji;
-  final String title;
-  final String subtitle;
-  final String? sendPrompt;
-  final String? prefillPrompt;
-  final bool openPhotoPicker;
-
-  const _TemplateItem({
-    required this.emoji,
-    required this.title,
-    required this.subtitle,
-    this.sendPrompt,
-    this.prefillPrompt,
-    this.openPhotoPicker = false,
-  });
-}
+part '../features/coach/coach_models.dart';
 
 class CoachChatScreen extends StatefulWidget {
   final String userName;
@@ -252,15 +161,13 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           _downloadProgress = 100;
         });
         _refreshModelStatus();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_tr(
-              '¡Aureon instalado y verificado! ✨',
-              'Aureon installed and verified! ✨',
-              'Aureon instalado e verificado! ✨',
-              'Aureon installé et vérifié ! ✨',
-            )),
-            backgroundColor: AppTheme.hextechEmerald,
+        AppSnackBar.showSuccess(
+          context,
+          _tr(
+            '¡Aureon instalado y verificado! ✨',
+            'Aureon installed and verified! ✨',
+            'Aureon instalado e verificado! ✨',
+            'Aureon installé et vérifié ! ✨',
           ),
         );
       } else if (status == 'COACH_MODEL_ERROR') {
@@ -275,9 +182,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           _modelDownloading = false;
           _downloadProgress = 0;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppTheme.hextechCrimson),
-        );
+        AppSnackBar.showError(context, msg);
       } else if (status == 'COACH_STREAM_TOKEN' || status == 'COACH_STREAM_DONE') {
         final reqId = event['requestId']?.toString() ?? '';
         if (reqId.isNotEmpty && reqId == _activeRequestId) {
@@ -313,21 +218,20 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     if (_isParsingImages || _isSending) return;
     final remaining = _maxAttachments - _pendingAttachments.length;
     if (remaining <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_tr(
-            'Máximo $_maxAttachments imágenes por análisis.',
-            'Maximum $_maxAttachments images per analysis.',
-            'Máximo de $_maxAttachments imagens por análise.',
-            'Maximum $_maxAttachments images par analyse.',
-          )),
+      AppSnackBar.showCustom(
+        context,
+        message: _tr(
+          'Máximo $_maxAttachments imágenes por análisis.',
+          'Maximum $_maxAttachments images per analysis.',
+          'Máximo de $_maxAttachments imagens por análise.',
+          'Maximum $_maxAttachments images par analyse.',
         ),
       );
       return;
     }
 
     HapticFeedback.selectionClick();
-    final choice = await showModalBottomSheet<String>(
+    final choice = await HextechModalSheet.show<String>(
       context: context,
       backgroundColor: AppTheme.cardDark,
       shape: const RoundedRectangleBorder(
@@ -418,9 +322,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       await _processPickedImages(picked.take(maxToPick).toList(), prefillAfterPick: prefillAfterPick);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.hextechCrimson),
-      );
+      AppSnackBar.showError(context, 'Error: $e');
     }
   }
 
@@ -431,9 +333,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       await _processPickedImages([photo], prefillAfterPick: prefillAfterPick);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.hextechCrimson),
-      );
+      AppSnackBar.showError(context, 'Error: $e');
     }
   }
 
@@ -493,16 +393,15 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     if (_isSending || _isParsingImages) return;
 
     if (!_modelDownloaded) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_tr(
-            'Instala primero el modelo local de Aureon arriba para chatear.',
-            'Install Aureon\'s local model at the top first to start chatting.',
-            'Instale primeiro o modelo local do Aureon lá em cima para conversar.',
-            'Installe d\'abord le modèle local d\'Aureon en haut pour discuter.',
-          )),
-          backgroundColor: AppTheme.hextechPurple,
+      AppSnackBar.showCustom(
+        context,
+        message: _tr(
+          'Instala primero el modelo local de Aureon arriba para chatear.',
+          'Install Aureon\'s local model at the top first to start chatting.',
+          'Instale primeiro o modelo local do Aureon lá em cima para conversar.',
+          'Installe d\'abord le modèle local d\'Aureon en haut pour discuter.',
         ),
+        backgroundColor: AppTheme.hextechPurple,
       );
       return;
     }
@@ -590,15 +489,13 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
         _isSending = false;
         _activeRequestId = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_tr(
-            'No se pudo generar respuesta ($e). Verifica la RAM libre e inténtalo de nuevo.',
-            'Could not generate response ($e). Check free RAM and try again.',
-            'Não foi possível gerar resposta ($e). Verifique a RAM livre e tente novamente.',
-            'Impossible de générer la réponse ($e). Vérifie la RAM libre et réessaie.',
-          )),
-          backgroundColor: AppTheme.hextechCrimson,
+      AppSnackBar.showError(
+        context,
+        _tr(
+          'No se pudo generar respuesta ($e). Verifica la RAM libre e inténtalo de nuevo.',
+          'Could not generate response ($e). Check free RAM and try again.',
+          'Não foi possível gerar resposta ($e). Verifique a RAM livre e tente novamente.',
+          'Impossible de générer la réponse ($e). Vérifie la RAM libre et réessaie.',
         ),
       );
     }
@@ -614,39 +511,20 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   }
 
   Future<void> _confirmDeleteModel() async {
-    final confirm = await showDialog<bool>(
+    final confirm = await HextechDialog.confirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.cardDark,
-        title: Text(
-          _tr('Liberar espacio de Aureon', 'Free up Aureon storage', 'Liberar espaço do Aureon', 'Libérer l\'espace d\'Aureon'),
-          style: const TextStyle(color: Colors.white),
-        ),
-        content: Text(
-          _tr(
-            'Se eliminará el modelo local de Aureon. Tu IA de Draft V3 no se verá afectada.',
-            'This will delete Aureon\'s local model. Your Draft V3 AI will not be affected.',
-            'Isso apagará o modelo local do Aureon. Sua IA de Draft V3 não será afetada.',
-            'Cela supprimera le modèle local d\'Aureon. Ton IA Draft V3 ne sera pas touchée.',
-          ),
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(_tr('Cancelar', 'Cancel', 'Cancelar', 'Annuler')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              _tr('Eliminar', 'Delete', 'Excluir', 'Supprimer'),
-              style: const TextStyle(color: AppTheme.hextechCrimson),
-            ),
-          ),
-        ],
+      backgroundColor: AppTheme.cardDark,
+      title: _tr('Liberar espacio de Aureon', 'Free up Aureon storage', 'Liberar espaço do Aureon', 'Libérer l\'espace d\'Aureon'),
+      message: _tr(
+        'Se eliminará el modelo local de Aureon. Tu IA de Draft V3 no se verá afectada.',
+        'This will delete Aureon\'s local model. Your Draft V3 AI will not be affected.',
+        'Isso apagará o modelo local do Aureon. Sua IA de Draft V3 não será afetada.',
+        'Cela supprimera le modèle local d\'Aureon. Ton IA Draft V3 ne sera pas touchée.',
       ),
+      cancelLabel: _tr('Cancelar', 'Cancel', 'Cancelar', 'Annuler'),
+      confirmLabel: _tr('Eliminar', 'Delete', 'Excluir', 'Supprimer'),
     );
-    if (confirm == true) {
+    if (confirm) {
       await NativeService.deleteCoachModel();
       await _refreshModelStatus();
     }
@@ -1108,11 +986,10 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: msg.text));
                       HapticFeedback.selectionClick();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          duration: const Duration(seconds: 1),
-                          content: Text(_tr('Copiado', 'Copied', 'Copiado', 'Copié')),
-                        ),
+                      AppSnackBar.showCustom(
+                        context,
+                        duration: const Duration(seconds: 1),
+                        message: _tr('Copiado', 'Copied', 'Copiado', 'Copié'),
                       );
                     },
                     child: const Padding(

@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../core/services/api_client.dart';
 import '../shared/utils/app_snackbar.dart';
 import '../theme/app_theme.dart';
@@ -173,7 +171,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
             const SizedBox(width: 8),
             Text(
               'Impulsa tu Canal',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -231,7 +229,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                 ),
                 child: Text(
                   'EXCLUSIVO PRO',
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.0,
@@ -243,7 +241,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
               Text(
                 'Conecta tus redes sociales',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
@@ -253,7 +251,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
               Text(
                 'Esta sección está reservada para usuarios con plan PRO. Cuando tengas un plan activo podrás pegar los enlaces de tus canales.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   fontSize: 13.5,
                   color: Colors.white60,
                   height: 1.45,
@@ -288,7 +286,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                   icon: const Icon(Icons.workspace_premium_rounded, size: 20),
                   label: Text(
                     'Ver Drafting Pass',
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontWeight: FontWeight.w800,
                       fontSize: 15,
                     ),
@@ -309,7 +307,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
       children: [
         Text(
           'Tus enlaces de creador',
-          style: GoogleFonts.outfit(
+          style: AppTypography.display(
             fontSize: 22,
             fontWeight: FontWeight.w800,
             color: Colors.white,
@@ -318,7 +316,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
         const SizedBox(height: 6),
         Text(
           'Pega los links de tus redes para mostrarlos y promocionar tu canal.',
-          style: GoogleFonts.inter(
+          style: AppTypography.body(
             fontSize: 13.5,
             color: Colors.white60,
             height: 1.4,
@@ -330,7 +328,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           platformId: 'twitch',
           label: 'Twitch',
           hint: 'https://twitch.tv/tu_canal',
-          accent: const Color(0xFF9146FF),
+          accent: AppColors.brandTwitch,
           controller: _twitchCtrl,
         ),
         const SizedBox(height: 14),
@@ -339,7 +337,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           platformId: 'tiktok',
           label: 'TikTok',
           hint: 'https://tiktok.com/@tu_usuario',
-          accent: const Color(0xFFFF0050),
+          accent: AppColors.hextechPink,
           controller: _tiktokCtrl,
         ),
         const SizedBox(height: 14),
@@ -348,7 +346,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           platformId: 'facebook',
           label: 'Facebook',
           hint: 'https://facebook.com/tu_pagina',
-          accent: const Color(0xFF1877F2),
+          accent: AppColors.brandFacebook,
           controller: _facebookCtrl,
         ),
         const SizedBox(height: 14),
@@ -357,7 +355,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           platformId: 'kick',
           label: 'Kick',
           hint: 'https://kick.com/tu_canal',
-          accent: const Color(0xFF53FC18),
+          accent: AppColors.brandKick,
           controller: _kickCtrl,
         ),
         const SizedBox(height: 14),
@@ -366,7 +364,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           platformId: 'youtube',
           label: 'YouTube',
           hint: 'https://youtube.com/@tu_canal',
-          accent: const Color(0xFFFF0000),
+          accent: AppColors.brandYoutube,
           controller: _youtubeCtrl,
         ),
         const SizedBox(height: 26),
@@ -396,7 +394,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                 : const Icon(Icons.check_rounded, size: 22),
             label: Text(
               _isSaving ? 'Guardando...' : 'Guardar enlaces',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontWeight: FontWeight.w800,
                 fontSize: 16,
               ),
@@ -434,7 +432,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: accent,
@@ -445,13 +443,13 @@ class _DonationsScreenState extends State<DonationsScreen> {
                   keyboardType: TextInputType.url,
                   autocorrect: false,
                   enableSuggestions: false,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 13.5,
                     color: Colors.white,
                   ),
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: GoogleFonts.inter(
+                    hintStyle: AppTypography.body(
                       fontSize: 13,
                       color: Colors.white30,
                     ),
@@ -487,7 +485,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: const Color(0xFF9146FF),
+            color: AppColors.brandTwitch,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(
@@ -506,7 +504,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
             color: const Color(0xFF0F0F12),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: const Color(0xFFFF0050).withValues(alpha: 0.75),
+              color: AppColors.hextechPink.withValues(alpha: 0.75),
               width: 1.2,
             ),
           ),
@@ -525,7 +523,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                 offset: const Offset(1.2, 1.2),
                 child: Icon(
                   Icons.music_note_rounded,
-                  color: const Color(0xFFFF0050),
+                  color: AppColors.hextechPink,
                   size: size * 0.56,
                 ),
               ),
@@ -542,13 +540,13 @@ class _DonationsScreenState extends State<DonationsScreen> {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: const Color(0xFF1877F2),
+            color: AppColors.brandFacebook,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(
             child: Text(
               'f',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: size * 0.68,
                 fontWeight: FontWeight.w900,
                 color: Colors.white,
@@ -565,17 +563,17 @@ class _DonationsScreenState extends State<DonationsScreen> {
             color: const Color(0xFF0B0E0F),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: const Color(0xFF53FC18),
+              color: AppColors.brandKick,
               width: 1.3,
             ),
           ),
           child: Center(
             child: Text(
               'K',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: size * 0.62,
                 fontWeight: FontWeight.w900,
-                color: const Color(0xFF53FC18),
+                color: AppColors.brandKick,
                 height: 1.0,
               ),
             ),
@@ -587,7 +585,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: const Color(0xFFFF0000),
+            color: AppColors.brandYoutube,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(

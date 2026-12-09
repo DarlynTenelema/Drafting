@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../theme/app_theme.dart';
 
 import '../data/wombo_champion_catalog.dart';
 import '../models/wombo_models.dart';
@@ -114,9 +114,9 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
     final filtered = _filteredChampions;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF090D16),
+      backgroundColor: AppColors.deepDarkBg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.background,
         elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +125,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
               _isOnline
                   ? 'SELECCIÓN • SALA ${widget.roomCode!.toUpperCase()}'
                   : 'SELECCIÓN DE CAMPEONES (52)',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 color: Colors.white,
                 fontSize: 15.5,
                 fontWeight: FontWeight.w900,
@@ -135,7 +135,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
               _isOnline
                   ? 'Elige tu campeón para entrar con tus amigos'
                   : 'Escoge hasta 5 campeones para tu Wombo Combo',
-              style: GoogleFonts.inter(color: Colors.white60, fontSize: 11),
+              style: AppTypography.body(color: Colors.white60, fontSize: 11),
             ),
           ],
         ),
@@ -146,14 +146,14 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                  color: AppColors.hextechCyan.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF00E5FF)),
+                  border: Border.all(color: AppColors.hextechCyan),
                 ),
                 child: Text(
                   '${_selectedIds.length}/$_maxPicks',
-                  style: GoogleFonts.outfit(
-                    color: const Color(0xFF00E5FF),
+                  style: AppTypography.display(
+                    color: AppColors.hextechCyan,
                     fontWeight: FontWeight.w900,
                     fontSize: 12,
                   ),
@@ -169,7 +169,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            color: const Color(0xFF0F172A),
+            color: AppColors.background,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -195,7 +195,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                                 height: 48,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: const Color(0xFF1E293B),
+                                  color: AppColors.surface,
                                   border: Border.all(
                                     color: champ != null
                                         ? champ.themeColor
@@ -223,7 +223,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                               const SizedBox(height: 3),
                               Text(
                                 champ?.name ?? 'Vacío',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   color: champ != null
                                       ? Colors.white
                                       : Colors.white38,
@@ -255,14 +255,14 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1E293B),
+                                color: AppColors.surface,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: Colors.white12),
                               ),
                               child: Text(
                                 e.key,
-                                style: GoogleFonts.outfit(
-                                  color: const Color(0xFFFACC15),
+                                style: AppTypography.display(
+                                  color: AppColors.hextechYellow,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -286,10 +286,10 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                 TextField(
                   controller: _searchController,
                   onChanged: (v) => setState(() => _searchQuery = v),
-                  style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
+                  style: AppTypography.body(color: Colors.white, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'Buscar entre 52 campeones...',
-                    hintStyle: GoogleFonts.inter(
+                    hintStyle: AppTypography.body(
                       color: Colors.white38,
                       fontSize: 13,
                     ),
@@ -299,7 +299,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                       size: 19,
                     ),
                     filled: true,
-                    fillColor: const Color(0xFF0F172A),
+                    fillColor: AppColors.background,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     border: OutlineInputBorder(
@@ -312,7 +312,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF00E5FF)),
+                      borderSide: const BorderSide(color: AppColors.hextechCyan),
                     ),
                   ),
                 ),
@@ -329,14 +329,14 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                           selected: active,
                           onSelected: (_) => setState(() => _selectedRole = role),
                           selectedColor:
-                              const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                          backgroundColor: const Color(0xFF0F172A),
+                              AppColors.hextechCyan.withValues(alpha: 0.22),
+                          backgroundColor: AppColors.background,
                           side: BorderSide(
                             color: active
-                                ? const Color(0xFF00E5FF)
+                                ? AppColors.hextechCyan
                                 : Colors.white12,
                           ),
-                          labelStyle: GoogleFonts.outfit(
+                          labelStyle: AppTypography.display(
                             color: active ? Colors.white : Colors.white60,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -373,7 +373,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                     decoration: BoxDecoration(
                       color: selected
                           ? champ.themeColor.withValues(alpha: 0.20)
-                          : const Color(0xFF0F172A),
+                          : AppColors.background,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: selected ? champ.themeColor : Colors.white12,
@@ -403,7 +403,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                           champ.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             color: Colors.white,
                             fontSize: 11,
                             fontWeight:
@@ -412,7 +412,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                         ),
                         Text(
                           champ.role,
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             color: Colors.white54,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w600,
@@ -430,7 +430,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
             decoration: const BoxDecoration(
-              color: Color(0xFF0F172A),
+              color: AppColors.background,
               border: Border(top: BorderSide(color: Colors.white12)),
             ),
             child: SafeArea(
@@ -443,7 +443,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                     children: [
                       Text(
                         '${_inspectedChamp.name} (${_inspectedChamp.role})',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           color: _inspectedChamp.themeColor,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w900,
@@ -455,7 +455,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                           'P: ${_inspectedChamp.passive.name} — ${_inspectedChamp.passive.shortDesc}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
+                          style: AppTypography.body(
                             color: Colors.white70,
                             fontSize: 11,
                           ),
@@ -474,7 +474,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF090D16),
+                            color: AppColors.deepDarkBg,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: ab.primaryColor.withValues(alpha: 0.45),
@@ -485,7 +485,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                             children: [
                               Text(
                                 '${ab.keyLabel} • ${ab.damage.round()}',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   color: ab.primaryColor,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w900,
@@ -497,7 +497,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                                     : ab.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
+                                style: AppTypography.body(
                                   color: Colors.white60,
                                   fontSize: 9,
                                 ),
@@ -514,8 +514,8 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _confirmAndLoad,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFC89B3C),
-                        foregroundColor: const Color(0xFF090D16),
+                        backgroundColor: AppColors.hextechGold,
+                        foregroundColor: AppColors.deepDarkBg,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -526,7 +526,7 @@ class _ChampionSelectScreenState extends State<ChampionSelectScreen> {
                         _isOnline
                             ? 'Confirmar Campeón y Entrar a la Sala'
                             : 'Confirmar Equipo (${_selectedIds.length}) y Cargar Arena',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
                         ),

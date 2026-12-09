@@ -10,6 +10,7 @@ import '../core/services/session_service.dart';
 import '../core/services/voice_service.dart';
 import '../shared/utils/app_snackbar.dart';
 import '../theme/app_theme.dart';
+import '../shared/widgets/hextech_ui.dart';
 
 /// Hub de Chat de Voz para Wild Rift:
 /// - Registro de Nickname exacto de Wild Rift (y alias único opcional)
@@ -276,7 +277,7 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
       body: Container(
         decoration: const BoxDecoration(gradient: AppTheme.screenBackgroundGradient),
         child: _loading
-            ? const Center(child: CircularProgressIndicator(color: AppTheme.hextechGold))
+            ? const HextechLoadingView(color: AppTheme.hextechGold)
             : RefreshIndicator(
                 color: AppTheme.hextechGold,
                 onRefresh: _loadProfile,
@@ -393,7 +394,7 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
                   children: [
                     Text(
                       style.label,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         color: style.color,
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -477,25 +478,20 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
   }
 
   Widget _buildHowSyncWorksCard() {
-    return Container(
+    return HextechCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.cardDark.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.hextechCyan.withValues(alpha: 0.3)),
-      ),
+      color: AppTheme.cardDark.withValues(alpha: 0.85),
+      borderRadius: AppRadii.xl,
+      borderColor: AppTheme.hextechCyan.withValues(alpha: 0.3),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.sync_rounded, color: AppTheme.hextechCyan, size: 18),
-              SizedBox(width: 8),
-              Text(
-                'Sincronización Mutua Anti-Colisiones (hasta 5 jugadores)',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ],
+          HextechSectionHeader(
+            icon: Icons.sync_rounded,
+            iconColor: AppTheme.hextechCyan,
+            title: 'Sincronización Mutua Anti-Colisiones (hasta 5 jugadores)',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
           SizedBox(height: 6),
           Text(

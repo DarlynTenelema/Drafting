@@ -1,28 +1,29 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'hextech_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../shared/mixins/localized_state_mixin.dart';
-import '../theme/app_theme.dart';
+import '../../core/constants/storage_keys.dart';
+import '../mixins/localized_state_mixin.dart';
+import '../../theme/app_theme.dart';
 
 class TutorialDialog extends StatefulWidget {
   const TutorialDialog({super.key});
 
   static Future<void> checkAndShow(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    final hasSeen = prefs.getBool('tutorial_seen_v1') ?? false;
+    final hasSeen = prefs.getBool(StorageKeys.tutorialSeenV1) ?? false;
     if (!hasSeen && context.mounted) {
       show(context);
     }
   }
 
   static Future<void> show(BuildContext context) async {
-    await showDialog(
+    await HextechDialog.show(
       context: context,
       barrierDismissible: true,
       builder: (_) => const TutorialDialog(),
     );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('tutorial_seen_v1', true);
+    await prefs.setBool(StorageKeys.tutorialSeenV1, true);
   }
 
   @override
@@ -126,7 +127,7 @@ class _TutorialDialogState extends State<TutorialDialog>
                       const SizedBox(width: 8),
                       Text(
                         tr('tut_header'),
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
@@ -142,7 +143,7 @@ class _TutorialDialogState extends State<TutorialDialog>
               ),
             ),
 
-            const Divider(color: Color(0xFF334155), height: 1),
+            const Divider(color: AppColors.surfaceBorder, height: 1),
 
             // PageView Content
             Flexible(
@@ -204,7 +205,7 @@ class _TutorialDialogState extends State<TutorialDialog>
                           // Title
                           Text(
                             step['title']!,
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
@@ -229,7 +230,7 @@ class _TutorialDialogState extends State<TutorialDialog>
               ),
             ),
 
-            const Divider(color: Color(0xFF334155), height: 1),
+            const Divider(color: AppColors.surfaceBorder, height: 1),
 
             // Bottom Navigation Footer
             Padding(

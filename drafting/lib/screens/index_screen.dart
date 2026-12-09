@@ -1,9 +1,11 @@
 import 'dart:async';
+import '../core/constants/storage_keys.dart';
+import '../shared/mixins/localized_state_mixin.dart';
+import '../shared/widgets/hextech_ui.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -12,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/app_config.dart';
 import '../core/models/user_profile.dart';
 import '../core/services/api_client.dart';
+import '../core/services/brief_engagement_service.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../core/services/push_notification_service.dart';
@@ -23,7 +26,8 @@ import '../shared/widgets/home_modals.dart';
 import '../shared/widgets/ios_launch_donation_sheet.dart';
 import '../shared/widgets/pro_badge.dart';
 import '../theme/app_theme.dart';
-import '../widgets/tutorial_dialog.dart';
+import '../shared/utils/app_snackbar.dart';
+import '../shared/widgets/tutorial_dialog.dart';
 import '../features/simulator/screens/simulator_hub_screen.dart';
 import 'app_guide_screen.dart';
 import 'coach_chat_screen.dart';
@@ -48,7 +52,8 @@ class IndexScreen extends StatefulWidget {
   State<IndexScreen> createState() => _IndexScreenState();
 }
 
-class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
+class _IndexScreenState extends State<IndexScreen>
+    with WidgetsBindingObserver, LocalizedStateMixin<IndexScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   StreamSubscription? _eventSubscription;
   late String _sessionToken;
@@ -66,6 +71,10 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
   double _localModelSizeMb = 0.0;
 
   final GlobalKey<EventsScreenState> _eventsKey = GlobalKey<EventsScreenState>();
+  final GlobalKey<ReelsScreenState> _reelsKey = GlobalKey<ReelsScreenState>();
+  StreamSubscription<BriefNotificationItem>? _briefNotifSub;
+  BriefNotificationItem? _activeBriefBanner;
+  Timer? _briefBannerHideTimer;
   Map<String, dynamic>? _liveEvent;
 
   int _currentTab = 1; // 0: Reels, 1: Home, 2: Game 2D
@@ -88,7 +97,6 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     _fetchUserData();
     _listenToNativeEvents();
     _refreshLocalModelStatus();
-    LanguageService.instance.languageNotifier.addListener(_onLanguageChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -101,6 +109,19 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
             );
           }
         });
+        PushNotificationService.instance.setBriefHandler(({
+          String? challengeId,
+          String? challengeTag,
+          bool openUpload = true,
+        }) {
+          final challenge = BriefEngagementService.instance.findChallenge(
+                id: challengeId,
+                hashtag: challengeTag,
+              ) ??
+              BriefEngagementService.instance.getTodayChallenge();
+          _openBriefFromNotification(challenge: challenge, openUpload: openUpload);
+        });
+        _initBriefMockNotifications();
         _maybeShowIosLaunchPopupOnce();
       }
     });
@@ -118,13 +139,48 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    LanguageService.instance.languageNotifier.removeListener(_onLanguageChanged);
     WidgetsBinding.instance.removeObserver(this);
     _eventSubscription?.cancel();
+    _briefNotifSub?.cancel();
+    _briefBannerHideTimer?.cancel();
+    BriefEngagementService.instance.stopMockTimer();
     super.dispose();
   }
 
-  void _onLanguageChanged() {
+  void _initBriefMockNotifications() {
+    _briefNotifSub?.cancel();
+    _briefNotifSub = BriefEngagementService.instance.onNotification.listen((item) {
+      if (!mounted) return;
+      _briefBannerHideTimer?.cancel();
+      setState(() => _activeBriefBanner = item);
+      _briefBannerHideTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted) {
+          setState(() => _activeBriefBanner = null);
+        }
+      });
+    });
+    BriefEngagementService.instance.startMockTimerIfEnabled();
+  }
+
+  void _openBriefFromNotification({BriefChallenge? challenge, bool openUpload = true}) {
+    if (!mounted) return;
+    _briefBannerHideTimer?.cancel();
+    setState(() {
+      _activeBriefBanner = null;
+      _visitedTabs.add(0);
+      _currentTab = 0;
+    });
+    if (openUpload) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _reelsKey.currentState?.openUploadWithChallenge(challenge);
+        }
+      });
+    }
+  }
+
+  @override
+  void onLanguageChanged() {
     _refreshLocalModelStatus();
   }
 
@@ -133,9 +189,9 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         _user.loadFromPrefs(prefs);
-        _selectedMainRole = prefs.getString('selected_main_role') ?? 'Mid';
-        _selectedOtpChampion = prefs.getString('selected_otp_champion') ?? '';
-        _selectedGameMode = prefs.getString('game_mode') ?? 'wild_rift';
+        _selectedMainRole = prefs.getString(StorageKeys.selectedMainRole) ?? 'Mid';
+        _selectedOtpChampion = prefs.getString(StorageKeys.selectedOtpChampion) ?? '';
+        _selectedGameMode = prefs.getString(StorageKeys.gameMode) ?? 'wild_rift';
       });
     }
   }
@@ -144,7 +200,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     HapticFeedback.selectionClick();
     setState(() => _selectedOtpChampion = champ);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('selected_otp_champion', champ);
+    await prefs.setString(StorageKeys.selectedOtpChampion, champ);
   }
 
   void _listenToNativeEvents() {
@@ -193,21 +249,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
           _localModelProgress = 100;
         });
         _refreshLocalModelStatus();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('IA Local descargada y verificada (SHA-256 OK).'),
-            backgroundColor: AppTheme.hextechEmerald,
-          ),
-        );
+        AppSnackBar.showSuccess(context, 'IA Local descargada y verificada (SHA-256 OK).');
       } else if (code == 212) {
         final msg = event['message']?.toString() ?? 'Error descargando modelo local.';
         setState(() {
           _localModelDownloading = false;
           _localModelProgress = 0;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
-        );
+        AppSnackBar.showError(context, msg, backgroundColor: Colors.redAccent);
       } else if (code == 220) {
         // Notificación de Chat de Voz tocada: abrir VoiceHubScreen directamente
         Navigator.of(context).push(
@@ -231,28 +280,15 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     HapticFeedback.selectionClick();
     if (_localModelDownloading) return;
     if (_localModelDownloaded) {
-      final shouldDelete = await showDialog<bool>(
+      final shouldDelete = await HextechDialog.confirm(
         context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.surface,
-          title: const Text('IA Local lista', style: TextStyle(color: Colors.white)),
-          content: Text(
-            'El modelo GGUF (${_localModelSizeMb.toStringAsFixed(1)} MB) está activo en tu dispositivo.\n\n¿Deseas eliminarlo para liberar espacio?',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Mantener'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
-            ),
-          ],
-        ),
+        title: 'IA Local lista',
+        message: 'El modelo GGUF (${_localModelSizeMb.toStringAsFixed(1)} MB) está activo en tu dispositivo.\n\n¿Deseas eliminarlo para liberar espacio?',
+        cancelLabel: 'Mantener',
+        confirmLabel: 'Eliminar',
+        confirmColor: Colors.redAccent,
       );
-      if (shouldDelete == true) {
+      if (shouldDelete) {
         await NativeService.deleteLocalModel();
         await _refreshLocalModelStatus();
       }
@@ -292,25 +328,12 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
           }
 
           if (dailyGranted && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                backgroundColor: AppTheme.hextechCyan,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                content: Row(
-                  children: [
-                    const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 26),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        LanguageService.instance.tr('home_daily_bonus_snack'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-                duration: const Duration(seconds: 4),
-              ),
+            AppSnackBar.showCustom(
+              context,
+              message: LanguageService.instance.tr('home_daily_bonus_snack'),
+              backgroundColor: AppTheme.hextechCyan,
+              icon: Icons.card_giftcard_rounded,
+              duration: const Duration(seconds: 4),
             );
           }
         }
@@ -343,11 +366,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     final alreadyDonated =
-        _user.hasDonatedIosLaunch || (prefs.getBool('has_donated_ios_launch') ?? false);
-    final alreadyShown = prefs.getBool('ios_launch_popup_shown') ?? false;
+        _user.hasDonatedIosLaunch || (prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false);
+    final alreadyShown = prefs.getBool(StorageKeys.iosLaunchPopupShown) ?? false;
     if (alreadyDonated || alreadyShown) return;
 
-    await prefs.setBool('ios_launch_popup_shown', true);
+    await prefs.setBool(StorageKeys.iosLaunchPopupShown, true);
     if (!mounted) return;
     IosLaunchDonationSheet.show(
       context,
@@ -364,9 +387,9 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
       });
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('has_donated_ios_launch', true);
-    await prefs.setBool('has_active_pass', true);
-    await prefs.setBool('is_subscribed', true);
+    await prefs.setBool(StorageKeys.hasDonatedIosLaunch, true);
+    await prefs.setBool(StorageKeys.hasActivePass, true);
+    await prefs.setBool(StorageKeys.isSubscribed, true);
     unawaited(PushNotificationService.instance.unsubscribeFromIosLaunchCampaign());
     _fetchUserData();
   }
@@ -439,14 +462,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
     final langOpt = lang.currentOption;
     final userPhotoUrl = _user.userPhotoUrl;
 
-    showModalBottomSheet(
+    HextechModalSheet.show(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) {
         return Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            color: AppColors.background,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             border: Border.all(
               color: AppTheme.hextechCyan.withValues(alpha: 0.3),
@@ -497,7 +520,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         const SizedBox(width: 10),
                         Text(
                           'Ajustes del Sistema',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
@@ -545,7 +568,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             children: [
                               Text(
                                 'Idioma / Language',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -575,7 +598,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                               const SizedBox(width: 5),
                               Text(
                                 langOpt.badge,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -622,7 +645,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             children: [
                               Text(
                                 'Más Información / Guía',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -667,14 +690,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         Expanded(
                           child: Text(
                             '100% Seguro • Cumple políticas de Riot Games',
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFF6EE7B7),
+                              color: AppColors.hextechEmeraldLight,
                             ),
                           ),
                         ),
-                        const Icon(Icons.info_outline_rounded, color: Color(0xFF6EE7B7), size: 15),
+                        const Icon(Icons.info_outline_rounded, color: AppColors.hextechEmeraldLight, size: 15),
                       ],
                     ),
                   ),
@@ -712,7 +735,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                 _user.userName!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -747,7 +770,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         icon: const Icon(Icons.logout_rounded, size: 16),
                         label: Text(
                           'Salir',
-                          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
+                          style: AppTypography.display(fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -806,7 +829,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         const SizedBox(width: 10),
                         Text(
                           'Drafting',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.2,
@@ -848,7 +871,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                     // 2. Trivia
                     _buildDrawerItem(
                       icon: Icons.quiz_rounded,
-                      iconColor: const Color(0xFFA855F7),
+                      iconColor: AppColors.hextechPurpleBright,
                       title: 'Trivia Invocador',
                       subtitle: 'Vidas gratis cada día • Demuestra cuánto sabes',
                       onTap: () {
@@ -938,14 +961,14 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                 '100% Seguro • Cumple políticas Riot',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF6EE7B7),
+                                  color: AppColors.hextechEmeraldLight,
                                 ),
                               ),
                             ),
-                            const Icon(Icons.info_outline_rounded, color: Color(0xFF6EE7B7), size: 13),
+                            const Icon(Icons.info_outline_rounded, color: AppColors.hextechEmeraldLight, size: 13),
                           ],
                         ),
                       ),
@@ -991,7 +1014,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                   _user.userName!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
@@ -1073,7 +1096,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                     children: [
                       Text(
                         title,
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
@@ -1089,7 +1112,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                           ),
                           child: Text(
                             badge,
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -1146,11 +1169,9 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
       _fetchUserData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(LanguageService.instance.tr('pc_scanner_camera_error', {'error': '$e'})),
-          backgroundColor: AppTheme.hextechCrimson,
-        ),
+      AppSnackBar.showError(
+        context,
+        LanguageService.instance.tr('pc_scanner_camera_error', {'error': '$e'}),
       );
     }
   }
@@ -1163,11 +1184,10 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
       setState(() {
         _isActive = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(lang.tr('home_assistant_deactivated')),
-          duration: const Duration(seconds: 2),
-        ),
+      AppSnackBar.showCustom(
+        context,
+        message: lang.tr('home_assistant_deactivated'),
+        duration: const Duration(seconds: 2),
       );
     } else {
       final hasPermission = await HomeModals.checkAndShowDisclosure(context);
@@ -1215,17 +1235,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         setState(() {
           _isActive = true;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppTheme.primary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            content: Text(
-              lang.tr('home_assistant_activated'),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-            duration: const Duration(seconds: 4),
-          ),
+        AppSnackBar.showCustom(
+          context,
+          message: lang.tr('home_assistant_activated'),
+          backgroundColor: AppTheme.primary,
+          duration: const Duration(seconds: 4),
         );
       }
     }
@@ -1270,7 +1284,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
 
   void _showOtpChampionPickerModal() {
     HapticFeedback.selectionClick();
-    showModalBottomSheet(
+    HextechModalSheet.show(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1279,7 +1293,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
         selectedChampion: _selectedOtpChampion,
         searchHint: 'Buscar campeón...',
         heightFactor: 0.72,
-        leadingHeaderIcon: const Icon(Icons.star_rounded, color: Color(0xFFFDE047), size: 22),
+        leadingHeaderIcon: const Icon(Icons.star_rounded, color: AppColors.hextechYellowLight, size: 22),
         onClear: _selectedOtpChampion.isNotEmpty
             ? () {
                 _updateOtpChampion('');
@@ -1318,48 +1332,157 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
           drawer: _buildDrawer(),
           backgroundColor: AppTheme.darkScaffold,
           extendBody: false,
-          body: IndexedStack(
-            index: AppConfig.enableCoachChat
-                ? _currentTab
-                : _currentTab.clamp(0, 2),
+          body: Stack(
             children: [
-              _buildPrioritizedTab(
-                0,
-                () => ReelsScreen(
-                  isTab: true,
-                  isActive: _currentTab == 0,
-                  userPhotoUrl: _user.userPhotoUrl,
-                  userEmail: _user.userEmail,
-                  currentUserId: _user.userId,
-                ),
-              ),
-              _buildPrioritizedTab(
-                1,
-                _buildHomeContent,
-              ),
-              _buildPrioritizedTab(
-                2,
-                () => SimulatorHubScreen(
-                  userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                      ? _user.userName!
-                      : 'Invocador',
-                  userPhotoUrl: _user.userPhotoUrl,
-                ),
-              ),
-              if (AppConfig.enableCoachChat)
-                _buildPrioritizedTab(
-                  3,
-                  () => CoachChatScreen(
-                    userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                        ? _user.userName!
-                        : 'Invocador',
+              IndexedStack(
+                index: AppConfig.enableCoachChat
+                    ? _currentTab
+                    : _currentTab.clamp(0, 2),
+                children: [
+                  _buildPrioritizedTab(
+                    0,
+                    () => ReelsScreen(
+                      key: _reelsKey,
+                      isTab: true,
+                      isActive: _currentTab == 0,
+                      userPhotoUrl: _user.userPhotoUrl,
+                      userEmail: _user.userEmail,
+                      currentUserId: _user.userId,
+                    ),
                   ),
-                ),
+                  _buildPrioritizedTab(
+                    1,
+                    _buildHomeContent,
+                  ),
+                  _buildPrioritizedTab(
+                    2,
+                    () => SimulatorHubScreen(
+                      userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                          ? _user.userName!
+                          : 'Invocador',
+                      userPhotoUrl: _user.userPhotoUrl,
+                    ),
+                  ),
+                  if (AppConfig.enableCoachChat)
+                    _buildPrioritizedTab(
+                      3,
+                      () => CoachChatScreen(
+                        userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                            ? _user.userName!
+                            : 'Invocador',
+                      ),
+                    ),
+                ],
+              ),
+              if (_activeBriefBanner != null)
+                _buildBriefMockPushOverlay(_activeBriefBanner!),
             ],
           ),
           bottomNavigationBar: _buildBottomNav(),
         );
       },
+    );
+  }
+
+  Widget _buildBriefMockPushOverlay(BriefNotificationItem item) {
+    final isChallenge = item.kind == BriefNotificationKind.weeklyChallenge;
+    final accent = isChallenge ? AppTheme.hextechGold : AppTheme.hextechCyan;
+
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _openBriefFromNotification(
+                challenge: item.challenge,
+                openUpload: true,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xF20B1220),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: accent.withValues(alpha: 0.75), width: 1.3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        isChallenge ? Icons.local_fire_department_rounded : Icons.notifications_active_rounded,
+                        color: accent,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            item.badge,
+                            style: AppTypography.display(
+                              color: accent,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.display(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.body,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body(color: Colors.white70, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () {
+                        _briefBannerHideTimer?.cancel();
+                        setState(() => _activeBriefBanner = null);
+                      },
+                      child: const Icon(Icons.close_rounded, color: Colors.white54, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1412,7 +1535,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       const SizedBox(width: 12),
                       Text(
                         'Drafting',
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.2,
@@ -1466,7 +1589,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                           width: 1.2,
                         ),
                       ),
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.background,
                       onSelected: (mode) {
                         HapticFeedback.selectionClick();
                         setState(() => _selectedGameMode = mode);
@@ -1486,7 +1609,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                               const SizedBox(width: 10),
                               Text(
                                 'Wild Rift',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 13.5,
                                   fontWeight: _selectedGameMode == 'wild_rift'
                                       ? FontWeight.w800
@@ -1516,7 +1639,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                               const SizedBox(width: 10),
                               Text(
                                 'LoL PC',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 13.5,
                                   fontWeight: _selectedGameMode == 'lol_pc'
                                       ? FontWeight.w800
@@ -1572,7 +1695,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             const SizedBox(width: 6),
                             Text(
                               _selectedGameMode == 'wild_rift' ? 'Wild Rift' : 'LoL PC',
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
                                 color: _selectedGameMode == 'wild_rift'
@@ -1650,7 +1773,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                           Expanded(
                             child: Text(
                               bannerText,
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
@@ -1665,7 +1788,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             ),
                             child: Text(
                               lang.tr('home_update_btn'),
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppTheme.deepDarkBg,
@@ -1716,7 +1839,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                           ),
                           child: Text(
                             lang.tr('home_live_badge'),
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -1729,7 +1852,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             (_liveEvent!['title'] ?? '').toString(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
+                            style: AppTypography.display(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -1794,7 +1917,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                   'Aureon Local • IA Híbrida',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
@@ -1813,7 +1936,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                 ),
                                 child: Text(
                                   'ACTIVO',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
                                     color: AppTheme.hextechEmerald,
@@ -1866,7 +1989,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                   const SizedBox(width: 6),
                                   Text(
                                     '$_localModelProgress%',
-                                    style: GoogleFonts.outfit(
+                                    style: AppTypography.display(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: AppTheme.hextechEmerald,
@@ -1889,7 +2012,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                                   const SizedBox(width: 4),
                                   Text(
                                     _localModelDownloaded ? 'GGUF' : 'Bajar IA',
-                                    style: GoogleFonts.outfit(
+                                    style: AppTypography.display(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                       color: _localModelDownloaded
@@ -1921,7 +2044,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       label: 'ESCANEAR',
                       icon: Icons.photo_camera_rounded,
                       customOrbColor: AppTheme.accent,
-                      customGlowColor: const Color(0xFF0284C7),
+                      customGlowColor: AppColors.accentDark,
                     ),
             ),
 
@@ -1975,7 +2098,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         : (_isActive
                             ? lang.tr('home_status_active')
                             : lang.tr('home_status_idle')),
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
@@ -2010,7 +2133,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         'Mi Nombre WR',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold),
+                        style: AppTypography.display(fontSize: 12.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -2020,11 +2143,11 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       onPressed: _showOtpChampionPickerModal,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _selectedOtpChampion.isNotEmpty
-                            ? const Color(0xFFFDE047)
+                            ? AppColors.hextechYellowLight
                             : AppTheme.hextechGold,
                         side: BorderSide(
                           color: (_selectedOtpChampion.isNotEmpty
-                                  ? const Color(0xFFFDE047)
+                                  ? AppColors.hextechYellowLight
                                   : AppTheme.hextechGold)
                               .withValues(alpha: 0.45),
                           width: 1.2,
@@ -2032,7 +2155,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         backgroundColor: (_selectedOtpChampion.isNotEmpty
-                                ? const Color(0xFFFDE047)
+                                ? AppColors.hextechYellowLight
                                 : AppTheme.hextechGold)
                             .withValues(alpha: 0.08),
                       ),
@@ -2040,7 +2163,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         _selectedOtpChampion.isNotEmpty ? Icons.star_rounded : Icons.star_border_rounded,
                         size: 18,
                         color: _selectedOtpChampion.isNotEmpty
-                            ? const Color(0xFFFDE047)
+                            ? AppColors.hextechYellowLight
                             : AppTheme.hextechGold,
                       ),
                       label: Text(
@@ -2049,7 +2172,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                             : 'Campeón OTP',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold),
+                        style: AppTypography.display(fontSize: 12.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -2086,7 +2209,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                       Expanded(
                         child: Text(
                           '¿Es tu primera vez en la app?',
-                          style: GoogleFonts.inter(
+                          style: AppTypography.body(
                             fontSize: 11.8,
                             fontWeight: FontWeight.w600,
                             color: Colors.white.withValues(alpha: 0.85),
@@ -2102,7 +2225,7 @@ class _IndexScreenState extends State<IndexScreen> with WidgetsBindingObserver {
                         ),
                         child: Text(
                           'Guía',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.deepDarkBg,

@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../theme/app_theme.dart';
+import '../shared/utils/app_snackbar.dart';
 
 class _GuideStepItem {
   final int number;
@@ -239,11 +238,9 @@ class _AppGuideScreenState extends State<AppGuideScreen>
         _isSpeaking = false;
         _activeStepIndex = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo iniciar la voz local en este dispositivo.'),
-          backgroundColor: AppTheme.hextechCrimson,
-        ),
+      AppSnackBar.showError(
+        context,
+        'No se pudo iniciar la voz local en este dispositivo.',
       );
     }
   }
@@ -280,7 +277,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
           children: [
             Text(
               'Guía Rápida — Drafting',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,
@@ -288,7 +285,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
             ),
             Text(
               'Pasos directos + voz local',
-              style: GoogleFonts.inter(
+              style: AppTypography.body(
                 fontSize: 11,
                 color: Colors.white60,
               ),
@@ -302,7 +299,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white54,
-          labelStyle: GoogleFonts.outfit(
+          labelStyle: AppTypography.display(
             fontSize: 13.5,
             fontWeight: FontWeight.w800,
           ),
@@ -412,7 +409,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                   playingThisTab && _activeStepIndex != null
                       ? 'Escuchando paso ${_activeStepIndex! + 1} de ${_stepsForTab(_tabController.index).length}...'
                       : 'Escuchar toda la guía',
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -423,7 +420,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                   playingThisTab
                       ? 'Toca Stop para detener'
                       : 'Un solo toque para oír todos los pasos de corrido.',
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 11.2,
                     color: Colors.white70,
                     height: 1.25,
@@ -445,7 +442,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
               ),
               child: Text(
                 speedLabel,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: accentColor,
@@ -492,7 +489,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
               children: [
                 Text(
                   headerTitle,
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: accent,
@@ -501,7 +498,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                 const SizedBox(height: 3),
                 Text(
                   headerSubtitle,
-                  style: GoogleFonts.inter(
+                  style: AppTypography.body(
                     fontSize: 12.2,
                     color: Colors.white60,
                     height: 1.35,
@@ -551,7 +548,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                               child: Center(
                                 child: Text(
                                   '${step.number}',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w900,
                                     color: isCurrentlySpoken
@@ -573,7 +570,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                                       Expanded(
                                         child: Text(
                                           step.title,
-                                          style: GoogleFonts.outfit(
+                                          style: AppTypography.display(
                                             fontSize: 14.2,
                                             fontWeight: FontWeight.w800,
                                             color: Colors.white,
@@ -586,7 +583,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                                   const SizedBox(height: 5),
                                   Text(
                                     step.body,
-                                    style: GoogleFonts.inter(
+                                    style: AppTypography.body(
                                       fontSize: 12.8,
                                       color: Colors.white.withValues(alpha: 0.86),
                                       height: 1.42,
@@ -609,7 +606,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                                         Expanded(
                                           child: Text(
                                             step.tip!,
-                                            style: GoogleFonts.inter(
+                                            style: AppTypography.body(
                                               fontSize: 11.5,
                                               color: const Color(0xFFFDE68A),
                                               height: 1.32,
@@ -648,11 +645,11 @@ class _AppGuideScreenState extends State<AppGuideScreen>
 
   Widget _buildReputationColorsLegend() {
     const items = [
-      ('Verde (81–100)', 'Muy confiable', Color(0xFF10B981)),
-      ('Azul (61–80)', 'Estándar (inicio 80)', Color(0xFF38BDF8)),
-      ('Amarillo (41–60)', 'Precaución', Color(0xFFFACC15)),
-      ('Naranja (21–40)', 'Conflictivo', Color(0xFFF97316)),
-      ('Rojo (0–20)', 'Tú eliges si conectar', Color(0xFFEF4444)),
+      ('Verde (81–100)', 'Muy confiable', AppColors.hextechEmerald),
+      ('Azul (61–80)', 'Estándar (inicio 80)', AppColors.accent),
+      ('Amarillo (41–60)', 'Precaución', AppColors.hextechYellow),
+      ('Naranja (21–40)', 'Conflictivo', AppColors.hextechOrange),
+      ('Rojo (0–20)', 'Tú eliges si conectar', AppColors.hextechCrimson),
     ];
 
     return Container(
@@ -668,7 +665,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
         children: [
           Text(
             'Colores de Tarjetas en Llamadas',
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -691,7 +688,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                   const SizedBox(width: 9),
                   Text(
                     '${item.$1}: ',
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       color: item.$3,
@@ -700,7 +697,7 @@ class _AppGuideScreenState extends State<AppGuideScreen>
                   Expanded(
                     child: Text(
                       item.$2,
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 12,
                         color: Colors.white70,
                       ),

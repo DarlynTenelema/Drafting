@@ -11,6 +11,12 @@ class AppConfig {
   static const bool enableCoachChat = false;
   static const bool enablePaymentPlans = true;
 
+  /// URLs y credenciales públicas centralizadas.
+  static const String playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.drafting.app';
+  static const String googleServerClientId =
+      '373092520666-e4ltfq0ed1b3scgcc2v3hj7aqno7rkut.apps.googleusercontent.com';
+
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://drafting-production-0963.up.railway.app',

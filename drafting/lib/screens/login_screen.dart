@@ -1,7 +1,7 @@
 import 'dart:convert';
+import '../shared/widgets/hextech_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
@@ -111,7 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _showError(String message) {
     if (!mounted) return;
     final lang = LanguageService.instance;
-    showDialog(
+    HextechDialog.show(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
@@ -120,17 +120,17 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             const Icon(Icons.error_outline, color: AppTheme.accent),
             const SizedBox(width: 8),
-            Text(lang.tr('login_oops'), style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            Text(lang.tr('login_oops'), style: AppTypography.display(color: Colors.white, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Text(
           message,
-          style: GoogleFonts.inter(color: AppTheme.textMuted),
+          style: AppTypography.body(color: AppTheme.textMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(lang.tr('login_understood'), style: GoogleFonts.inter(color: AppTheme.primary, fontWeight: FontWeight.bold)),
+            child: Text(lang.tr('login_understood'), style: AppTypography.body(color: AppTheme.primary, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -173,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.35)),
+                            border: Border.all(color: AppColors.hextechCyan.withValues(alpha: 0.35)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -182,14 +182,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 opt.badge,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
                               ),
                               const SizedBox(width: 3),
-                              const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF00E5FF), size: 16),
+                              const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.hextechCyan, size: 16),
                             ],
                           ),
                         ),
@@ -200,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   // Título "Drafting"
                   Text(
                     'Drafting',
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 56,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textLight,
@@ -217,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16),
                   Text(
                     lang.tr('login_subtitle'),
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 16,
                       color: AppTheme.textMuted,
                     ),
@@ -256,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   const SizedBox(width: 12),
                                   Text(
                                     lang.tr('login_btn_google'),
-                                    style: GoogleFonts.inter(
+                                    style: AppTypography.body(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600,
                                     ),

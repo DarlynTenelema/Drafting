@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../theme/app_theme.dart';
 
 import '../../../screens/dodge_simulator_screen.dart';
 import '../multiplayer/wombo_room_client.dart';
 import 'champion_select_screen.dart';
+import '../../../shared/utils/app_snackbar.dart';
 
 /// Pantalla de preselección de modo (Hub en vertical, ultraliviano, sin motor ni catálogo en RAM).
 /// Permite elegir entre:
@@ -66,11 +67,9 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
     } catch (e) {
       if (!mounted) return;
       final cleanMsg = e.toString().replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('No se pudo crear la sala online: $cleanMsg'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
+      AppSnackBar.showError(
+        context,
+        'No se pudo crear la sala online: $cleanMsg',
       );
     } finally {
       if (mounted) {
@@ -82,11 +81,9 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
   void _joinOnlineRoom() {
     final String code = _roomCodeController.text.trim().toUpperCase();
     if (code.length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa un código de sala válido (mínimo 4 caracteres).'),
-          backgroundColor: Color(0xFFF59E0B),
-        ),
+      AppSnackBar.showWarning(
+        context,
+        'Ingresa un código de sala válido (mínimo 4 caracteres).',
       );
       return;
     }
@@ -96,7 +93,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF090D16),
+      backgroundColor: AppColors.deepDarkBg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -108,15 +105,15 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                      color: AppColors.hextechCyan.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
+                        color: AppColors.hextechCyan.withValues(alpha: 0.4),
                       ),
                     ),
                     child: const Icon(
                       Icons.sports_esports_rounded,
-                      color: Color(0xFF00E5FF),
+                      color: AppColors.hextechCyan,
                       size: 22,
                     ),
                   ),
@@ -127,7 +124,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                       children: [
                         Text(
                           'CENTRO DE ENTRENAMIENTO',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
@@ -136,7 +133,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                         ),
                         Text(
                           'Elige el modo de simulación que deseas practicar',
-                          style: GoogleFonts.inter(
+                          style: AppTypography.body(
                             color: Colors.white60,
                             fontSize: 12.5,
                           ),
@@ -152,13 +149,13 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
               // MODO 1: SIMULADOR DE ESQUIVOS (ORIGINAL INTACTO)
               _buildModeCard(
                 badge: 'MODO CLÁSICO • SOLO',
-                badgeColor: const Color(0xFF00E5FF),
+                badgeColor: AppColors.hextechCyan,
                 title: 'Simulador de Esquivos',
                 description:
                     'Entrena tus reflejos esquivando skillshots de Lux, Ezreal, Malphite, Cho\'Gath y Ziggs con Flash y Sprint.',
                 icon: Icons.shield_rounded,
                 buttonLabel: 'Jugar Esquivos',
-                buttonColor: const Color(0xFF00E5FF),
+                buttonColor: AppColors.hextechCyan,
                 onPressed: _openDodgeSimulator,
               ),
 
@@ -168,10 +165,10 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
+                  color: AppColors.background,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFFC89B3C).withValues(alpha: 0.55),
+                    color: AppColors.hextechGold.withValues(alpha: 0.55),
                     width: 1.4,
                   ),
                 ),
@@ -184,14 +181,14 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFC89B3C).withValues(alpha: 0.18),
+                        color: AppColors.hextechGold.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFC89B3C)),
+                        border: Border.all(color: AppColors.hextechGold),
                       ),
                       child: Text(
                         '52 CAMPEONES • Q/W/E/R + PASIVA + MANIQUÍ',
-                        style: GoogleFonts.outfit(
-                          color: const Color(0xFFFACC15),
+                        style: AppTypography.display(
+                          color: AppColors.hextechYellow,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),
@@ -200,7 +197,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                     const SizedBox(height: 10),
                     Text(
                       'Arena de Wombo Combos',
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         color: Colors.white,
                         fontSize: 17,
                         fontWeight: FontWeight.w900,
@@ -209,7 +206,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Primero eliges tus 5 campeones estilo LoL; el sistema libera memoria, carga solo esos 5 kits completos y abre la Arena del Maniquí con métricas reales de CC y daño.',
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         color: Colors.white70,
                         fontSize: 12.5,
                         height: 1.35,
@@ -222,8 +219,8 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                       child: ElevatedButton.icon(
                         onPressed: () => _openChampionSelect(),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFC89B3C),
-                          foregroundColor: const Color(0xFF090D16),
+                          backgroundColor: AppColors.hextechGold,
+                          foregroundColor: AppColors.deepDarkBg,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -232,7 +229,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                         icon: const Icon(Icons.grid_view_rounded, size: 19),
                         label: Text(
                           'Elegir 5 Campeones (Práctica Local)',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontWeight: FontWeight.w900,
                             fontSize: 14,
                           ),
@@ -246,10 +243,10 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF090D16).withValues(alpha: 0.72),
+                        color: AppColors.deepDarkBg.withValues(alpha: 0.72),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+                          color: AppColors.hextechCyan.withValues(alpha: 0.28),
                         ),
                       ),
                       child: Column(
@@ -259,7 +256,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                             children: [
                               const Icon(
                                 Icons.groups_rounded,
-                                color: Color(0xFF00E5FF),
+                                color: AppColors.hextechCyan,
                                 size: 17,
                               ),
                               const SizedBox(width: 6),
@@ -268,8 +265,8 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                   'SALA ONLINE GRATUITA (HASTA 5 AMIGOS)',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
-                                    color: const Color(0xFF00E5FF),
+                                  style: AppTypography.display(
+                                    color: AppColors.hextechCyan,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -283,8 +280,8 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                             child: OutlinedButton.icon(
                               onPressed: _creatingRoom ? null : _createOnlineRoom,
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF00E5FF),
-                                side: const BorderSide(color: Color(0xFF00E5FF)),
+                                foregroundColor: AppColors.hextechCyan,
+                                side: const BorderSide(color: AppColors.hextechCyan),
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
@@ -296,7 +293,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                       height: 15,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Color(0xFF00E5FF),
+                                        color: AppColors.hextechCyan,
                                       ),
                                     )
                                   : const Icon(
@@ -307,7 +304,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                 _creatingRoom
                                     ? 'Creando sala...'
                                     : 'Crear Sala y Elegir Campeón',
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontWeight: FontWeight.w800,
                                   fontSize: 13,
                                 ),
@@ -322,7 +319,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                   controller: _roomCodeController,
                                   textCapitalization: TextCapitalization.characters,
                                   maxLength: 8,
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 13,
@@ -331,12 +328,12 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                   decoration: InputDecoration(
                                     counterText: '',
                                     hintText: 'Código de sala (ej. WR4829)',
-                                    hintStyle: GoogleFonts.inter(
+                                    hintStyle: AppTypography.body(
                                       color: Colors.white38,
                                       fontSize: 12,
                                     ),
                                     filled: true,
-                                    fillColor: const Color(0xFF0F172A),
+                                    fillColor: AppColors.background,
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 12,
                                       vertical: 10,
@@ -356,7 +353,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                     focusedBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(12),
                                       borderSide: const BorderSide(
-                                        color: Color(0xFF00E5FF),
+                                        color: AppColors.hextechCyan,
                                       ),
                                     ),
                                   ),
@@ -366,8 +363,8 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                               ElevatedButton(
                                 onPressed: _joinOnlineRoom,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF10B981),
-                                  foregroundColor: const Color(0xFF090D16),
+                                  backgroundColor: AppColors.hextechEmerald,
+                                  foregroundColor: AppColors.deepDarkBg,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 16,
                                     vertical: 12,
@@ -378,7 +375,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                                 ),
                                 child: Text(
                                   'Unirse',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 13,
                                   ),
@@ -412,7 +409,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: AppColors.background,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
       ),
@@ -428,7 +425,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
                   badge,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     color: badgeColor,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
@@ -440,7 +437,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
           const SizedBox(height: 8),
           Text(
             title,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               color: Colors.white,
               fontSize: 17,
               fontWeight: FontWeight.w900,
@@ -449,7 +446,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
           const SizedBox(height: 4),
           Text(
             description,
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               color: Colors.white70,
               fontSize: 12.5,
               height: 1.35,
@@ -462,7 +459,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
               onPressed: onPressed,
               style: ElevatedButton.styleFrom(
                 backgroundColor: buttonColor,
-                foregroundColor: const Color(0xFF090D16),
+                foregroundColor: AppColors.deepDarkBg,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -471,7 +468,7 @@ class _SimulatorHubScreenState extends State<SimulatorHubScreen> {
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
               label: Text(
                 buttonLabel,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontWeight: FontWeight.w900,
                   fontSize: 14,
                 ),

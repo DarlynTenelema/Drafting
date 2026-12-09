@@ -2,14 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../core/models/trivia_models.dart';
 import '../core/services/api_client.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/widgets/champion_avatar.dart';
 import '../shared/widgets/hextech_ui.dart';
 import '../theme/app_theme.dart';
+import '../shared/utils/app_snackbar.dart';
 import 'store_screen.dart';
 
 class TriviaScreen extends StatefulWidget {
@@ -284,7 +283,7 @@ class _TriviaScreenState extends State<TriviaScreen>
     final countdown = _nextRechargeSeconds > 0
         ? _formatRechargeCountdown()
         : '$_rechargeHours horas';
-    showDialog(
+    HextechDialog.show(
       context: context,
       barrierDismissible: true,
       builder: (ctx) => AlertDialog(
@@ -300,7 +299,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             Expanded(
               child: Text(
                 tr('trivia_no_lives_title'),
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                 ),
@@ -314,7 +313,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           children: [
             Text(
               'Perdiste tus $_maxDailyLives vidas. Debes esperar 24 horas para recargarlas, o activar Drafting Pass para jugar Trivia ilimitado sin tiempo de espera.',
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 13.5, height: 1.4),
+              style: AppTypography.body(color: Colors.white70, fontSize: 13.5, height: 1.4),
             ),
             const SizedBox(height: 14),
             Container(
@@ -331,7 +330,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                   Expanded(
                     child: Text(
                       'Próxima recarga en: $countdown',
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
@@ -357,7 +356,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                     Expanded(
                       child: Text(
                         'Drafting Pass: juega Trivia ilimitado sin tiempo de espera.',
-                        style: GoogleFonts.inter(
+                        style: AppTypography.body(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                           fontSize: 12.5,
@@ -402,7 +401,7 @@ class _TriviaScreenState extends State<TriviaScreen>
 
   void _showLivesRechargeSheet() {
     final bool isFull = _triviaLives >= _maxDailyLives;
-    showModalBottomSheet(
+    HextechModalSheet.show(
       context: context,
       backgroundColor: AppTheme.background,
       shape: const RoundedRectangleBorder(
@@ -423,7 +422,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                   children: [
                     Icon(
                       _hasActivePass ? Icons.all_inclusive_rounded : Icons.favorite_rounded,
-                      color: _hasActivePass ? const Color(0xFF00B4FF) : AppTheme.hextechCrimson,
+                      color: _hasActivePass ? AppColors.hextechCyanAlt : AppTheme.hextechCrimson,
                       size: 24,
                     ),
                     const SizedBox(width: 8),
@@ -431,7 +430,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                       _hasActivePass
                           ? 'Trivia Ilimitado'
                           : 'Tienes $_triviaLives / $_maxDailyLives vidas',
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
@@ -447,7 +446,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: (_hasActivePass
-                              ? const Color(0xFF00B4FF)
+                              ? AppColors.hextechCyanAlt
                               : (isFull ? AppTheme.hextechEmerald : AppTheme.hextechCyan))
                           .withValues(alpha: 0.45),
                     ),
@@ -459,7 +458,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                             ? Icons.all_inclusive_rounded
                             : (isFull ? Icons.check_circle_rounded : Icons.schedule_rounded),
                         color: _hasActivePass
-                            ? const Color(0xFF00B4FF)
+                            ? AppColors.hextechCyanAlt
                             : (isFull ? AppTheme.hextechEmerald : AppTheme.hextechCyan),
                         size: 26,
                       ),
@@ -474,7 +473,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                                   : (isFull
                                       ? 'Vidas al máximo'
                                       : 'Recarga gratuita (cada 24h)'),
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
@@ -487,7 +486,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                                   : (isFull
                                       ? 'Tienes tus $_maxDailyLives vidas listas para jugar hoy. Al agotarlas esperas 24 horas.'
                                       : 'Tus $_maxDailyLives vidas se recargan en ${_formatRechargeCountdown()}.'),
-                              style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white70),
+                              style: AppTypography.body(fontSize: 12.5, color: Colors.white70),
                             ),
                           ],
                         ),
@@ -527,7 +526,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                               children: [
                                 Text(
                                   'Juega Trivia sin tiempo de espera',
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w800,
                                     color: AppTheme.hextechGold,
@@ -536,7 +535,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                                 const SizedBox(height: 2),
                                 Text(
                                   'Con Drafting Pass juegas ilimitado sin esperar 24 horas al agotar tus 3 vidas.',
-                                  style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+                                  style: AppTypography.body(fontSize: 12, color: Colors.white70),
                                 ),
                               ],
                             ),
@@ -556,13 +555,11 @@ class _TriviaScreenState extends State<TriviaScreen>
   }
 
   void _showSnackBar(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text),
-        backgroundColor: AppTheme.surface,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+    AppSnackBar.showCustom(
+      context,
+      message: text,
+      backgroundColor: AppTheme.surface,
+      borderRadius: AppRadii.md,
     );
   }
 
@@ -574,7 +571,7 @@ class _TriviaScreenState extends State<TriviaScreen>
         automaticallyImplyLeading: !widget.isTab,
         title: Text(
           tr('trivia_appbar'),
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+          style: AppTypography.display(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
           // Contador de Vidas + Recarga Diaria Gratuita
@@ -586,13 +583,13 @@ class _TriviaScreenState extends State<TriviaScreen>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: (_hasActivePass
-                        ? const Color(0xFF00B4FF)
+                        ? AppColors.hextechCyanAlt
                         : AppTheme.hextechCrimson)
                     .withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: (_hasActivePass
-                          ? const Color(0xFF00B4FF)
+                          ? AppColors.hextechCyanAlt
                           : AppTheme.hextechCrimson)
                       .withValues(alpha: 0.6),
                 ),
@@ -602,13 +599,13 @@ class _TriviaScreenState extends State<TriviaScreen>
                 children: [
                   Icon(
                     _hasActivePass ? Icons.all_inclusive_rounded : Icons.favorite_rounded,
-                    color: _hasActivePass ? const Color(0xFF00B4FF) : AppTheme.hextechCrimson,
+                    color: _hasActivePass ? AppColors.hextechCyanAlt : AppTheme.hextechCrimson,
                     size: 18,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     _hasActivePass ? 'Ilimitado' : '$_triviaLives/$_maxDailyLives',
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -618,7 +615,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                     const SizedBox(width: 6),
                     Text(
                       _formatRechargeCountdown(),
-                      style: GoogleFonts.inter(
+                      style: AppTypography.body(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.hextechCyan,
@@ -640,9 +637,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             // Contenido de la pregunta
             Expanded(
               child: _isLoadingQuestion
-                  ? const Center(
-                      child: CircularProgressIndicator(color: AppTheme.hextechCyan),
-                    )
+                  ? const HextechLoadingView()
                   : _completedAll
                       ? _buildCompletedView()
                       : _currentQuestion == null
@@ -661,7 +656,7 @@ class _TriviaScreenState extends State<TriviaScreen>
         id: 'item_cost',
         title: tr('trivia_tab_cost'),
         icon: Icons.monetization_on_rounded,
-        color: const Color(0xFFFBBF24),
+        color: AppColors.hextechAmberLight,
       ),
       (
         id: 'build_path',
@@ -673,19 +668,19 @@ class _TriviaScreenState extends State<TriviaScreen>
         id: 'counter',
         title: tr('trivia_tab_counter'),
         icon: Icons.shield_rounded,
-        color: const Color(0xFFF43F5E),
+        color: AppColors.hextechRose,
       ),
       (
         id: 'power_spike',
         title: tr('trivia_tab_power_spike'),
         icon: Icons.bolt_rounded,
-        color: const Color(0xFFA855F7),
+        color: AppColors.hextechPurpleBright,
       ),
       (
         id: 'level_duel',
         title: tr('trivia_tab_level_duel'),
         icon: Icons.sports_mma_rounded,
-        color: const Color(0xFFFB923C),
+        color: AppColors.hextechOrangeLight,
       ),
       (
         id: 'best_rune',
@@ -697,7 +692,7 @@ class _TriviaScreenState extends State<TriviaScreen>
         id: 'best_item',
         title: tr('trivia_tab_best_item'),
         icon: Icons.diamond_rounded,
-        color: const Color(0xFF38BDF8),
+        color: AppColors.accent,
       ),
     ];
 
@@ -769,7 +764,7 @@ class _TriviaScreenState extends State<TriviaScreen>
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 color: isSelected ? Colors.white : Colors.white70,
@@ -782,23 +777,11 @@ class _TriviaScreenState extends State<TriviaScreen>
   }
 
   Widget _buildCluePill(String text, Color color) {
-    return Container(
+    return HextechBadge(
+      label: text,
+      color: color,
       margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: GoogleFonts.inter(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
+      textAlign: TextAlign.center,
     );
   }
 
@@ -809,23 +792,23 @@ class _TriviaScreenState extends State<TriviaScreen>
     if (q.isItemCost) {
       return Column(
         children: [
-          const Icon(Icons.inventory_2_rounded, color: Color(0xFFFBBF24), size: 42),
+          const Icon(Icons.inventory_2_rounded, color: AppColors.hextechAmberLight, size: 42),
           const SizedBox(height: 12),
           Text(
             targetName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFFFBBF24),
+              color: AppColors.hextechAmberLight,
             ),
           ),
-          if (clues.isNotEmpty) _buildCluePill(clues, const Color(0xFFFBBF24)),
+          if (clues.isNotEmpty) _buildCluePill(clues, AppColors.hextechAmberLight),
           const SizedBox(height: 8),
           Text(
             tr('trivia_write_gold_hint'),
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+            style: AppTypography.body(fontSize: 12, color: Colors.white54),
           ),
         ],
       );
@@ -838,7 +821,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           const SizedBox(height: 12),
           Text(
             tr('trivia_components_title'),
-            style: GoogleFonts.inter(
+            style: AppTypography.body(
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: Colors.white70,
@@ -855,7 +838,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             child: Text(
               clues.isNotEmpty ? clues : targetName,
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.hextechCyan,
@@ -872,25 +855,25 @@ class _TriviaScreenState extends State<TriviaScreen>
           ChampionAvatar(
             championName: targetName,
             size: 88,
-            borderColor: const Color(0xFFF43F5E),
+            borderColor: AppColors.hextechRose,
             borderWidth: 2.5,
           ),
           const SizedBox(height: 12),
           Text(
             targetName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFFF43F5E),
+              color: AppColors.hextechRose,
             ),
           ),
-          if (clues.isNotEmpty) _buildCluePill(clues, const Color(0xFFF43F5E)),
+          if (clues.isNotEmpty) _buildCluePill(clues, AppColors.hextechRose),
           const SizedBox(height: 8),
           Text(
             tr('trivia_which_counter_sub'),
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+            style: AppTypography.body(fontSize: 12, color: Colors.white54),
           ),
         ],
       );
@@ -902,25 +885,25 @@ class _TriviaScreenState extends State<TriviaScreen>
           ChampionAvatar(
             championName: targetName,
             size: 88,
-            borderColor: const Color(0xFFA855F7),
+            borderColor: AppColors.hextechPurpleBright,
             borderWidth: 2.5,
           ),
           const SizedBox(height: 12),
           Text(
             targetName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFFC084FC),
+              color: AppColors.hextechPurpleLight,
             ),
           ),
-          if (clues.isNotEmpty) _buildCluePill(clues, const Color(0xFFC084FC)),
+          if (clues.isNotEmpty) _buildCluePill(clues, AppColors.hextechPurpleLight),
           const SizedBox(height: 8),
           Text(
             tr('trivia_power_spike_sub'),
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+            style: AppTypography.body(fontSize: 12, color: Colors.white54),
           ),
         ],
       );
@@ -937,21 +920,21 @@ class _TriviaScreenState extends State<TriviaScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFFB923C).withValues(alpha: 0.18),
+                color: AppColors.hextechOrangeLight.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFFB923C), width: 1.2),
+                border: Border.all(color: AppColors.hextechOrangeLight, width: 1.2),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.flash_on_rounded, color: Color(0xFFFB923C), size: 16),
+                  const Icon(Icons.flash_on_rounded, color: AppColors.hextechOrangeLight, size: 16),
                   const SizedBox(width: 4),
                   Text(
                     clues,
-                    style: GoogleFonts.outfit(
+                    style: AppTypography.display(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFFFDBA74),
+                      color: AppColors.hextechOrangeSoft,
                     ),
                   ),
                 ],
@@ -976,7 +959,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -989,16 +972,16 @@ class _TriviaScreenState extends State<TriviaScreen>
                 margin: const EdgeInsets.symmetric(horizontal: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFB923C).withValues(alpha: 0.2),
+                  color: AppColors.hextechOrangeLight.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFFB923C), width: 1.5),
+                  border: Border.all(color: AppColors.hextechOrangeLight, width: 1.5),
                 ),
                 child: Text(
                   'VS',
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
-                    color: const Color(0xFFFDBA74),
+                    color: AppColors.hextechOrangeSoft,
                   ),
                 ),
               ),
@@ -1008,7 +991,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                     ChampionAvatar(
                       championName: rightChamp,
                       size: 76,
-                      borderColor: const Color(0xFFF43F5E),
+                      borderColor: AppColors.hextechRose,
                       borderWidth: 2.2,
                     ),
                     const SizedBox(height: 8),
@@ -1017,7 +1000,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -1032,7 +1015,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           Text(
             tr('trivia_level_duel_sub'),
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+            style: AppTypography.body(fontSize: 12, color: Colors.white54),
           ),
         ],
       );
@@ -1058,7 +1041,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           Text(
             targetName,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 23,
               fontWeight: FontWeight.bold,
               color: AppTheme.hextechEmerald,
@@ -1069,7 +1052,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           Text(
             tr('trivia_best_rune_sub'),
             textAlign: TextAlign.center,
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+            style: AppTypography.body(fontSize: 12, color: Colors.white54),
           ),
         ],
       );
@@ -1081,13 +1064,13 @@ class _TriviaScreenState extends State<TriviaScreen>
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+            color: AppColors.accent.withValues(alpha: 0.14),
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFF38BDF8), width: 1.8),
+            border: Border.all(color: AppColors.accent, width: 1.8),
           ),
           child: const Icon(
             Icons.diamond_rounded,
-            color: Color(0xFF38BDF8),
+            color: AppColors.accent,
             size: 38,
           ),
         ),
@@ -1095,18 +1078,18 @@ class _TriviaScreenState extends State<TriviaScreen>
         Text(
           targetName,
           textAlign: TextAlign.center,
-          style: GoogleFonts.outfit(
+          style: AppTypography.display(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF38BDF8),
+            color: AppColors.accent,
           ),
         ),
-        if (clues.isNotEmpty) _buildCluePill(clues, const Color(0xFF38BDF8)),
+        if (clues.isNotEmpty) _buildCluePill(clues, AppColors.accent),
         const SizedBox(height: 8),
         Text(
           tr('trivia_best_item_sub'),
           textAlign: TextAlign.center,
-          style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
+          style: AppTypography.body(fontSize: 12, color: Colors.white54),
         ),
       ],
     );
@@ -1125,7 +1108,7 @@ class _TriviaScreenState extends State<TriviaScreen>
           Text(
             q.questionText,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
+            style: AppTypography.display(
               fontSize: 22,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -1172,16 +1155,16 @@ class _TriviaScreenState extends State<TriviaScreen>
                 controller: _costController,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Ej: 3333',
-                  prefixIcon: const Icon(Icons.monetization_on_rounded, color: Color(0xFFFBBF24)),
+                  prefixIcon: const Icon(Icons.monetization_on_rounded, color: AppColors.hextechAmberLight),
                   suffixText: 'Oro',
-                  suffixStyle: GoogleFonts.outfit(color: Colors.white70, fontWeight: FontWeight.bold),
+                  suffixStyle: AppTypography.display(color: Colors.white70, fontWeight: FontWeight.bold),
                   filled: true,
                   fillColor: AppTheme.surface,
                 ),
@@ -1204,7 +1187,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                       )
                     : Text(
                         tr('trivia_verify_btn'),
-                        style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: AppTypography.display(fontSize: 16, fontWeight: FontWeight.bold),
                       ),
               ),
             ] else ...[
@@ -1262,7 +1245,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                               ),
                               child: Text(
                                 letter,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontWeight: FontWeight.bold,
                                   color: isSelected ? AppTheme.deepDarkBg : Colors.white,
                                 ),
@@ -1273,7 +1256,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                           Expanded(
                             child: Text(
                               opt,
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white,
@@ -1291,7 +1274,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                               ),
                               child: Text(
                                 letter,
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: isSelected ? AppTheme.deepDarkBg : Colors.white60,
@@ -1350,7 +1333,7 @@ class _TriviaScreenState extends State<TriviaScreen>
               Expanded(
                 child: Text(
                   isCorrect ? '¡Respuesta Correcta!' : '¡Respuesta Incorrecta!',
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
@@ -1367,7 +1350,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                 Expanded(
                   child: Text(
                     'La respuesta correcta era: $_correctAnswerFeedback',
-                    style: GoogleFonts.inter(
+                    style: AppTypography.body(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -1395,7 +1378,7 @@ class _TriviaScreenState extends State<TriviaScreen>
                     padding: EdgeInsets.only(top: 1),
                     child: Icon(
                       Icons.lightbulb_rounded,
-                      color: Color(0xFFFBBF24),
+                      color: AppColors.hextechAmberLight,
                       size: 18,
                     ),
                   ),
@@ -1406,16 +1389,16 @@ class _TriviaScreenState extends State<TriviaScreen>
                       children: [
                         Text(
                           tr('trivia_why_title'),
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFFFBBF24),
+                            color: AppColors.hextechAmberLight,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           _explanationFeedback!,
-                          style: GoogleFonts.inter(
+                          style: AppTypography.body(
                             fontSize: 13,
                             height: 1.4,
                             color: Colors.white.withValues(alpha: 0.88),
@@ -1452,7 +1435,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             const SizedBox(height: 20),
             Text(
               '¡Completado!',
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
@@ -1462,7 +1445,7 @@ class _TriviaScreenState extends State<TriviaScreen>
             Text(
               _completionMessage,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 14, color: Colors.white70),
+              style: AppTypography.body(fontSize: 14, color: Colors.white70),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -1483,23 +1466,11 @@ class _TriviaScreenState extends State<TriviaScreen>
   }
 
   Widget _buildEmptyView() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.quiz_outlined, color: Colors.white38, size: 48),
-          const SizedBox(height: 12),
-          Text(
-            'No hay preguntas disponibles',
-            style: GoogleFonts.outfit(color: Colors.white70, fontSize: 16),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _loadNextQuestion,
-            child: const Text('Reintentar'),
-          ),
-        ],
-      ),
+    return HextechEmptyState(
+      icon: Icons.quiz_outlined,
+      title: 'No hay preguntas disponibles',
+      actionLabel: 'Reintentar',
+      onAction: _loadNextQuestion,
     );
   }
 }

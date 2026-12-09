@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../shared/mixins/draft_analyzer_state_mixin.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../theme/app_theme.dart';
+import '../shared/utils/app_snackbar.dart';
 
 class LolPcScannerScreen extends StatefulWidget {
   final File initialImage;
@@ -67,11 +67,9 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('pc_scanner_camera_error', {'error': '$e'})),
-            backgroundColor: AppTheme.hextechCrimson,
-          ),
+        AppSnackBar.showError(
+          context,
+          tr('pc_scanner_camera_error', {'error': '$e'}),
         );
       }
     }
@@ -132,7 +130,7 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
             const SizedBox(width: 8),
             Text(
               tr('pc_scanner_title'),
-              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+              style: AppTypography.display(fontWeight: FontWeight.bold, fontSize: 18),
             ),
           ],
         ),
@@ -209,7 +207,7 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                               ),
                               child: Text(
                                 tr(isRefreshing ? 'pc_scanner_refreshing' : 'pc_scanner_analyzing'),
-                                style: GoogleFonts.outfit(
+                                style: AppTypography.display(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -243,7 +241,7 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                           Expanded(
                             child: Text(
                               errorMessage!,
-                              style: GoogleFonts.inter(fontSize: 13, color: Colors.white),
+                              style: AppTypography.body(fontSize: 13, color: Colors.white),
                             ),
                           ),
                         ],
@@ -300,16 +298,16 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                           Container(
                             padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFBBF24).withValues(alpha: 0.2),
+                              color: AppColors.hextechAmberLight.withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFBBF24), size: 22),
+                            child: const Icon(Icons.workspace_premium_rounded, color: AppColors.hextechAmberLight, size: 22),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               tr('pc_scanner_rec_title'),
-                              style: GoogleFonts.outfit(
+                              style: AppTypography.display(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
@@ -332,7 +330,7 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                       const Divider(color: Colors.white12, height: 24),
                       SelectableText(
                         recommendationText!,
-                        style: GoogleFonts.inter(
+                        style: AppTypography.body(
                           fontSize: 14.5,
                           height: 1.58,
                           color: Colors.white.withValues(alpha: 0.94),
@@ -357,10 +355,10 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                       : const Icon(Icons.refresh_rounded, size: 20),
                   label: Text(
                     tr('pc_scanner_refresh_btn'),
-                    style: GoogleFonts.outfit(fontSize: 15.5, fontWeight: FontWeight.bold),
+                    style: AppTypography.display(fontSize: 15.5, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0284C7),
+                    backgroundColor: AppColors.accentDark,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -373,7 +371,7 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                   icon: const Icon(Icons.camera_alt_rounded, size: 19),
                   label: Text(
                     tr('pc_scanner_rescan_btn'),
-                    style: GoogleFonts.outfit(fontSize: 14.5, fontWeight: FontWeight.w600),
+                    style: AppTypography.display(fontSize: 14.5, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.accent,
@@ -388,10 +386,10 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                   icon: const Icon(Icons.camera_alt_rounded, size: 20),
                   label: Text(
                     tr('pc_scanner_rescan_btn'),
-                    style: GoogleFonts.outfit(fontSize: 15.5, fontWeight: FontWeight.bold),
+                    style: AppTypography.display(fontSize: 15.5, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0284C7),
+                    backgroundColor: AppColors.accentDark,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -412,7 +410,7 @@ class _LolPcScannerScreenState extends State<LolPcScannerScreen>
                 ),
                 child: Text(
                   tr('pc_scanner_finish_btn'),
-                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: AppTypography.body(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
             ],

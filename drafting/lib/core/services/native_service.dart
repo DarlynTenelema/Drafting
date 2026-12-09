@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import '../config/app_config.dart';
 import 'package:flutter/foundation.dart';
 
 class NativeService {
@@ -144,7 +145,7 @@ class NativeService {
       final Map<dynamic, dynamic>? res = await _channel.invokeMethod('startInAppUpdate', {
         'mode': mode,
         'openStoreFallback': openStoreFallback,
-        'url': fallbackUrl ?? 'https://play.google.com/store/apps/details?id=com.drafting.app',
+        'url': fallbackUrl ?? AppConfig.playStoreUrl,
       });
       if (res != null) {
         return {
@@ -173,7 +174,7 @@ class NativeService {
   static Future<bool> openPlayStoreUpdate({String? fallbackUrl}) async {
     try {
       final bool? opened = await _channel.invokeMethod<bool>('openPlayStoreUpdate', {
-        'url': fallbackUrl ?? 'https://play.google.com/store/apps/details?id=com.drafting.app',
+        'url': fallbackUrl ?? AppConfig.playStoreUrl,
       });
       return opened ?? false;
     } catch (e) {
@@ -426,7 +427,7 @@ class NativeService {
     try {
       await _channel.invokeMethod('leaveVoiceRoom', {
         'reason': reason,
-        if (targetUserId != null) 'targetUserId': targetUserId,
+        'targetUserId': ?targetUserId,
       });
     } catch (e) {
       debugPrint('Failed to leave voice room: $e');

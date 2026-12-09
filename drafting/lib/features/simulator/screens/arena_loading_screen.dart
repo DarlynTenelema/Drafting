@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../theme/app_theme.dart';
 
 import '../models/wombo_models.dart';
 import 'wombo_arena_screen.dart';
@@ -121,7 +121,7 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
             children: [
               const Icon(
                 Icons.memory_rounded,
-                color: Color(0xFF00E5FF),
+                color: AppColors.hextechCyan,
                 size: 36,
               ),
               const SizedBox(height: 10),
@@ -130,7 +130,7 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
                     ? 'CARGANDO SALA ${widget.roomCode!.toUpperCase()}'
                     : 'PREPARANDO ARENA DEL MANIQUÍ',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   color: Colors.white,
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
@@ -141,7 +141,7 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
               Text(
                 'Optimizando memoria: solo tus campeones + sus 4 habilidades, pasivas y el maniquí.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
+                style: AppTypography.body(
                   color: Colors.white60,
                   fontSize: 12.5,
                 ),
@@ -160,7 +160,7 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
                     width: 96,
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A),
+                      color: AppColors.background,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: ready ? champ.themeColor : Colors.white12,
@@ -190,7 +190,7 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
                           champ.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             color: Colors.white,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -199,9 +199,9 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
                         const SizedBox(height: 2),
                         Text(
                           ready ? 'LISTO' : '...',
-                          style: GoogleFonts.outfit(
+                          style: AppTypography.display(
                             color: ready
-                                ? const Color(0xFF10B981)
+                                ? AppColors.hextechEmerald
                                 : Colors.white38,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
@@ -221,17 +221,17 @@ class _ArenaLoadingScreenState extends State<ArenaLoadingScreen> {
                 child: LinearProgressIndicator(
                   value: _progress,
                   minHeight: 10,
-                  backgroundColor: const Color(0xFF1E293B),
+                  backgroundColor: AppColors.surface,
                   valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFF00E5FF),
+                    AppColors.hextechCyan,
                   ),
                 ),
               ),
               const SizedBox(height: 10),
               Text(
                 '$_statusText (${(_progress * 100).round()}%)',
-                style: GoogleFonts.outfit(
-                  color: const Color(0xFF00E5FF),
+                style: AppTypography.display(
+                  color: AppColors.hextechCyan,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                 ),

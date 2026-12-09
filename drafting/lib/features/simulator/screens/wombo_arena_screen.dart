@@ -4,12 +4,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../theme/app_theme.dart';
 
 import '../engine/wombo_arena_engine.dart';
 import '../models/wombo_models.dart';
 import '../multiplayer/wombo_room_client.dart';
 import '../painters/wombo_arena_painter.dart';
+import '../../../shared/utils/app_snackbar.dart';
+import '../../../shared/widgets/virtual_joystick_painter.dart';
 
 /// Arena de Pruebas Wombo Combo con interfaz y ergonomía estándar de Wild Rift:
 /// - Arco radial de habilidades (Q, W, E, R) rodeando el botón grande de Ataque Básico.
@@ -200,12 +202,11 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
       ),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Código $code copiado. ¡Compártelo con tus amigos!'),
-        duration: const Duration(seconds: 2),
-        backgroundColor: const Color(0xFF0F172A),
-      ),
+    AppSnackBar.showCustom(
+      context,
+      message: 'Código $code copiado. ¡Compártelo con tus amigos!',
+      duration: const Duration(seconds: 2),
+      backgroundColor: AppColors.background,
     );
   }
 
@@ -338,16 +339,13 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
     final bool nextLocked = !_engine.isRoomLocked;
     _roomClient?.sendToggleLock(nextLocked);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          nextLocked
-              ? 'Sala cerrada: nadie más podrá unirse.'
-              : 'Sala abierta: tus amigos pueden entrar con el código.',
-        ),
-        duration: const Duration(seconds: 2),
-        backgroundColor: const Color(0xFF0F172A),
-      ),
+    AppSnackBar.showCustom(
+      context,
+      message: nextLocked
+          ? 'Sala cerrada: nadie más podrá unirse.'
+          : 'Sala abierta: tus amigos pueden entrar con el código.',
+      duration: const Duration(seconds: 2),
+      backgroundColor: AppColors.background,
     );
   }
 
@@ -393,10 +391,11 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                   child: AnimatedBuilder(
                     animation: _joystickTick,
                     builder: (context, _) => CustomPaint(
-                      painter: _WildRiftJoystickPainter(
+                      painter: VirtualJoystickPainter(
                         origin: _joystickOrigin,
                         knob: _joystickKnob,
                         maxRadius: _joystickMaxRadius,
+                        style: VirtualJoystickStyle.wildRift,
                       ),
                       child: const SizedBox.expand(),
                     ),
@@ -441,7 +440,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                                       label: ok
                                           ? 'SALA ${widget.roomCode!.toUpperCase()} (${_engine.slots.length}/5)'
                                           : (_connError ?? 'Conectando...'),
-                                      borderColor: const Color(0xFFC89B3C),
+                                      borderColor: AppColors.hextechGold,
                                       onTap: _copyRoomInvite,
                                     ),
                                     if (ok && _engine.isLocalHost) ...[
@@ -494,10 +493,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF090D16).withValues(alpha: 0.78),
+                                color: AppColors.deepDarkBg.withValues(alpha: 0.78),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: const Color(0xFFC89B3C).withValues(alpha: 0.55),
+                                  color: AppColors.hextechGold.withValues(alpha: 0.55),
                                 ),
                               ),
                               child: Row(
@@ -506,32 +505,32 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                                   _buildMetric(
                                     'DAÑO',
                                     '${shownDmg.round()}',
-                                    const Color(0xFFF43F5E),
+                                    AppColors.hextechRose,
                                   ),
                                   _buildDivider(),
                                   _buildMetric(
                                     'DPS',
                                     '${shownDps.round()}/s',
-                                    const Color(0xFFFACC15),
+                                    AppColors.hextechYellow,
                                   ),
                                   _buildDivider(),
                                   _buildMetric(
                                     'CC REAL',
                                     '${shownCc.toStringAsFixed(2)}s',
-                                    const Color(0xFF10B981),
+                                    AppColors.hextechEmerald,
                                   ),
                                   _buildDivider(),
                                   _buildMetric(
                                     'SOLAPADO',
                                     '${shownOverlap.toStringAsFixed(2)}s',
                                     shownOverlap > 0.25
-                                        ? const Color(0xFFEF4444)
-                                        : const Color(0xFF7DD3FC),
+                                        ? AppColors.hextechCrimson
+                                        : AppColors.accentLight,
                                   ),
                                   const SizedBox(width: 6),
                                   const Icon(
                                     Icons.bar_chart_rounded,
-                                    color: Color(0xFFC89B3C),
+                                    color: AppColors.hextechGold,
                                     size: 16,
                                   ),
                                 ],
@@ -562,10 +561,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF090D16).withValues(alpha: 0.80),
+                          color: AppColors.deepDarkBg.withValues(alpha: 0.80),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFC89B3C).withValues(alpha: 0.65),
+                            color: AppColors.hextechGold.withValues(alpha: 0.65),
                             width: 1.4,
                           ),
                         ),
@@ -577,17 +576,17 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                               height: 24,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                                color: AppColors.sky.withValues(alpha: 0.22),
                                 border: Border.all(
-                                  color: const Color(0xFF38BDF8),
+                                  color: AppColors.accent,
                                   width: 1.5,
                                 ),
                               ),
                               alignment: Alignment.center,
                               child: Text(
                                 'P',
-                                style: GoogleFonts.outfit(
-                                  color: const Color(0xFF7DD3FC),
+                                style: AppTypography.display(
+                                  color: AppColors.accentLight,
                                   fontWeight: FontWeight.w900,
                                   fontSize: 12,
                                 ),
@@ -600,7 +599,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                               children: [
                                 Text(
                                   passive.name,
-                                  style: GoogleFonts.outfit(
+                                  style: AppTypography.display(
                                     color: Colors.white,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
@@ -610,8 +609,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                                   passive.kind == PassiveKind.threeHitBurst
                                       ? 'Cargas: ${slot.passiveStacks}/3'
                                       : 'Activaciones: ${slot.passiveProcs}',
-                                  style: GoogleFonts.outfit(
-                                    color: const Color(0xFFFACC15),
+                                  style: AppTypography.display(
+                                    color: AppColors.hextechYellow,
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -709,10 +708,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
             _buildWildRiftCircleButton(
               size: 46,
               cooldown: slot.flashCooldown,
-              borderColor: const Color(0xFFFACC15),
+              borderColor: AppColors.hextechYellow,
               fillColor: const Color(0xFF2B220B),
               icon: Icons.flash_on_rounded,
-              iconColor: const Color(0xFFFDE047),
+              iconColor: AppColors.hextechYellowLight,
               onTap: _triggerFlash,
             ),
           ),
@@ -724,10 +723,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
             _buildWildRiftCircleButton(
               size: 46,
               cooldown: slot.igniteCooldown,
-              borderColor: const Color(0xFFF97316),
+              borderColor: AppColors.hextechOrange,
               fillColor: const Color(0xFF2C120B),
               icon: Icons.local_fire_department_rounded,
-              iconColor: const Color(0xFFFB923C),
+              iconColor: AppColors.hextechOrangeLight,
               onTap: _triggerIgnite,
             ),
           ),
@@ -793,15 +792,15 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
               size: 34,
               cooldown: 0,
               borderColor: _engine.zeroCooldownMode
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFFC89B3C),
+                  ? AppColors.hextechEmerald
+                  : AppColors.hextechGold,
               fillColor: _engine.zeroCooldownMode
                   ? const Color(0xFF064E3B)
-                  : const Color(0xFF0F172A),
+                  : AppColors.background,
               icon: Icons.bolt_rounded,
               iconColor: _engine.zeroCooldownMode
                   ? const Color(0xFF34D399)
-                  : const Color(0xFF7DD3FC),
+                  : AppColors.accentLight,
               onTap: _triggerToggleZeroCd,
             ),
           ),
@@ -813,10 +812,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
             _buildWildRiftCircleButton(
               size: 34,
               cooldown: 0,
-              borderColor: const Color(0xFFC89B3C),
-              fillColor: const Color(0xFF0F172A),
+              borderColor: AppColors.hextechGold,
+              fillColor: AppColors.background,
               icon: Icons.refresh_rounded,
-              iconColor: const Color(0xFF7DD3FC),
+              iconColor: AppColors.accentLight,
               onTap: _triggerResetDummy,
             ),
           ),
@@ -846,8 +845,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
     final bool empowered =
         slot.empoweredAutoCharges > 0 && slot.empoweredAutoTimer > 0;
     final Color ring = empowered
-        ? const Color(0xFFFACC15)
-        : (ready ? const Color(0xFFC89B3C) : Colors.white24);
+        ? AppColors.hextechYellow
+        : (ready ? AppColors.hextechGold : Colors.white24);
 
     return GestureDetector(
       onTapDown: (_) => onTap(),
@@ -858,8 +857,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
           shape: BoxShape.circle,
           gradient: RadialGradient(
             colors: empowered
-                ? const [Color(0xFF451A03), Color(0xFF090D16)]
-                : const [Color(0xFF1E293B), Color(0xFF090D16)],
+                ? const [Color(0xFF451A03), AppColors.deepDarkBg]
+                : const [AppColors.surface, AppColors.deepDarkBg],
           ),
           border: Border.all(
             color: ring,
@@ -868,8 +867,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
           boxShadow: [
             BoxShadow(
               color: (empowered
-                      ? const Color(0xFFFACC15)
-                      : const Color(0xFF38BDF8))
+                      ? AppColors.hextechYellow
+                      : AppColors.accent)
                   .withValues(alpha: empowered ? 0.50 : (ready ? 0.28 : 0.05)),
               blurRadius: empowered ? 18 : 14,
               spreadRadius: 1,
@@ -885,8 +884,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: (empowered
-                          ? const Color(0xFFFDE047)
-                          : const Color(0xFF7DD3FC))
+                          ? AppColors.hextechYellowLight
+                          : AppColors.accentLight)
                       .withValues(alpha: 0.55),
                   width: 1.4,
                 ),
@@ -897,8 +896,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                 child: Icon(
                   Icons.colorize_rounded,
                   color: empowered
-                      ? const Color(0xFFFDE047)
-                      : (ready ? const Color(0xFF7DD3FC) : Colors.white30),
+                      ? AppColors.hextechYellowLight
+                      : (ready ? AppColors.accentLight : Colors.white30),
                   size: 36,
                 ),
               ),
@@ -909,13 +908,13 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFACC15),
+                    color: AppColors.hextechYellow,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     'x${slot.empoweredAutoCharges}',
-                    style: GoogleFonts.outfit(
-                      color: const Color(0xFF090D16),
+                    style: AppTypography.display(
+                      color: AppColors.deepDarkBg,
                       fontWeight: FontWeight.w900,
                       fontSize: 10,
                       height: 1.1,
@@ -943,9 +942,9 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
     final bool isReady = hasRecast || cooldown <= 0 || _engine.zeroCooldownMode;
     final String shownKey = slot.buttonLabelFor(abilityIdx, def.keyLabel);
     final Color ringColor = hasRecast
-        ? const Color(0xFF00E5FF)
+        ? AppColors.hextechCyan
         : (isReady
-            ? (isUltimate ? const Color(0xFFC89B3C) : def.primaryColor)
+            ? (isUltimate ? AppColors.hextechGold : def.primaryColor)
             : Colors.white24);
 
     return GestureDetector(
@@ -957,9 +956,9 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
           shape: BoxShape.circle,
           gradient: RadialGradient(
             colors: [
-              (hasRecast ? const Color(0xFF00E5FF) : def.primaryColor)
+              (hasRecast ? AppColors.hextechCyan : def.primaryColor)
                   .withValues(alpha: isReady ? 0.32 : 0.08),
-              const Color(0xFF090D16),
+              AppColors.deepDarkBg,
             ],
           ),
           border: Border.all(
@@ -984,8 +983,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                 children: [
                   Text(
                     shownKey,
-                    style: GoogleFonts.outfit(
-                      color: hasRecast ? const Color(0xFF7DD3FC) : Colors.white,
+                    style: AppTypography.display(
+                      color: hasRecast ? AppColors.accentLight : Colors.white,
                       fontWeight: FontWeight.w900,
                       fontSize: shownKey.length >= 4
                           ? 12.5
@@ -996,8 +995,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                   if (hasRecast)
                     Text(
                       '${slot.recastTimers[abilityIdx].toStringAsFixed(1)}s',
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFFFACC15),
+                      style: AppTypography.display(
+                        color: AppColors.hextechYellow,
                         fontWeight: FontWeight.w800,
                         fontSize: 8.5,
                         height: 1.1,
@@ -1006,7 +1005,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                   else if (def.ccType.isHardCc)
                     Text(
                       '${def.ccDuration}s',
-                      style: GoogleFonts.outfit(
+                      style: AppTypography.display(
                         color: def.ccType.color,
                         fontWeight: FontWeight.w800,
                         fontSize: 9,
@@ -1024,7 +1023,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                 alignment: Alignment.center,
                 child: Text(
                   cooldown.toStringAsFixed(1),
-                  style: GoogleFonts.outfit(
+                  style: AppTypography.display(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,
                     fontSize: 14,
@@ -1065,7 +1064,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
             ? Icon(icon, color: iconColor, size: size * 0.52)
             : Text(
                 cooldown.toStringAsFixed(0),
-                style: GoogleFonts.outfit(
+                style: AppTypography.display(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
                   fontSize: 13,
@@ -1079,10 +1078,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF090D16).withValues(alpha: 0.78),
+        color: AppColors.deepDarkBg.withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFC89B3C).withValues(alpha: 0.45),
+          color: AppColors.hextechGold.withValues(alpha: 0.45),
         ),
       ),
       child: Row(
@@ -1103,7 +1102,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: selected
-                      ? const Color(0xFF00E5FF)
+                      ? AppColors.hextechCyan
                       : slot.champion.themeColor.withValues(alpha: 0.55),
                   width: selected ? 2.4 : 1.2,
                 ),
@@ -1135,10 +1134,10 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: ultReady
-                            ? const Color(0xFF10B981)
+                            ? AppColors.hextechEmerald
                             : const Color(0xFF475569),
                         border: Border.all(
-                          color: const Color(0xFF090D16),
+                          color: AppColors.deepDarkBg,
                           width: 1.4,
                         ),
                       ),
@@ -1168,13 +1167,13 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
           height: 34,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF090D16).withValues(alpha: 0.78),
+            color: AppColors.deepDarkBg.withValues(alpha: 0.78),
             border: Border.all(
-              color: const Color(0xFFC89B3C).withValues(alpha: 0.6),
+              color: AppColors.hextechGold.withValues(alpha: 0.6),
             ),
           ),
           alignment: Alignment.center,
-          child: Icon(icon, color: const Color(0xFFFACC15), size: 15),
+          child: Icon(icon, color: AppColors.hextechYellow, size: 15),
         ),
       ),
     );
@@ -1192,7 +1191,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFF090D16).withValues(alpha: 0.78),
+          color: AppColors.deepDarkBg.withValues(alpha: 0.78),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: borderColor.withValues(alpha: 0.65)),
         ),
@@ -1203,7 +1202,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
             const SizedBox(width: 5),
             Text(
               label,
-              style: GoogleFonts.outfit(
+              style: AppTypography.display(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,
                 fontSize: 11.5,
@@ -1231,7 +1230,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
       children: [
         Text(
           label,
-          style: GoogleFonts.outfit(
+          style: AppTypography.display(
             color: Colors.white54,
             fontSize: 8,
             fontWeight: FontWeight.w700,
@@ -1239,7 +1238,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
         ),
         Text(
           value,
-          style: GoogleFonts.outfit(
+          style: AppTypography.display(
             color: color,
             fontSize: 12,
             fontWeight: FontWeight.w900,
@@ -1259,9 +1258,9 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
         margin: const EdgeInsets.all(14),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFC89B3C).withValues(alpha: 0.55)),
+          border: Border.all(color: AppColors.hextechGold.withValues(alpha: 0.55)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1272,8 +1271,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
               children: [
                 Text(
                   'ESTADÍSTICAS DEL COMBO',
-                  style: GoogleFonts.outfit(
-                    color: const Color(0xFFFACC15),
+                  style: AppTypography.display(
+                    color: AppColors.hextechYellow,
                     fontWeight: FontWeight.w900,
                     fontSize: 15,
                   ),
@@ -1289,7 +1288,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
             const SizedBox(height: 6),
             Text(
               'Eficiencia de encadenamiento de CC: ${dummy.ccEfficiencyPercent}%',
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+              style: AppTypography.body(color: Colors.white70, fontSize: 12),
             ),
             const SizedBox(height: 10),
             ..._engine.slots.map((slot) {
@@ -1313,7 +1312,7 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                         _isOnline
                             ? '${slot.playerName} (${slot.champion.name})'
                             : slot.champion.name,
-                        style: GoogleFonts.outfit(
+                        style: AppTypography.display(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
@@ -1322,8 +1321,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                     ),
                     Text(
                       '${slot.totalDamageDealt.round()} DMG',
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFFF43F5E),
+                      style: AppTypography.display(
+                        color: AppColors.hextechRose,
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
@@ -1331,8 +1330,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                     const SizedBox(width: 10),
                     Text(
                       '${slot.totalCcApplied.toStringAsFixed(1)}s CC',
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFF10B981),
+                      style: AppTypography.display(
+                        color: AppColors.hextechEmerald,
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
@@ -1340,8 +1339,8 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
                     const SizedBox(width: 10),
                     Text(
                       '${slot.passiveProcs}P',
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFF00E5FF),
+                      style: AppTypography.display(
+                        color: AppColors.hextechCyan,
                         fontWeight: FontWeight.w800,
                         fontSize: 11.5,
                       ),
@@ -1355,75 +1354,4 @@ class _WomboArenaScreenState extends State<WomboArenaScreen>
       ),
     );
   }
-}
-
-/// Joystick estilo Wild Rift: anillo fino translúcido siempre visible en reposo
-/// en la esquina inferior izquierda y flotante al arrastrar el pulgar.
-class _WildRiftJoystickPainter extends CustomPainter {
-  final Offset? origin;
-  final Offset knob;
-  final double maxRadius;
-
-  _WildRiftJoystickPainter({
-    required this.origin,
-    required this.knob,
-    required this.maxRadius,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bool active = origin != null;
-    final Offset baseCenter =
-        origin ?? Offset(88, math.max(96, size.height - 86));
-    final Offset thumbCenter = active ? knob : baseCenter;
-
-    // Anillo exterior fino estilo Wild Rift
-    canvas.drawCircle(
-      baseCenter,
-      maxRadius,
-      Paint()
-        ..color = Colors.white.withValues(alpha: active ? 0.08 : 0.03)
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawCircle(
-      baseCenter,
-      maxRadius,
-      Paint()
-        ..color = const Color(0xFFE2E8F0).withValues(alpha: active ? 0.48 : 0.25)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
-    );
-
-    // 4 marcas cardinales sutiles
-    final Paint tickPaint = Paint()
-      ..color = const Color(0xFFC89B3C).withValues(alpha: active ? 0.65 : 0.35)
-      ..strokeWidth = 1.6;
-    for (int i = 0; i < 4; i++) {
-      final double a = i * math.pi / 2;
-      final Offset p1 = baseCenter + Offset(math.cos(a), math.sin(a)) * (maxRadius - 5);
-      final Offset p2 = baseCenter + Offset(math.cos(a), math.sin(a)) * (maxRadius + 2);
-      canvas.drawLine(p1, p2, tickPaint);
-    }
-
-    // Pulgar oscuro con borde dorado fino (como en la captura de Wild Rift)
-    canvas.drawCircle(
-      thumbCenter,
-      19,
-      Paint()..color = const Color(0xFF090D16).withValues(alpha: active ? 0.88 : 0.65),
-    );
-    canvas.drawCircle(
-      thumbCenter,
-      19,
-      Paint()
-        ..color = active
-            ? const Color(0xFF00E5FF)
-            : const Color(0xFFC89B3C).withValues(alpha: 0.7)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _WildRiftJoystickPainter oldDelegate) =>
-      oldDelegate.origin != origin || oldDelegate.knob != knob;
 }

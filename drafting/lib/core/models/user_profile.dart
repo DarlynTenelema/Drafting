@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/constants/storage_keys.dart';
 /// Modelo POO que encapsula el saldo y desglose de consultas del usuario,
 /// su lógica de descuento por prioridad y su persistencia en caché local.
 class QueryBalance {
@@ -140,51 +141,51 @@ class QueryBalance {
   }
 
   void loadFromPrefs(SharedPreferences prefs) {
-    available = prefs.getInt('available_queries') ?? 3;
-    daily = prefs.getInt('daily_queries') ?? 3;
-    bonus = prefs.getInt('bonus_queries') ?? 0;
-    ad = prefs.getInt('ad_queries') ?? 0;
-    purchased = prefs.getInt('purchased_queries') ?? 0;
-    subscription = prefs.getInt('subscription_queries') ?? 0;
+    available = prefs.getInt(StorageKeys.availableQueries) ?? 3;
+    daily = prefs.getInt(StorageKeys.dailyQueries) ?? 3;
+    bonus = prefs.getInt(StorageKeys.bonusQueries) ?? 0;
+    ad = prefs.getInt(StorageKeys.adQueries) ?? 0;
+    purchased = prefs.getInt(StorageKeys.purchasedQueries) ?? 0;
+    subscription = prefs.getInt(StorageKeys.subscriptionQueries) ?? 0;
 
-    classicQueries = prefs.getInt('classic_queries') ?? available;
-    classicDaily = prefs.getInt('classic_daily') ?? daily;
-    classicAd = prefs.getInt('classic_ad') ?? ad;
-    classicPurchased = prefs.getInt('classic_purchased') ?? purchased;
+    classicQueries = prefs.getInt(StorageKeys.classicQueries) ?? available;
+    classicDaily = prefs.getInt(StorageKeys.classicDaily) ?? daily;
+    classicAd = prefs.getInt(StorageKeys.classicAd) ?? ad;
+    classicPurchased = prefs.getInt(StorageKeys.classicPurchased) ?? purchased;
 
-    flakeQueries = prefs.getInt('flake_queries') ?? 0;
-    flakeAd = prefs.getInt('flake_ad') ?? 0;
-    flakePurchased = prefs.getInt('flake_purchased') ?? 0;
-    flakeAdsRemaining = prefs.getInt('flake_ads_remaining') ?? 2;
+    flakeQueries = prefs.getInt(StorageKeys.flakeQueries) ?? 0;
+    flakeAd = prefs.getInt(StorageKeys.flakeAd) ?? 0;
+    flakePurchased = prefs.getInt(StorageKeys.flakePurchased) ?? 0;
+    flakeAdsRemaining = prefs.getInt(StorageKeys.flakeAdsRemaining) ?? 2;
 
-    aureonQueries = prefs.getInt('aureon_queries') ?? 0;
-    aureonAd = prefs.getInt('aureon_ad') ?? 0;
-    aureonPurchased = prefs.getInt('aureon_purchased') ?? 0;
-    aureonAdsRemaining = prefs.getInt('aureon_ads_remaining') ?? 1;
+    aureonQueries = prefs.getInt(StorageKeys.aureonQueries) ?? 0;
+    aureonAd = prefs.getInt(StorageKeys.aureonAd) ?? 0;
+    aureonPurchased = prefs.getInt(StorageKeys.aureonPurchased) ?? 0;
+    aureonAdsRemaining = prefs.getInt(StorageKeys.aureonAdsRemaining) ?? 1;
   }
 
   Future<void> saveToPrefs(SharedPreferences prefs) async {
-    await prefs.setInt('available_queries', available);
-    await prefs.setInt('daily_queries', daily);
-    await prefs.setInt('bonus_queries', bonus);
-    await prefs.setInt('ad_queries', ad);
-    await prefs.setInt('purchased_queries', purchased);
-    await prefs.setInt('subscription_queries', subscription);
+    await prefs.setInt(StorageKeys.availableQueries, available);
+    await prefs.setInt(StorageKeys.dailyQueries, daily);
+    await prefs.setInt(StorageKeys.bonusQueries, bonus);
+    await prefs.setInt(StorageKeys.adQueries, ad);
+    await prefs.setInt(StorageKeys.purchasedQueries, purchased);
+    await prefs.setInt(StorageKeys.subscriptionQueries, subscription);
 
-    await prefs.setInt('classic_queries', classicQueries);
-    await prefs.setInt('classic_daily', classicDaily);
-    await prefs.setInt('classic_ad', classicAd);
-    await prefs.setInt('classic_purchased', classicPurchased);
+    await prefs.setInt(StorageKeys.classicQueries, classicQueries);
+    await prefs.setInt(StorageKeys.classicDaily, classicDaily);
+    await prefs.setInt(StorageKeys.classicAd, classicAd);
+    await prefs.setInt(StorageKeys.classicPurchased, classicPurchased);
 
-    await prefs.setInt('flake_queries', flakeQueries);
-    await prefs.setInt('flake_ad', flakeAd);
-    await prefs.setInt('flake_purchased', flakePurchased);
-    await prefs.setInt('flake_ads_remaining', flakeAdsRemaining);
+    await prefs.setInt(StorageKeys.flakeQueries, flakeQueries);
+    await prefs.setInt(StorageKeys.flakeAd, flakeAd);
+    await prefs.setInt(StorageKeys.flakePurchased, flakePurchased);
+    await prefs.setInt(StorageKeys.flakeAdsRemaining, flakeAdsRemaining);
 
-    await prefs.setInt('aureon_queries', aureonQueries);
-    await prefs.setInt('aureon_ad', aureonAd);
-    await prefs.setInt('aureon_purchased', aureonPurchased);
-    await prefs.setInt('aureon_ads_remaining', aureonAdsRemaining);
+    await prefs.setInt(StorageKeys.aureonQueries, aureonQueries);
+    await prefs.setInt(StorageKeys.aureonAd, aureonAd);
+    await prefs.setInt(StorageKeys.aureonPurchased, aureonPurchased);
+    await prefs.setInt(StorageKeys.aureonAdsRemaining, aureonAdsRemaining);
   }
 }
 
@@ -230,16 +231,16 @@ class UserProfile {
 
   void loadFromPrefs(SharedPreferences prefs) {
     queries.loadFromPrefs(prefs);
-    subscriptionPlan = prefs.getString('subscription_plan') ?? 'none';
-    isSubscribed = prefs.getBool('is_subscribed') ?? false;
-    hasActivePass = prefs.getBool('has_active_pass') ?? isSubscribed;
-    passStatus = prefs.getString('pass_status') ?? 'none';
-    passPlan = prefs.getString('pass_plan') ?? 'none';
-    passDaysRemaining = prefs.getInt('pass_days_remaining') ?? 0;
-    hasUsedFreeTrial = prefs.getBool('has_used_free_trial') ?? false;
-    hasDonatedIosLaunch = prefs.getBool('has_donated_ios_launch') ?? false;
-    userId = prefs.getString('user_id');
-    userEmail = prefs.getString('user_email');
+    subscriptionPlan = prefs.getString(StorageKeys.subscriptionPlan) ?? 'none';
+    isSubscribed = prefs.getBool(StorageKeys.isSubscribed) ?? false;
+    hasActivePass = prefs.getBool(StorageKeys.hasActivePass) ?? isSubscribed;
+    passStatus = prefs.getString(StorageKeys.passStatus) ?? 'none';
+    passPlan = prefs.getString(StorageKeys.passPlan) ?? 'none';
+    passDaysRemaining = prefs.getInt(StorageKeys.passDaysRemaining) ?? 0;
+    hasUsedFreeTrial = prefs.getBool(StorageKeys.hasUsedFreeTrial) ?? false;
+    hasDonatedIosLaunch = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
+    userId = prefs.getString(StorageKeys.userId);
+    userEmail = prefs.getString(StorageKeys.userEmail);
   }
 
   Future<void> updateFromMeResponse(
@@ -251,10 +252,10 @@ class UserProfile {
     userEmail = data['email']?.toString();
     userPhotoUrl = data['profile_pic']?.toString();
     if (userId != null && userId!.isNotEmpty) {
-      await prefs.setString('user_id', userId!);
+      await prefs.setString(StorageKeys.userId, userId!);
     }
     if (userEmail != null) {
-      await prefs.setString('user_email', userEmail!);
+      await prefs.setString(StorageKeys.userEmail, userEmail!);
     }
 
     referralCode = data['referral_code']?.toString();
@@ -267,7 +268,7 @@ class UserProfile {
 
     if (data['subscription_plan'] is String) {
       subscriptionPlan = data['subscription_plan'] as String;
-      await prefs.setString('subscription_plan', subscriptionPlan);
+      await prefs.setString(StorageKeys.subscriptionPlan, subscriptionPlan);
     }
     isSubscribed = data['is_premium'] == true || data['is_subscribed'] == true || data['has_active_pass'] == true;
     hasActivePass = data['has_active_pass'] == true || isSubscribed;
@@ -277,13 +278,13 @@ class UserProfile {
     hasUsedFreeTrial = data['has_used_free_trial'] == true;
     hasDonatedIosLaunch = data['has_donated_ios_launch'] == true || hasDonatedIosLaunch;
 
-    await prefs.setBool('is_subscribed', isSubscribed);
-    await prefs.setBool('has_active_pass', hasActivePass);
-    await prefs.setString('pass_status', passStatus);
-    await prefs.setString('pass_plan', passPlan);
-    await prefs.setInt('pass_days_remaining', passDaysRemaining);
-    await prefs.setBool('has_used_free_trial', hasUsedFreeTrial);
-    await prefs.setBool('has_donated_ios_launch', hasDonatedIosLaunch);
+    await prefs.setBool(StorageKeys.isSubscribed, isSubscribed);
+    await prefs.setBool(StorageKeys.hasActivePass, hasActivePass);
+    await prefs.setString(StorageKeys.passStatus, passStatus);
+    await prefs.setString(StorageKeys.passPlan, passPlan);
+    await prefs.setInt(StorageKeys.passDaysRemaining, passDaysRemaining);
+    await prefs.setBool(StorageKeys.hasUsedFreeTrial, hasUsedFreeTrial);
+    await prefs.setBool(StorageKeys.hasDonatedIosLaunch, hasDonatedIosLaunch);
     await queries.saveToPrefs(prefs);
   }
 }
