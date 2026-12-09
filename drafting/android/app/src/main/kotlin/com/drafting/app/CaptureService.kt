@@ -57,6 +57,7 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -111,10 +112,16 @@ class CaptureService : Service() {
     private var hasCapturedInCurrentMatch: Boolean = false
     private var lockedMatchRole: String? = null
 
+    // Control de concurrencia para evitar múltiples análisis simultáneos y reinicios de voz
+    private val analysisRequestSeq = AtomicLong(0L)
+    @Volatile
+    private var isAnalyzingDraft = false
+
     // Variables de Narrador Táctico (TTS local + WaveNet MediaPlayer para Aureon 1.0)
     private var tts: TextToSpeech? = null
     private var isTtsInitialized = false
     private var isTtsSpeaking = false
+    private var pendingTtsAfterInit = false
     private var lastRecommendationText: String? = null
     private var lastVoiceScriptText: String? = null
     private var lastWaveNetAudioBase64: String? = null
@@ -565,6 +572,8 @@ class CaptureService : Service() {
      * y esté 100% fresco para otra partida.
      */
     private fun resetDraftMemoryAndUI(showToastMsg: Boolean = true) {
+        analysisRequestSeq.incrementAndGet()
+        isAnalyzingDraft = false
         stopTts()
         enableOverlayKeyboardFocus(false)
         lastCapturedBase64 = null
@@ -589,12 +598,38 @@ class CaptureService : Service() {
         }
     }
 
+    /**
+     * Obtiene las dimensiones físicas reales de la pantalla (incluyendo notch/cutout y barras
+     * ocultas en modo juego), evitando desfases en Xiaomi/Samsung/Motorola donde
+     * Service.resources.displayMetrics queda congelado o recortado al rotar a horizontal.
+     */
+    private fun getRealDisplayDimensions(): Triple<Int, Int, Int> {
+        val density = resources.displayMetrics.densityDpi
+        return try {
+            val wm = getSystemService(WINDOW_SERVICE) as? WindowManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
+                val bounds = wm.maximumWindowMetrics.bounds
+                val w = bounds.width()
+                val h = bounds.height()
+                if (w > 0 && h > 0) return Triple(w, h, density)
+            }
+            if (wm != null) {
+                val dm = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION")
+                wm.defaultDisplay?.getRealMetrics(dm)
+                if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+                    return Triple(dm.widthPixels, dm.heightPixels, dm.densityDpi.takeIf { it > 0 } ?: density)
+                }
+            }
+            Triple(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels, density)
+        } catch (_: Throwable) {
+            Triple(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels, density)
+        }
+    }
+
     private fun setupVirtualDisplay() {
         try {
-            val metrics = resources.displayMetrics
-            val density = metrics.densityDpi
-            val width = metrics.widthPixels
-            val height = metrics.heightPixels
+            val (width, height, density) = getRealDisplayDimensions()
             captureWidth = width
             captureHeight = height
 
@@ -623,15 +658,13 @@ class CaptureService : Service() {
      */
     private fun syncVirtualDisplayOrientationIfNeeded(): Boolean {
         val vd = virtualDisplay ?: return false
-        val metrics = resources.displayMetrics
-        val newW = metrics.widthPixels
-        val newH = metrics.heightPixels
+        val (newW, newH, density) = getRealDisplayDimensions()
         if (newW <= 0 || newH <= 0 || (newW == captureWidth && newH == captureHeight)) {
             return false
         }
         return try {
             val newReader = ImageReader.newInstance(newW, newH, PixelFormat.RGBA_8888, 2)
-            vd.resize(newW, newH, metrics.densityDpi)
+            vd.resize(newW, newH, density)
             vd.surface = newReader.surface
             val oldReader = imageReader
             imageReader = newReader
@@ -905,6 +938,10 @@ class CaptureService : Service() {
 
         // 1ra Consulta: Toma captura, guarda contexto y reemplaza el botón de captura por el de Reconsultar
         btnCaptureGeneral?.setOnClickListener {
+            if (isAnalyzingDraft) {
+                showToast(overlayTr("analyzing_toast"))
+                return@setOnClickListener
+            }
             stopTts()
             enableOverlayKeyboardFocus(false)
             seenChampionsInDraft.clear()
@@ -968,6 +1005,10 @@ class CaptureService : Service() {
 
         // Botón de Reconsultar (Punto 1.2 y 1.6): NO toma otra captura, usa los datos que dejó la primera imagen
         btnRefreshDraft?.setOnClickListener {
+            if (isAnalyzingDraft) {
+                showToast(overlayTr("reconsulting"))
+                return@setOnClickListener
+            }
             stopTts()
             enableOverlayKeyboardFocus(false)
             if (!lastDraftContext.isNullOrBlank()) {
@@ -1538,7 +1579,10 @@ class CaptureService : Service() {
         excludeChampions: String = "",
         capturedBitmap: Bitmap? = null
     ) {
+        val reqId = analysisRequestSeq.incrementAndGet()
+        isAnalyzingDraft = true
         thread {
+            try {
             val prefs = getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE)
             val currentLang = getCurrentLang()
             val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -1572,8 +1616,13 @@ class CaptureService : Service() {
                             mySlot = localVision.mySlot,
                             exclude = excl,
                             lang = currentLang,
-                            onCompactDisplayReady = { compact -> updateStreamingResultOnUI(compact) }
+                            onCompactDisplayReady = { compact ->
+                                if (reqId == analysisRequestSeq.get()) {
+                                    updateStreamingResultOnUI(compact)
+                                }
+                            }
                         )
+                        if (reqId != analysisRequestSeq.get()) return@thread
                         android.util.Log.i(
                             "CaptureService",
                             "100% OFFLINE (vision=${localVision.latencyMs}ms, llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode})"
@@ -1583,7 +1632,7 @@ class CaptureService : Service() {
                         lastDraftContext = localRes.draftContext
                         extractChampionsFromRec(localRes.compactDisplayText)
                         hasCapturedInCurrentMatch = true
-                        showResultOnUI(localRes.compactDisplayText, autoSpeak = true)
+                        showResultOnUI(localRes.compactDisplayText, autoSpeak = true, expectedReqId = reqId)
                         return@thread
                     }
                 }
@@ -1602,7 +1651,7 @@ class CaptureService : Service() {
                 ?: prefs.getString("base_url", null)?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
                 ?: BuildConfig.BASE_URL.trimEnd('/'))
             if (base.isEmpty()) {
-                showResultOnUI("Error: BASE_URL not configured.", autoSpeak = false)
+                showResultOnUI("Error: BASE_URL not configured.", autoSpeak = false, expectedReqId = reqId)
                 return@thread
             }
             val currentToken = sessionToken?.takeIf { it.isNotEmpty() }
@@ -1672,8 +1721,13 @@ class CaptureService : Service() {
                         mySlot = mySlot,
                         exclude = excl,
                         lang = currentLang,
-                        onCompactDisplayReady = { compact -> updateStreamingResultOnUI(compact) }
+                        onCompactDisplayReady = { compact ->
+                            if (reqId == analysisRequestSeq.get()) {
+                                updateStreamingResultOnUI(compact)
+                            }
+                        }
                     )
+                    if (reqId != analysisRequestSeq.get()) return@thread
                     android.util.Log.i(
                         "CaptureService",
                         "HÍBRIDO LOCAL (llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode}, slot=$mySlot)"
@@ -1683,9 +1737,9 @@ class CaptureService : Service() {
                     lastDraftContext = localRes.draftContext
                     extractChampionsFromRec(localRes.compactDisplayText)
                     hasCapturedInCurrentMatch = true
-                    showResultOnUI(localRes.compactDisplayText, autoSpeak = true)
+                    showResultOnUI(localRes.compactDisplayText, autoSpeak = true, expectedReqId = reqId)
                 } else if (code == 401) {
-                    showResultOnUI(overlayTr("err_401"), autoSpeak = false)
+                    showResultOnUI(overlayTr("err_401"), autoSpeak = false, expectedReqId = reqId)
                     sendResultToActivity("error", 401, overlayTr("err_401"))
                 } else {
                     val errBody = try {
@@ -1695,17 +1749,24 @@ class CaptureService : Service() {
                     }
                     android.util.Log.e("CaptureService", "extract-vision HTTP $code: $errBody")
                     val shortErr = if (errBody.isNotEmpty()) ": ${errBody.take(120)}" else ""
-                    showResultOnUI("Error visión ($code)$shortErr", autoSpeak = false)
+                    showResultOnUI("Error visión ($code)$shortErr", autoSpeak = false, expectedReqId = reqId)
                 }
             } catch (e: Exception) {
-                showResultOnUI("Error modo local: ${e.message ?: e.javaClass.simpleName}", autoSpeak = false)
+                showResultOnUI("Error modo local: ${e.message ?: e.javaClass.simpleName}", autoSpeak = false, expectedReqId = reqId)
             } finally {
                 conn?.disconnect()
+            }
+            } finally {
+                if (reqId == analysisRequestSeq.get()) {
+                    isAnalyzingDraft = false
+                }
             }
         }
     }
 
     private fun runLocalOfflineReconsult(draftContext: String, excludeChampions: String) {
+        val reqId = analysisRequestSeq.incrementAndGet()
+        isAnalyzingDraft = true
         thread {
             try {
                 val ctxJson = JSONObject(draftContext)
@@ -1730,16 +1791,25 @@ class CaptureService : Service() {
                     mySlot = mySlot,
                     exclude = excl,
                     lang = getCurrentLang(),
-                    onCompactDisplayReady = { compact -> updateStreamingResultOnUI(compact) }
+                    onCompactDisplayReady = { compact ->
+                        if (reqId == analysisRequestSeq.get()) {
+                            updateStreamingResultOnUI(compact)
+                        }
+                    }
                 )
+                if (reqId != analysisRequestSeq.get()) return@thread
                 lastVoiceScriptText = localRes.voiceScript
                 lastWaveNetAudioBase64 = null
                 lastDraftContext = localRes.draftContext
                 extractChampionsFromRec(localRes.compactDisplayText)
                 hasCapturedInCurrentMatch = true
-                showResultOnUI(localRes.compactDisplayText, autoSpeak = true)
+                showResultOnUI(localRes.compactDisplayText, autoSpeak = true, expectedReqId = reqId)
             } catch (e: Exception) {
-                showResultOnUI("Error reconsulta local: ${e.message}", autoSpeak = false)
+                showResultOnUI("Error reconsulta local: ${e.message}", autoSpeak = false, expectedReqId = reqId)
+            } finally {
+                if (reqId == analysisRequestSeq.get()) {
+                    isAnalyzingDraft = false
+                }
             }
         }
     }
@@ -1955,8 +2025,9 @@ class CaptureService : Service() {
         }
     }
 
-    private fun showResultOnUI(text: String, autoSpeak: Boolean = true) {
+    private fun showResultOnUI(text: String, autoSpeak: Boolean = true, expectedReqId: Long? = null) {
         Handler(Looper.getMainLooper()).post {
+            if (expectedReqId != null && expectedReqId != analysisRequestSeq.get()) return@post
             if (!::floatingView.isInitialized) return@post
             val cleanText = text.replace("**", "").replace("###", "").replace("##", "").trim()
             lastRecommendationText = cleanText
@@ -2204,6 +2275,7 @@ class CaptureService : Service() {
                             Handler(Looper.getMainLooper()).post {
                                 isTtsSpeaking = false
                                 updateTtsButtonState(false)
+                                abandonTtsAudioFocus()
                             }
                         }
 
@@ -2212,11 +2284,13 @@ class CaptureService : Service() {
                             Handler(Looper.getMainLooper()).post {
                                 isTtsSpeaking = false
                                 updateTtsButtonState(false)
+                                abandonTtsAudioFocus()
                             }
                         }
                     })
-                    // Si ya había texto listo para reproducir al terminar de inicializar, reproducirlo
-                    if (!lastRecommendationText.isNullOrBlank() && hasCapturedInCurrentMatch) {
+                    // Solo reproducir si había una reproducción explícitamente pendiente al esperar initTts()
+                    if (pendingTtsAfterInit && !lastRecommendationText.isNullOrBlank() && hasCapturedInCurrentMatch) {
+                        pendingTtsAfterInit = false
                         Handler(Looper.getMainLooper()).post {
                             playTts()
                         }
@@ -2226,6 +2300,26 @@ class CaptureService : Service() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    private fun requestTtsAudioFocus() {
+        try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                null,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+            )
+        } catch (_: Exception) {}
+    }
+
+    private fun abandonTtsAudioFocus() {
+        try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(null)
+        } catch (_: Exception) {}
     }
 
     private fun applyTtsLanguage() {
@@ -2263,6 +2357,7 @@ class CaptureService : Service() {
     }
 
     private fun stopTts() {
+        pendingTtsAfterInit = false
         try {
             tts?.stop()
         } catch (_: Exception) {}
@@ -2275,6 +2370,7 @@ class CaptureService : Service() {
         } catch (_: Exception) {}
         waveNetPlayer = null
         isTtsSpeaking = false
+        abandonTtsAudioFocus()
         updateTtsButtonState(false)
     }
 
@@ -2353,6 +2449,7 @@ class CaptureService : Service() {
 
         // Prioridad 2: Voz neuronal humana 100% local (Piper/VITS vía Sherpa-ONNX si está instalada)
         if (LocalVoiceEngine.isReady(applicationContext)) {
+            requestTtsAudioFocus()
             val started = LocalVoiceEngine.speak(
                 context = applicationContext,
                 text = speechText,
@@ -2362,18 +2459,22 @@ class CaptureService : Service() {
                 },
                 onComplete = {
                     isTtsSpeaking = false
+                    abandonTtsAudioFocus()
                     updateTtsButtonState(false)
                 }
             )
             if (started) return
+            abandonTtsAudioFocus()
         }
 
         if (!isTtsInitialized || tts == null) {
+            pendingTtsAfterInit = true
             initTts()
             return
         }
 
         applyTtsLanguage()
+        requestTtsAudioFocus()
 
         val params = android.os.Bundle()
         params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "drafting_callout")

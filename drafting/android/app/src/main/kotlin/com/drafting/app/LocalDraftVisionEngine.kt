@@ -3,6 +3,7 @@ package com.drafting.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
@@ -156,6 +157,94 @@ object LocalDraftVisionEngine {
         return r >= 165 && g >= 125 && b <= 115 && (r - b) >= 58 && (g - b) >= 28
     }
 
+    private fun isAllyBluePixel(px: Int): Boolean {
+        val r = Color.red(px)
+        val g = Color.green(px)
+        val b = Color.blue(px)
+        return b >= 125 && g >= 75 && (b - r) >= 42 && (g - r) >= 12
+    }
+
+    private fun isEnemyRedPixel(px: Int): Boolean {
+        val r = Color.red(px)
+        val g = Color.green(px)
+        val b = Color.blue(px)
+        return r >= 125 && (r - b) >= 48 && (r - g) >= 34 && g <= 115
+    }
+
+    /**
+     * Verifica la orientación real del draft usando los colores fijos de Wild Rift:
+     *  - Lado del usuario (aliados) = AZUL (siempre a la izquierda en orientación normal)
+     *  - Lado rival (enemigos) = ROJO (siempre a la derecha en orientación normal)
+     *
+     * En ciertos teléfonos/marcas, MediaProjection en horizontal invertido (270°) puede entregar
+     * el frame rotado 180°, dejando la columna ROJA a la izquierda y la AZUL a la derecha.
+     * Si detecta esa inversión con margen claro, devuelve un Bitmap rotado 180° para normalizarlo.
+     */
+    private fun ensureNormalDraftOrientation(src: Bitmap): Pair<Bitmap, Boolean> {
+        val w = src.width
+        val h = src.height
+        if (w < 320 || h < 160) return src to false
+
+        val topY = (h * 0.12f).toInt().coerceIn(0, h - 1)
+        val botY = (h * 0.84f).toInt().coerceIn(topY + 1, h)
+        val leftX0 = (w * 0.02f).toInt().coerceIn(0, w - 1)
+        val leftX1 = (w * 0.17f).toInt().coerceIn(leftX0 + 1, w)
+        val rightX0 = (w * 0.83f).toInt().coerceIn(0, w - 1)
+        val rightX1 = (w * 0.98f).toInt().coerceIn(rightX0 + 1, w)
+
+        val stepX = (w / 240).coerceAtLeast(3)
+        val stepY = (h / 120).coerceAtLeast(3)
+
+        var leftBlue = 0
+        var leftRed = 0
+        var rightBlue = 0
+        var rightRed = 0
+
+        var y = topY
+        while (y < botY) {
+            var x = leftX0
+            while (x < leftX1) {
+                val px = src.getPixel(x, y)
+                if (isAllyBluePixel(px)) leftBlue++
+                else if (isEnemyRedPixel(px)) leftRed++
+                x += stepX
+            }
+            x = rightX0
+            while (x < rightX1) {
+                val px = src.getPixel(x, y)
+                if (isAllyBluePixel(px)) rightBlue++
+                else if (isEnemyRedPixel(px)) rightRed++
+                x += stepX
+            }
+            y += stepY
+        }
+
+        val normalScore = leftBlue + rightRed
+        val invertedScore = leftRed + rightBlue
+        val isInverted = invertedScore >= 40 &&
+            leftRed > (leftBlue * 1.25).toInt() &&
+            rightBlue > (rightRed * 1.25).toInt() &&
+            invertedScore > (normalScore * 1.35).toInt()
+
+        if (!isInverted) {
+            return src to false
+        }
+
+        return try {
+            val matrix = Matrix().apply { postRotate(180f) }
+            val rotated = Bitmap.createBitmap(src, 0, 0, w, h, matrix, true)
+            Log.w(
+                TAG,
+                "Captura invertida 180° detectada por color Azul/Rojo " +
+                    "(L: B=$leftBlue/R=$leftRed, R: B=$rightBlue/R=$rightRed) -> rotada automáticamente"
+            )
+            rotated to true
+        } catch (e: Throwable) {
+            Log.w(TAG, "No se pudo rotar captura invertida: ${e.message}")
+            src to false
+        }
+    }
+
     /**
      * Detecta qué slot (1..5) en la columna izquierda pertenece al jugador local.
      *
@@ -205,13 +294,22 @@ object LocalDraftVisionEngine {
 
         var bestSlot = 0
         var bestScore = 0
+        var secondScore = 0
         for (i in 0 until 5) {
-            if (slotScores[i] > bestScore) {
-                bestScore = slotScores[i]
+            val s = slotScores[i]
+            if (s > bestScore) {
+                secondScore = bestScore
+                bestScore = s
                 bestSlot = i + 1
+            } else if (s > secondScore) {
+                secondScore = s
             }
         }
-        return if (bestScore >= 15) bestSlot else 0
+        return if (bestScore >= 18 && bestScore >= (secondScore * 1.25).toInt().coerceAtLeast(secondScore + 6)) {
+            bestSlot
+        } else {
+            0
+        }
     }
 
     /**
@@ -337,14 +435,42 @@ object LocalDraftVisionEngine {
         rememberedRole: String? = null
     ): LocalVisionResult {
         val t0 = System.nanoTime()
+        var workingBitmap: Bitmap = bitmap
+        var ownsWorkingBitmap = false
         return try {
             DraftMathEngine.ensureLoaded(context)
-            val w = bitmap.width
-            val h = bitmap.height
-            val inputImage = InputImage.fromBitmap(bitmap, 0)
+            // Si la captura llegó en vertical (height > width), no es un draft horizontal válido de Wild Rift:
+            // evitar leer coordenadas desplazadas y delegar al fallback seguro.
+            if (bitmap.height > bitmap.width) {
+                val latencyMs = (System.nanoTime() - t0) / 1_000_000L
+                Log.w(TAG, "Captura en vertical (${bitmap.width}x${bitmap.height}), omitiendo visión local")
+                return LocalVisionResult(
+                    isConfident = false,
+                    needsBanVision = true,
+                    role = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) }
+                        ?: fallbackRole.takeIf { it != "Auto" } ?: "Mid",
+                    roleConfirmed = false,
+                    roleSource = "portrait_fallback",
+                    mySlot = 0,
+                    draftPhase = "",
+                    myPick = "",
+                    allies = emptyList(),
+                    enemies = emptyList(),
+                    latencyMs = latencyMs
+                )
+            }
+
+            // Auto-corrección de orientación 180° usando Azul (aliados) vs Rojo (enemigos)
+            val (orientedBitmap, wasRotated) = ensureNormalDraftOrientation(bitmap)
+            workingBitmap = orientedBitmap
+            ownsWorkingBitmap = wasRotated && orientedBitmap !== bitmap
+
+            val w = workingBitmap.width
+            val h = workingBitmap.height
+            val inputImage = InputImage.fromBitmap(workingBitmap, 0)
             val visionText = Tasks.await(recognizer.process(inputImage), 2500, TimeUnit.MILLISECONDS)
 
-            val goldSlotFromPixels = detectGoldSlot(bitmap)
+            val goldSlotFromPixels = detectGoldSlot(workingBitmap)
             var confirmButtonVisible = false
 
             val leftSlotChamps = mutableMapOf<Int, String>()
@@ -362,7 +488,7 @@ object LocalDraftVisionEngine {
                     val normLine = normalizeToken(raw)
 
                     // Detectar botón CONFIRMAR / FIJAR PRESELECCIÓN / CONFIRM / LOCK IN
-                    if (cy > h * 0.76f && cx > w * 0.30f) {
+                    if (cy > h * 0.72f && cx > w * 0.30f) {
                         if (normLine.contains("confirm") ||
                             normLine.contains("bloquear") ||
                             normLine.contains("fijar") ||
@@ -380,7 +506,7 @@ object LocalDraftVisionEngine {
                     if (cx < w * 0.30f && cy > h * 0.11f && cy < h * 0.85f) {
                         val slot = slotIndexForY(cy, h)
                         if (slot in 1..5) {
-                            val goldInLine = countGoldPixelsInBox(bitmap, box)
+                            val goldInLine = countGoldPixelsInBox(workingBitmap, box)
                             if (goldInLine >= 3) {
                                 leftSlotGoldText[slot] += goldInLine
                             }
@@ -424,7 +550,7 @@ object LocalDraftVisionEngine {
             // Visión Neuronal WR-VisionNet (ONNX 144 clases, 1 solo batch para 10 bans + 10 picks/hovers):
             // Rellena automáticamente cualquier slot sin texto (hovers como Lux, Akali, Pyke, K'Sante, Swain)
             // y obtiene los 10 bans con >94% de precisión.
-            val neuralScan = LocalBanVisionEngine.scanDraft(context, bitmap)
+            val neuralScan = LocalBanVisionEngine.scanDraft(context, workingBitmap)
             for (s in 1..5) {
                 if (!leftSlotChamps.containsKey(s)) {
                     neuralScan.leftPicks[s]?.let { leftSlotChamps[s] = it }
@@ -465,7 +591,7 @@ object LocalDraftVisionEngine {
             val cleanRemembered = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) }
                 ?.let { DraftMathEngine.normalizeRole(it) }
             val filterTabRole = if (roleFromMySlot == null && deducedByElimination == null && cleanRemembered == null) {
-                detectHighlightedFilterRole(bitmap)
+                detectHighlightedFilterRole(workingBitmap)
             } else {
                 null
             }
@@ -480,21 +606,25 @@ object LocalDraftVisionEngine {
                 else -> Triple("Mid", false, "default")
             }
 
-            // Si el usuario aún ve el botón CONFIRMAR/FIJAR, su campeón en su slot es solo un hover (no lockeado)
-            val myPick = if (!confirmButtonVisible && mySlot in 1..5) {
+            val enemies = rightSlotChamps
+                .toSortedMap()
+                .values
+                .distinct()
+
+            // Si el usuario aún ve el botón CONFIRMAR/FIJAR, su campeón en su slot es solo un hover (no lockeado).
+            // Nunca asignar como myPick un campeón que ya figure en el equipo enemigo (columna roja).
+            val rawMyPick = if (!confirmButtonVisible && mySlot in 1..5) {
                 leftSlotChamps[mySlot] ?: ""
             } else {
                 ""
             }
+            val myPick = if (rawMyPick.isNotEmpty() && rawMyPick !in enemies) rawMyPick else ""
 
             val allies = leftSlotChamps
                 .filterKeys { it != mySlot }
                 .toSortedMap()
                 .values
-                .distinct()
-            val enemies = rightSlotChamps
-                .toSortedMap()
-                .values
+                .filter { it !in enemies }
                 .distinct()
 
             val draftPhase = when {
@@ -516,10 +646,10 @@ object LocalDraftVisionEngine {
 
             Log.i(
                 TAG,
-                "Visión 100% local (${latencyMs}ms) | confident=$hasEnoughContext | role=$finalRole ($roleSource) | " +
-                    "slot=$mySlot (ocrGold=$goldTextSlot:$bestGoldText, pxGold=$goldSlotFromPixels) | " +
+                "Visión 100% local (${latencyMs}ms) | rotated180=$wasRotated | confident=$hasEnoughContext | " +
+                    "role=$finalRole ($roleSource) | slot=$mySlot (ocrGold=$goldTextSlot:$bestGoldText, pxGold=$goldSlotFromPixels) | " +
                     "slotRoles=$leftSlotRoles | phase=$draftPhase | confirm=$confirmButtonVisible | " +
-                    "bans=$bans | allies=$allies | enemies=$enemies"
+                    "myPick=$myPick | bans=$bans | allies=$allies | enemies=$enemies"
             )
 
             LocalVisionResult(
@@ -553,6 +683,12 @@ object LocalDraftVisionEngine {
                 enemies = emptyList(),
                 latencyMs = latencyMs
             )
+        } finally {
+            if (ownsWorkingBitmap && !workingBitmap.isRecycled) {
+                try {
+                    workingBitmap.recycle()
+                } catch (_: Exception) {}
+            }
         }
     }
 }
