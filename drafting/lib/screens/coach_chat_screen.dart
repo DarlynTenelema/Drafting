@@ -39,6 +39,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   final List<_CoachMessage> _messages = [];
 
   StreamSubscription<Map<dynamic, dynamic>>? _eventSub;
+  Timer? _typewriterTimer;
 
   bool _modelDownloaded = false;
   bool _modelDownloading = false;
@@ -61,6 +62,14 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     _loadPlayerProfileMemory();
     _refreshModelStatus();
     _listenNativeEvents();
+    LanguageService.instance.languageNotifier.addListener(_onLanguageChanged);
+  }
+
+  void _onLanguageChanged() {
+    // Espera breve para que NativeService.setNativeLanguage persista en drafting_prefs
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (mounted) _refreshModelStatus();
+    });
   }
 
   Future<void> _loadPlayerProfileMemory() async {
@@ -83,6 +92,8 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   @override
   void dispose() {
+    LanguageService.instance.languageNotifier.removeListener(_onLanguageChanged);
+    _typewriterTimer?.cancel();
     _eventSub?.cancel();
     _inputCtrl.dispose();
     _inputFocus.dispose();
@@ -204,21 +215,72 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           _downloadProgress = 0;
         });
         AppSnackBar.showError(context, msg);
-      } else if (status == 'COACH_STREAM_TOKEN' || status == 'COACH_STREAM_DONE') {
-        final reqId = event['requestId']?.toString() ?? '';
-        if (reqId.isNotEmpty && reqId == _activeRequestId) {
-          final partial = event['message']?.toString() ?? '';
-          final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
-          if (idx >= 0 && partial.isNotEmpty) {
-            setState(() {
-              _messages[idx].text = partial;
-              if (status == 'COACH_STREAM_DONE') {
-                _messages[idx].isStreaming = false;
-              }
-            });
-            _scrollToBottom();
+      }
+      // Ignoramos COACH_STREAM_TOKEN parciales para evitar texto trabado;
+      // mostramos "pensando..." y animamos la respuesta fluida al estar completa.
+    });
+  }
+
+  void _animateSmoothReveal(String msgId, String fullText, {bool unlockSending = true}) {
+    _typewriterTimer?.cancel();
+    final clean = fullText.trim();
+    if (clean.isEmpty) {
+      if (mounted) {
+        setState(() {
+          final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == msgId);
+          if (idx >= 0) _messages[idx].isStreaming = false;
+          if (unlockSending) {
+            _isSending = false;
+            _activeRequestId = null;
+          }
+        });
+      }
+      return;
+    }
+
+    int cursor = 0;
+    int tick = 0;
+    // Ritmo fluido adaptado a respuestas largas de Aureon V3 (sin tirones ni demoras extra)
+    final step = clean.length > 900 ? 8 : (clean.length > 420 ? 5 : (clean.length > 220 ? 3 : 2));
+
+    _typewriterTimer = Timer.periodic(const Duration(milliseconds: 18), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      cursor = (cursor + step).clamp(0, clean.length);
+      final done = cursor >= clean.length;
+      final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == msgId);
+      if (idx < 0) {
+        timer.cancel();
+        if (unlockSending) {
+          setState(() {
+            _isSending = false;
+            _activeRequestId = null;
+          });
+        }
+        return;
+      }
+
+      setState(() {
+        _messages[idx].text = clean.substring(0, cursor);
+        if (done) {
+          _messages[idx].isStreaming = false;
+          if (unlockSending) {
+            _isSending = false;
+            _activeRequestId = null;
           }
         }
+      });
+
+      tick++;
+      if (done || tick % 4 == 0) {
+        _scrollToBottom();
+      }
+
+      if (done) {
+        timer.cancel();
+        _saveHistory();
       }
     });
   }
@@ -389,13 +451,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     _inputFocus.requestFocus();
   }
 
-  void _prefillInput(String text) {
-    HapticFeedback.selectionClick();
-    _inputCtrl.text = text;
-    _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: text.length));
-    _inputFocus.requestFocus();
-  }
-
   String? _buildCombinedScreenshotJson(List<_AttachedScreenshot> atts) {
     if (atts.isEmpty) return null;
     if (atts.length == 1) return atts.first.structuredJson;
@@ -499,19 +554,9 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
         language: _langCode,
         requestId: reqId,
       );
-      if (!mounted) return;
+      if (!mounted || _activeRequestId != reqId) return;
       final finalText = res['text']?.toString() ?? '';
-      final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
-      setState(() {
-        if (idx >= 0) {
-          _messages[idx].text = finalText;
-          _messages[idx].isStreaming = false;
-        }
-        _isSending = false;
-        _activeRequestId = null;
-      });
-      _saveHistory();
-      _scrollToBottom();
+      _animateSmoothReveal(reqId, finalText, unlockSending: true);
     } catch (e) {
       if (!mounted) return;
       final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
@@ -563,51 +608,64 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     }
   }
 
+  void _showAureonGuideInChat() {
+    HapticFeedback.lightImpact();
+    final nowId = DateTime.now().millisecondsSinceEpoch.toString();
+    final question = _tr(
+      'Aprende a usar "Aureon"',
+      'Learn how to use "Aureon"',
+      'Aprenda a usar o "Aureon"',
+      'Apprendre à utiliser "Aureon"',
+    );
+    final answer = _tr(
+      '¡Hola! Así puedes aprovechar a Aureon al máximo en 4 pasos:\n\n'
+      '1. Toca el botón circular (+) Entrenar arriba a la derecha.\n'
+      '2. Sube capturas de tus estadísticas de Wild Rift en cualquiera de los 10 espacios libres, sin importar el orden (puede ser tu perfil general, campeones masterizados, historial de partidas, objetos, daño o runas).\n'
+      '3. Pulsa "Analizar y guardar perfil": el sistema leerá tus fotos automáticamente y guardará tu perfil real (rango, rol fuerte, campeones que dominas, fortalezas y debilidades).\n'
+      '4. Regresa aquí y pregúntame lo que quieras de forma ilimitada: con qué campeón subir más rápido, qué estás fallando en tus partidas, cómo mejorar tus builds o cómo corregir rachas de derrotas.\n\n'
+      'Tip: cada espacio se puede actualizar cada 7 días para que tu perfil siempre esté al día.',
+      'Hi! Here is how to get the most out of Aureon in 4 steps:\n\n'
+      '1. Tap the circular (+) Entrenar button at the top right.\n'
+      '2. Upload any Wild Rift stat screenshots into any of the 10 open slots in any order (profile, mastered champions, match history, items, damage, or runes).\n'
+      '3. Tap "Analyze & save profile": the system automatically reads your images and saves your real player profile.\n'
+      '4. Come back here and chat with me unlimitedly about how to climb faster, fix mistakes, and optimize your champion pool.\n\n'
+      'Tip: each slot refreshes every 7 days so you can keep your profile up to date.',
+      'Oi! Veja como aproveitar o Aureon ao máximo em 4 passos:\n\n'
+      '1. Toque no botão circular (+) Entrenar no canto superior direito.\n'
+      '2. Envie prints das suas estatísticas do Wild Rift em qualquer um dos 10 espaços livres, sem ordem obrigatória.\n'
+      '3. Toque em "Analisar e salvar perfil" para o sistema aprender como você joga.\n'
+      '4. Volte aqui e converse comigo de forma ilimitada sobre como subir de elo, melhorar builds e corrigir erros.\n\n'
+      'Dica: cada espaço pode ser atualizado a cada 7 dias.',
+      'Salut ! Voici comment profiter au maximum d\'Aureon en 4 étapes :\n\n'
+      '1. Appuie sur le bouton circulaire (+) Entrenar en haut à droite.\n'
+      '2. Envoie tes captures de stats Wild Rift dans n\'importe lequel des 10 emplacements libres, sans ordre imposé.\n'
+      '3. Appuie sur "Analyser et enregistrer" pour créer ton profil réel.\n'
+      '4. Reviens ici pour discuter avec moi sans limite sur tes champions, builds et axes de progression.\n\n'
+      'Astuce : chaque emplacement se renouvelle tous les 7 jours.',
+    );
+
+    setState(() {
+      _messages.add(_CoachMessage(id: 'u_$nowId', isUser: true, text: question));
+      _messages.add(_CoachMessage(id: 'a_$nowId', isUser: false, text: '', isStreaming: true));
+    });
+    _scrollToBottom();
+    _animateSmoothReveal('a_$nowId', answer, unlockSending: false);
+  }
+
   List<_TemplateItem> _buildTemplates() => [
         _TemplateItem(
-          emoji: '📸',
-          title: _tr('Analizar hasta 5 capturas de partida', 'Analyze up to 5 match screenshots', 'Analisar até 5 prints da partida', 'Analyser jusqu\'à 5 captures'),
-          subtitle: _tr('Objetos, datos, runas, gráfica de oro y progreso', 'Items, data, runes, gold graph, and progress', 'Itens, dados, runas, gráfico de ouro e progresso', 'Objets, stats, runes, graphique d\'or et progrès'),
-          openPhotoPicker: true,
-        ),
-        _TemplateItem(
-          emoji: '📊',
-          title: _tr('Revisar mi Champion Pool', 'Review my Champion Pool', 'Revisar minha Champion Pool', 'Analyser mon Champion Pool'),
-          subtitle: _tr('Sube tu pantalla de Campeones Masterizados', 'Upload your Mastered Champions screen', 'Envie sua tela de Campeões Masterizados', 'Envoie tes Champions Maîtrisés'),
-          openPhotoPicker: true,
-          prefillPrompt: _tr(
-            'Analiza mis campeones masterizados y dime con cuáles subir más rápido.',
-            'Analyze my mastered champions and tell me which ones to climb with.',
-            'Analisa meus campeões masterizados e me diz com quais subir mais rápido.',
-            'Analyse mes champions maîtrisés et dis-moi avec lesquels monter plus vite.',
+          emoji: '✨',
+          title: _tr(
+            'Aprende a usar "Aureon"',
+            'Learn how to use "Aureon"',
+            'Aprenda a usar o "Aureon"',
+            'Apprendre à utiliser "Aureon"',
           ),
-        ),
-        _TemplateItem(
-          emoji: '🛡️',
-          title: _tr('¿Cómo hacer counter a un campeón?', 'How to counter a champion?', 'Como dar counter em um campeão?', 'Comment counter un champion ?'),
-          subtitle: _tr('Escribe el campeón y línea que te cuesta', 'Type the champion & lane giving you trouble', 'Digite o campeão e a rota que te complica', 'Indique le champion et la lane'),
-          prefillPrompt: _tr('¿Quién le hace counter a ', 'Who counters ', 'Quem dá counter no ', 'Qui counter '),
-        ),
-        _TemplateItem(
-          emoji: '⚔️',
-          title: _tr('Build y Runas de Wild Rift', 'Wild Rift Build & Runes', 'Build e Runas de Wild Rift', 'Build et Runes Wild Rift'),
-          subtitle: _tr('Objetos reales y botas nivel 3 del parche', 'Real patch items & Tier 3 boots', 'Itens reais e botas nível 3 do patch', 'Vrais objets et bottes niveau 3'),
-          prefillPrompt: _tr(
-            '¿Qué build y runas de Wild Rift me recomiendas para ',
-            'What Wild Rift build and runes do you recommend for ',
-            'Qual build e runas de Wild Rift você recomenda para ',
-            'Quel build et quelles runes Wild Rift me conseilles-tu pour ',
-          ),
-        ),
-        _TemplateItem(
-          emoji: '💙',
-          title: _tr('Modo Anti-Tilt', 'Anti-Tilt Mode', 'Modo Anti-Tilt', 'Mode Anti-Tilt'),
-          subtitle: _tr('¿Racha de derrotas? Reseteamos la mente juntos', 'Losing streak? Let\'s reset together', 'Sequência de derrotas? Vamos respirar juntos', 'Série de défaites ? On décompresse ensemble'),
-          sendPrompt: _tr(
-            'Llevo varias derrotas seguidas en clasificatoria y estoy frustrado, ayúdame a resetear la mente.',
-            'I\'m on a losing streak in ranked and feeling tilted, help me reset my mindset.',
-            'Estou numa sequência de derrotas na ranqueada e frustrado, me ajuda a resetar a mente.',
-            'Je suis sur une série de défaites en classée et frustré, aide-moi à reset mon mental.',
+          subtitle: _tr(
+            'Descubre paso a paso cómo entrenarme con tus estadísticas y aprovecharme al máximo',
+            'Step-by-step guide to train me with your stats and get the best coaching',
+            'Passo a passo para me treinar com suas estatísticas e evoluir mais rápido',
+            'Guide étape par étape pour m\'entraîner avec tes statistiques',
           ),
         ),
       ];
@@ -696,38 +754,43 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           ),
           InkWell(
             onTap: _isSending ? null : _openProfileStatsScreen,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: _playerProfileMemory.isNotEmpty
-                    ? AppTheme.hextechEmerald.withValues(alpha: 0.16)
-                    : AppTheme.hextechGold.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _playerProfileMemory.isNotEmpty
-                      ? AppTheme.hextechEmerald.withValues(alpha: 0.55)
-                      : AppTheme.hextechGold.withValues(alpha: 0.55),
-                ),
-              ),
-              child: Row(
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.analytics_rounded,
-                    size: 15,
-                    color: _playerProfileMemory.isNotEmpty
-                        ? AppTheme.hextechEmerald
-                        : AppTheme.hextechGold,
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _playerProfileMemory.isNotEmpty
+                          ? AppTheme.hextechEmerald.withValues(alpha: 0.2)
+                          : AppTheme.hextechGold.withValues(alpha: 0.18),
+                      border: Border.all(
+                        color: _playerProfileMemory.isNotEmpty
+                            ? AppTheme.hextechEmerald
+                            : AppTheme.hextechGold,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 20,
+                      color: _playerProfileMemory.isNotEmpty
+                          ? AppTheme.hextechEmerald
+                          : AppTheme.hextechGold,
+                    ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(height: 2),
                   Text(
-                    'Mis Stats',
+                    'Entrenar',
                     style: TextStyle(
                       color: _playerProfileMemory.isNotEmpty
                           ? AppTheme.hextechEmerald
                           : AppTheme.hextechGold,
-                      fontSize: 11.5,
+                      fontSize: 9.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -879,15 +942,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               padding: const EdgeInsets.only(bottom: 9),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () {
-                  if (t.openPhotoPicker) {
-                    _showPhotoSourceSheet(prefillAfterPick: t.prefillPrompt);
-                  } else if (t.sendPrompt != null) {
-                    _sendMessage(t.sendPrompt);
-                  } else if (t.prefillPrompt != null) {
-                    _prefillInput(t.prefillPrompt!);
-                  }
-                },
+                onTap: _showAureonGuideInChat,
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1098,6 +1153,21 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           child: Text(
             heading,
             style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
+          ),
+        ));
+      } else if (line.trimLeft().startsWith('- ')) {
+        final bulletBody = line.trimLeft().substring(2);
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(left: 6, bottom: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '• ',
+                style: TextStyle(color: AppTheme.hextechCyan, fontSize: 15, fontWeight: FontWeight.w800, height: 1.55),
+              ),
+              Expanded(child: _buildInlineSpans(bulletBody)),
+            ],
           ),
         ));
       } else {

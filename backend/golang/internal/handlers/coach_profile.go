@@ -19,16 +19,16 @@ import (
 const coachSlotCooldown = 7 * 24 * time.Hour
 
 var validCoachSlots = map[string]string{
-	"general_stats":      "Estadísticas Generales y Radar",
-	"mastered_champions": "Campeones Masterizados y Niveles de Calle",
-	"match1_items":       "Partida 1 - Historial de Objetos y KDA",
-	"match1_data":        "Partida 1 - Datos de Daño y Participación",
-	"match2_items":       "Partida 2 - Historial de Objetos y KDA",
-	"match2_data":        "Partida 2 - Datos de Daño y Participación",
-	"special_runes":      "Estadísticas Especiales - Impacto de Runas",
-	"special_gold":       "Estadísticas Especiales - Gráfica de Oro",
-	"special_lane":       "Estadísticas Especiales - Progreso de Línea",
-	"extra_stats":        "Estadística Adicional / Libre",
+	"slot_1":  "Captura libre 1",
+	"slot_2":  "Captura libre 2",
+	"slot_3":  "Captura libre 3",
+	"slot_4":  "Captura libre 4",
+	"slot_5":  "Captura libre 5",
+	"slot_6":  "Captura libre 6",
+	"slot_7":  "Captura libre 7",
+	"slot_8":  "Captura libre 8",
+	"slot_9":  "Captura libre 9",
+	"slot_10": "Captura libre 10",
 }
 
 type CoachProfileSlotUpload struct {

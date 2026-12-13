@@ -8,7 +8,7 @@ class AppConfig {
 
   /// Feature flags de lanzamiento.
   /// Cambiar a `true` cuando cada módulo esté listo para producción.
-  static const bool enableCoachChat = false;
+  static const bool enableCoachChat = true;
   static const bool enablePaymentPlans = true;
 
   /// URLs y credenciales públicas centralizadas.

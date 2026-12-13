@@ -36,66 +36,16 @@ class CoachProfileScreen extends StatefulWidget {
   static const String prefsLockedKey = 'aureon_player_slots_locked_v1';
 
   static const List<CoachStatSlotDef> allSlots = [
-    CoachStatSlotDef(
-      id: 'general_stats',
-      title: 'Estadísticas Generales',
-      subtitle: 'Rango, WR%, MVP y radar',
-      icon: Icons.radar_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'mastered_champions',
-      title: 'Campeones Masterizados',
-      subtitle: 'Tu pool y niveles de calle',
-      icon: Icons.workspace_premium_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'match1_items',
-      title: 'Partida 1 · Objetos',
-      subtitle: 'KDA, build y resultado',
-      icon: Icons.shield_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'match1_data',
-      title: 'Partida 1 · Datos',
-      subtitle: '% daño, oro y participación',
-      icon: Icons.bar_chart_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'match2_items',
-      title: 'Partida 2 · Objetos',
-      subtitle: 'KDA, build y resultado',
-      icon: Icons.shield_outlined,
-    ),
-    CoachStatSlotDef(
-      id: 'match2_data',
-      title: 'Partida 2 · Datos',
-      subtitle: '% daño, oro y participación',
-      icon: Icons.stacked_bar_chart_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'special_runes',
-      title: 'Especial · Runas',
-      subtitle: 'Daño e impacto de runas',
-      icon: Icons.auto_awesome_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'special_gold',
-      title: 'Especial · Gráfica Oro',
-      subtitle: 'Curva de ventaja / throws',
-      icon: Icons.show_chart_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'special_lane',
-      title: 'Especial · Progreso',
-      subtitle: 'Comparativa vs rival de línea',
-      icon: Icons.compare_arrows_rounded,
-    ),
-    CoachStatSlotDef(
-      id: 'extra_stats',
-      title: 'Captura Extra',
-      subtitle: 'Cualquier otra estadística',
-      icon: Icons.add_photo_alternate_rounded,
-    ),
+    CoachStatSlotDef(id: 'slot_1', title: 'Captura 1', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_2', title: 'Captura 2', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_3', title: 'Captura 3', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_4', title: 'Captura 4', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_5', title: 'Captura 5', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_6', title: 'Captura 6', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_7', title: 'Captura 7', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_8', title: 'Captura 8', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_9', title: 'Captura 9', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
+    CoachStatSlotDef(id: 'slot_10', title: 'Captura 10', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
   ];
 
   @override
@@ -317,7 +267,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
         backgroundColor: AppTheme.deepDarkBg,
         elevation: 0,
         title: Text(
-          'Mis Estadísticas · Aureon',
+          'Entrenar a Aureon',
           style: AppTypography.display(
             fontSize: 17,
             fontWeight: FontWeight.w800,
@@ -372,7 +322,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Sube hasta 10 capturas de tus estadísticas. Gemini extrae tu perfil una sola vez y Aureon Local chatea contigo de forma ilimitada. Cada campo se puede actualizar cada 7 días.',
+                            'Sube hasta 10 capturas de Wild Rift en cualquier orden (perfil, campeones, partidas, objetos, daño o runas). El sistema detecta automáticamente qué es cada foto y entrena a Aureon para chatear contigo de forma ilimitada. Cada espacio se renueva cada 7 días.',
                             style: AppTypography.body(fontSize: 12, color: Colors.white.withValues(alpha: 0.88)),
                           ),
                         ),
@@ -423,7 +373,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '10 CAMPOS DE ESTADÍSTICAS',
+                        '10 ESPACIOS LIBRES (SIN ORDEN)',
                         style: AppTypography.display(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,

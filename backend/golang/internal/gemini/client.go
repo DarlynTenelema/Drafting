@@ -1676,16 +1676,17 @@ func AnalyzeCoachProfileImages(
 	}
 
 	prompt := fmt.Sprintf(`Eres un Analista Challenger de League of Legends: Wild Rift.
-El usuario subió las siguientes capturas de sus estadísticas personales (en el mismo orden que las imágenes adjuntas):
+El usuario subió libremente %d captura(s) de sus estadísticas personales en cualquier orden (pueden ser perfil general/radar, campeones masterizados, historial de partidas con objetos/KDA, datos de daño, impacto de runas, gráfica de oro o progreso de línea).
+Identifica automáticamente qué muestra cada imagen.
 %s%s
 %s
-Analiza con precisión: rango, rol principal (niveles de calle), campeones más jugados/dominados y su winrate, gráfico radar (oro, daño, supervivencia, participación, objetivos), builds/objetos usados en partidas, daño de runas y patrones de victorias/derrotas.
+Analiza con precisión todo lo que veas: rango, rol principal (niveles de calle), campeones más jugados/dominados y su winrate, gráfico radar (oro, daño, supervivencia, participación, objetivos), builds/objetos usados en partidas, daño de runas y patrones de victorias/derrotas.
 
 Devuelve ÚNICAMENTE un JSON válido (sin markdown, sin bloques de código, sin asteriscos **) con estas 2 claves exactas:
 {
   "visible_summary": "Diagnóstico estructurado para el jugador (máx 180 palabras): Rango y Rol fuerte, Campeones clave, 2 Fortalezas reales y 2 Debilidades concretas a corregir.",
   "local_ai_memory": "Ficha ultra-compacta de máximo 180 palabras con hechos numéricos exactos (rango, rol, pool, WR, builds, errores recurrentes y prioridades de mejora) lista para que un coach local pequeño responda preguntas personalizadas sobre este jugador."
-}`, slotDesc.String(), prevBlock, langInstr)
+}`, len(images), slotDesc.String(), prevBlock, langInstr)
 
 	allParts := make([]*genai.Part, 0, len(parts)+1)
 	allParts = append(allParts, &genai.Part{Text: prompt})
