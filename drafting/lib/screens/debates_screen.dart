@@ -7,16 +7,21 @@ import '../features/debates/debate_comments_sheet.dart';
 import '../features/debates/debate_composer_sheet.dart';
 import '../features/debates/debate_post_card.dart';
 import '../shared/utils/app_snackbar.dart';
+import '../shared/widgets/hextech_ui.dart';
 import '../theme/app_theme.dart';
 
 class DebatesScreen extends StatefulWidget {
   final String userName;
   final String? userPhotoUrl;
+  final bool hasLiveEvent;
+  final VoidCallback? onOpenEvents;
 
   const DebatesScreen({
     super.key,
     required this.userName,
     this.userPhotoUrl,
+    this.hasLiveEvent = false,
+    this.onOpenEvents,
   });
 
   @override
@@ -166,7 +171,7 @@ class _DebatesScreenState extends State<DebatesScreen> {
   }
 
   Future<void> _openShareOptions(DebatePost post) async {
-    await showModalBottomSheet<void>(
+    await HextechModalSheet.show<void>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
@@ -184,14 +189,7 @@ class _DebatesScreenState extends State<DebatesScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
+                const HextechSheetHandle(width: 38),
                 const SizedBox(height: 14),
                 const Align(
                   alignment: Alignment.centerLeft,
@@ -300,35 +298,17 @@ class _DebatesScreenState extends State<DebatesScreen> {
   }
 
   Future<void> _confirmDelete(DebatePost post) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await HextechDialog.confirm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.cardDark,
-        title: const Text(
-          'Eliminar publicación',
-          style: TextStyle(color: AppTheme.textLight, fontWeight: FontWeight.w700),
-        ),
-        content: const Text(
-          '¿Seguro que quieres eliminar esta publicación?',
-          style: TextStyle(color: AppTheme.textMuted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text(
-              'Eliminar',
-              style: TextStyle(color: AppTheme.hextechCrimson),
-            ),
-          ),
-        ],
-      ),
+      title: 'Eliminar publicación',
+      message: '¿Seguro que quieres eliminar esta publicación?',
+      cancelLabel: 'Cancelar',
+      confirmLabel: 'Eliminar',
+      backgroundColor: AppTheme.cardDark,
+      confirmColor: AppTheme.hextechCrimson,
     );
 
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await DebatesService.deletePost(post.id);
       if (!mounted) return;
@@ -342,8 +322,7 @@ class _DebatesScreenState extends State<DebatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppTheme.darkScaffold,
+    return HextechScreenScaffold(
       floatingActionButton: FloatingActionButton(
         heroTag: 'debates_compose_fab',
         onPressed: () => _openComposer(),
@@ -352,42 +331,67 @@ class _DebatesScreenState extends State<DebatesScreen> {
         tooltip: 'Publicar',
         child: const Icon(Icons.edit_rounded, size: 24),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppTheme.screenBackgroundGradient,
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Cabecera limpia: Drafting | Post
-              const Padding(
-                padding: EdgeInsets.fromLTRB(18, 16, 18, 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Drafting | Post',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.3,
+      header: HextechScreenHeader(
+        icon: Icons.forum_rounded,
+        iconColor: AppTheme.hextechCyan,
+        title: 'Comunidad',
+        subtitle: 'Debates, estrategias y novedades',
+        trailing: widget.onOpenEvents != null
+            ? InkWell(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  widget.onOpenEvents?.call();
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (widget.hasLiveEvent
+                            ? AppTheme.hextechCrimson
+                            : Colors.white)
+                        .withValues(alpha: widget.hasLiveEvent ? 0.18 : 0.06),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: widget.hasLiveEvent
+                          ? AppTheme.hextechCrimson.withValues(alpha: 0.7)
+                          : Colors.white12,
                     ),
                   ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.podcasts_rounded,
+                        size: 14,
+                        color: widget.hasLiveEvent
+                            ? AppTheme.hextechCrimson
+                            : Colors.white70,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        widget.hasLiveEvent ? 'EN VIVO' : 'Eventos',
+                        style: AppTypography.display(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: widget.hasLiveEvent
+                              ? AppTheme.hextechCrimson
+                              : Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-
-              // Feed principal gestionado inteligentemente por el servidor
-              Expanded(
-                child: RefreshIndicator(
-                  color: AppTheme.hextechCyan,
-                  backgroundColor: AppTheme.cardDark,
-                  onRefresh: () => _loadFeed(reset: true),
-                  child: _buildBody(),
-                ),
-              ),
-            ],
-          ),
-        ),
+              )
+            : null,
+      ),
+      body: RefreshIndicator(
+        color: AppTheme.hextechCyan,
+        backgroundColor: AppTheme.cardDark,
+        onRefresh: () => _loadFeed(reset: true),
+        child: _buildBody(),
       ),
     );
   }

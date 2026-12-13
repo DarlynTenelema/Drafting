@@ -97,6 +97,7 @@ func autoMigrateModels(db *gorm.DB) {
 		&models.DebatePostLike{},
 		&models.DebateComment{},
 		&models.DebateCommentLike{},
+		&models.CoachPlayerProfile{},
 	)
 	if err != nil {
 		log.Printf("Warning: Non-fatal AutoMigrate notice: %v", err)

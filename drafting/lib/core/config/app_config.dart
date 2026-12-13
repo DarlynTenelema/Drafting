@@ -17,6 +17,13 @@ class AppConfig {
   static const String googleServerClientId =
       '373092520666-e4ltfq0ed1b3scgcc2v3hj7aqno7rkut.apps.googleusercontent.com';
 
+  /// Correo de administrador autorizado y correo fallback de UI.
+  static const String authorizedAdminEmail = '0805409802d@gmail.com';
+  static const String fallbackUserEmail = 'invocador@riot.com';
+
+  static bool isAuthorizedAdmin(String? email) =>
+      (email ?? '').trim().toLowerCase() == authorizedAdminEmail;
+
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://drafting-production-0963.up.railway.app',

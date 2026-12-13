@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/models/trivia_models.dart';
-import '../core/services/api_client.dart';
+import '../core/services/trivia_service.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/widgets/champion_avatar.dart';
 import '../shared/widgets/hextech_ui.dart';
@@ -94,21 +93,27 @@ class _TriviaScreenState extends State<TriviaScreen>
     return '${minutes}m ${secs.toString().padLeft(2, '0')}s';
   }
 
+  TriviaStatus get _currentStatus => TriviaStatus(
+        triviaLives: _triviaLives,
+        maxDailyLives: _maxDailyLives,
+        nextRechargeSeconds: _nextRechargeSeconds,
+        rechargeHours: _rechargeHours,
+        hasActivePass: _hasActivePass,
+      );
+
+  void _applyStatus(TriviaStatus status) {
+    _triviaLives = status.triviaLives;
+    _maxDailyLives = status.maxDailyLives;
+    _hasActivePass = status.hasActivePass;
+    _rechargeHours = status.rechargeHours;
+    _syncRechargeTimer(status.nextRechargeSeconds);
+  }
+
   Future<void> _fetchStatus() async {
     try {
-      final res = await ApiClient.get('/trivia/status', authenticated: true);
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        if (mounted) {
-          final nextSecs = (data['next_recharge_seconds'] as num?)?.toInt() ?? 0;
-          setState(() {
-            _triviaLives = (data['trivia_lives'] as num?)?.toInt() ?? 3;
-            _maxDailyLives = (data['max_daily_lives'] as num?)?.toInt() ?? 3;
-            _hasActivePass = data['has_active_pass'] == true;
-            _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? (_hasActivePass ? 0 : 24);
-          });
-          _syncRechargeTimer(nextSecs);
-        }
+      final status = await TriviaService.fetchStatus();
+      if (status != null && mounted) {
+        setState(() => _applyStatus(status));
       }
     } catch (_) {}
   }
@@ -126,41 +131,25 @@ class _TriviaScreenState extends State<TriviaScreen>
     });
 
     try {
-      final res = await ApiClient.get(
-        '/trivia/question?category=$_selectedCategory',
-        authenticated: true,
+      final result = await TriviaService.fetchNextQuestion(
+        category: _selectedCategory,
+        currentStatus: _currentStatus,
       );
-
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        if (mounted) {
-          final nextSecs = (data['next_recharge_seconds'] as num?)?.toInt() ?? _nextRechargeSeconds;
-          setState(() {
-            _triviaLives = (data['trivia_lives'] as num?)?.toInt() ?? _triviaLives;
-            _maxDailyLives = (data['max_daily_lives'] as num?)?.toInt() ?? _maxDailyLives;
-            if (data.containsKey('has_active_pass')) {
-              _hasActivePass = data['has_active_pass'] == true;
-            }
-            if (data.containsKey('recharge_hours')) {
-              _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? _rechargeHours;
-            }
-            if (data['completed_all'] == true) {
-              _completedAll = true;
-              _completionMessage = data['message'] ?? '¡Has completado todas las preguntas de esta modalidad!';
-            } else {
-              _currentQuestion = TriviaQuestion.fromJson(data, fallbackCategory: _selectedCategory);
-            }
-            _isLoadingQuestion = false;
-          });
-          _syncRechargeTimer(nextSecs);
-        }
-      } else {
-        if (mounted) {
-          setState(() => _isLoadingQuestion = false);
-          _showSnackBar('No se pudo cargar la pregunta. Código ${res.statusCode}');
-        }
+      if (result != null && mounted) {
+        setState(() {
+          _applyStatus(result.status);
+          _completedAll = result.completedAll;
+          _completionMessage = result.completionMessage;
+          _currentQuestion = result.question;
+          _isLoadingQuestion = false;
+        });
       }
-    } catch (e) {
+    } on TriviaApiException catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingQuestion = false);
+        _showSnackBar(e.message);
+      }
+    } catch (_) {
       if (mounted) {
         setState(() => _isLoadingQuestion = false);
         _showSnackBar('Error de conexión al cargar pregunta.');
@@ -186,81 +175,66 @@ class _TriviaScreenState extends State<TriviaScreen>
     HapticFeedback.mediumImpact();
 
     try {
-      final res = await ApiClient.post(
-        '/trivia/answer',
-        authenticated: true,
-        body: {
-          'question_id': _currentQuestion!.id,
-          'user_answer': trimmedAns,
-        },
+      final result = await TriviaService.submitAnswer(
+        questionId: _currentQuestion!.id,
+        userAnswer: trimmedAns,
+        currentStatus: _currentStatus,
       );
+      if (!mounted) return;
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final bool isCorrect = data['is_correct'] ?? false;
-        final int newLives = (data['trivia_lives'] as num?)?.toInt() ?? _triviaLives;
-        final int nextSecs = (data['next_recharge_seconds'] as num?)?.toInt() ?? _nextRechargeSeconds;
-
-        if (mounted) {
-          final String expl = (data['explanation'] ?? '').toString().trim();
-          setState(() {
-            _lastAnswerCorrect = isCorrect;
-            _correctAnswerFeedback = data['correct_answer']?.toString();
-            _explanationFeedback = expl.isNotEmpty ? expl : null;
-            _triviaLives = newLives;
-            if (data.containsKey('has_active_pass')) {
-              _hasActivePass = data['has_active_pass'] == true;
-            }
-            if (data.containsKey('recharge_hours')) {
-              _rechargeHours = (data['recharge_hours'] as num?)?.toInt() ?? _rechargeHours;
-            }
-            _isSubmitting = false;
-          });
-          _syncRechargeTimer(nextSecs);
-
-          widget.onLivesChanged?.call();
-
-          if (isCorrect) {
-            HapticFeedback.lightImpact();
-          } else {
-            HapticFeedback.heavyImpact();
-            if (!_hasActivePass && _triviaLives <= 0) {
-              Future.delayed(const Duration(milliseconds: 600), () {
-                if (mounted) _showNoLivesDialog();
-              });
-            }
-          }
-        }
-      } else if (res.statusCode == 403) {
-        try {
-          final data = jsonDecode(res.body);
-          final nextSecs = (data['next_recharge_seconds'] as num?)?.toInt() ?? _nextRechargeSeconds;
-          _syncRechargeTimer(nextSecs);
-        } catch (_) {}
-        setState(() => _isSubmitting = false);
+      if (result.noLives) {
+        setState(() {
+          _applyStatus(result.status);
+          _isSubmitting = false;
+        });
         _showNoLivesDialog();
-      } else {
-        setState(() => _isSubmitting = false);
-        _showSnackBar('Error validando respuesta.');
+        return;
       }
-    } catch (e) {
-      setState(() => _isSubmitting = false);
-      _showSnackBar('Error de red al comprobar respuesta.');
+
+      setState(() {
+        _lastAnswerCorrect = result.isCorrect;
+        _correctAnswerFeedback = result.correctAnswer;
+        _explanationFeedback = result.explanation;
+        _applyStatus(result.status);
+        _isSubmitting = false;
+      });
+
+      widget.onLivesChanged?.call();
+
+      if (result.isCorrect) {
+        HapticFeedback.lightImpact();
+      } else {
+        HapticFeedback.heavyImpact();
+        if (!_hasActivePass && _triviaLives <= 0) {
+          Future.delayed(const Duration(milliseconds: 600), () {
+            if (mounted) _showNoLivesDialog();
+          });
+        }
+      }
+    } on TriviaApiException catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        _showSnackBar(e.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        _showSnackBar('Error de red al comprobar respuesta.');
+      }
     }
   }
 
   Future<void> _resetCategoryProgress() async {
     try {
-      final res = await ApiClient.delete(
-        '/trivia/progress/reset?category=$_selectedCategory',
-        authenticated: true,
-      );
-      if (res.statusCode == 200) {
+      final ok = await TriviaService.resetCategoryProgress(_selectedCategory);
+      if (ok && mounted) {
         _showSnackBar('Progreso reiniciado. ¡A jugar de nuevo!');
         _loadNextQuestion();
       }
     } catch (_) {
-      _showSnackBar('Error al reiniciar el progreso.');
+      if (mounted) {
+        _showSnackBar('Error al reiniciar el progreso.');
+      }
     }
   }
 

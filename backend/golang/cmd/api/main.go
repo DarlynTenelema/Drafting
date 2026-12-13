@@ -159,6 +159,11 @@ func main() {
 			r.Post("/draft/chat", handlers.ChatDraft)
 			r.Post("/draft/manual", handlers.AnalyzeManualDraft)
 			r.Post("/draft/extract-vision", handlers.ExtractDraftVision)
+			r.Post("/draft/strategy", handlers.DraftStrategyGuide)
+
+			// Aureon Coach: Perfil de Estadísticas (10 campos con cooldown de 7 días + memoria para IA Local)
+			r.Get("/coach/profile", handlers.GetCoachProfile)
+			r.Post("/coach/analyze-profile", handlers.AnalyzeCoachProfile)
 
 			// Store, Packs, Subscriptions & Drafting Pass
 			r.Get("/store/catalog", handlers.GetStoreCatalog)

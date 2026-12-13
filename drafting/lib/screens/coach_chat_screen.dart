@@ -12,6 +12,7 @@ import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../theme/app_theme.dart';
 import '../shared/utils/app_snackbar.dart';
+import 'coach_profile_screen.dart';
 
 part '../features/coach/coach_models.dart';
 
@@ -51,13 +52,33 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   final List<_AttachedScreenshot> _pendingAttachments = [];
   String? _lastAnalyzedScreenshotJson;
+  String _playerProfileMemory = '';
 
   @override
   void initState() {
     super.initState();
     _loadSavedHistory();
+    _loadPlayerProfileMemory();
     _refreshModelStatus();
     _listenNativeEvents();
+  }
+
+  Future<void> _loadPlayerProfileMemory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final mem = prefs.getString(CoachProfileScreen.prefsMemoryKey) ?? '';
+      if (mounted) {
+        setState(() => _playerProfileMemory = mem.trim());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openProfileStatsScreen() async {
+    HapticFeedback.selectionClick();
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CoachProfileScreen()),
+    );
+    await _loadPlayerProfileMemory();
   }
 
   @override
@@ -458,11 +479,23 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     });
     _scrollToBottom();
 
+    final effectiveContext = () {
+      final hasMem = _playerProfileMemory.isNotEmpty;
+      final hasShot = combinedJson != null && combinedJson.trim().isNotEmpty;
+      if (hasMem && hasShot) {
+        return '[PERFIL_JUGADOR] $_playerProfileMemory\n$combinedJson';
+      }
+      if (hasMem) {
+        return '[PERFIL_JUGADOR] $_playerProfileMemory';
+      }
+      return combinedJson;
+    }();
+
     try {
       final res = await NativeService.sendCoachMessage(
         message: userText,
         history: history,
-        screenshotJson: combinedJson,
+        screenshotJson: effectiveContext,
         language: _langCode,
         requestId: reqId,
       );
@@ -661,6 +694,48 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               ],
             ),
           ),
+          InkWell(
+            onTap: _isSending ? null : _openProfileStatsScreen,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: _playerProfileMemory.isNotEmpty
+                    ? AppTheme.hextechEmerald.withValues(alpha: 0.16)
+                    : AppTheme.hextechGold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _playerProfileMemory.isNotEmpty
+                      ? AppTheme.hextechEmerald.withValues(alpha: 0.55)
+                      : AppTheme.hextechGold.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.analytics_rounded,
+                    size: 15,
+                    color: _playerProfileMemory.isNotEmpty
+                        ? AppTheme.hextechEmerald
+                        : AppTheme.hextechGold,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Mis Stats',
+                    style: TextStyle(
+                      color: _playerProfileMemory.isNotEmpty
+                          ? AppTheme.hextechEmerald
+                          : AppTheme.hextechGold,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
           if (_messages.isNotEmpty)
             IconButton(
               tooltip: _tr('Nueva conversación', 'New chat', 'Nova conversa', 'Nouvelle discussion'),

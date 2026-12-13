@@ -11,6 +11,7 @@ import '../core/services/api_client.dart';
 import '../core/services/iap_service.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/utils/app_snackbar.dart';
+import '../shared/widgets/ios_launch_donation_sheet.dart';
 import '../theme/app_theme.dart';
 
 /// Pantalla de Suscripción Drafting Pass (estilo Google One).
@@ -21,11 +22,17 @@ import '../theme/app_theme.dart';
 class StoreScreen extends StatefulWidget {
   final VoidCallback onDataChanged;
   final bool isTab;
+  final bool hasDonatedIosLaunch;
+  final VoidCallback? onIosDonationSuccess;
+  final VoidCallback? onOpenPromoteChannel;
 
   const StoreScreen({
     super.key,
     required this.onDataChanged,
     this.isTab = false,
+    this.hasDonatedIosLaunch = false,
+    this.onIosDonationSuccess,
+    this.onOpenPromoteChannel,
   });
 
   @override
@@ -259,53 +266,92 @@ class _StoreScreenState extends State<StoreScreen>
     final String activePrice = _isAnnual ? annualPrice : monthlyPrice;
     final String activeSuffix = _isAnnual ? 'al año' : 'al mes';
 
-    return Scaffold(
-      backgroundColor: AppTheme.deepDarkBg,
-      appBar: AppBar(
-        backgroundColor: AppTheme.background,
-        elevation: 0,
-        automaticallyImplyLeading: !widget.isTab,
-        centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.workspace_premium_rounded, color: AppTheme.hextechGold, size: 22),
-            const SizedBox(width: 8),
-            Text(
-              'Drafting Pass',
-              style: AppTypography.display(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+    return HextechScreenScaffold(
+      safeAreaTop: widget.isTab,
+      appBar: widget.isTab
+          ? null
+          : AppBar(
+              backgroundColor: AppTheme.background,
+              elevation: 0,
+              automaticallyImplyLeading: true,
+              centerTitle: true,
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.workspace_premium_rounded, color: AppTheme.hextechGold, size: 22),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Drafting Pass',
+                    style: AppTypography.display(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
               ),
+              actions: [
+                IconButton(
+                  icon: Icon(
+                    Icons.restore_rounded,
+                    color: AppConfig.enablePaymentPlans ? Colors.white70 : Colors.white24,
+                  ),
+                  tooltip: tr('st_restore_tooltip'),
+                  onPressed: !AppConfig.enablePaymentPlans
+                      ? null
+                      : () async {
+                          AppSnackBar.showInfo(
+                            context,
+                            tr('st_restoring_snack'),
+                            hideCurrent: false,
+                            icon: null,
+                          );
+                          await InAppPurchaseService.instance.restorePurchases();
+                        },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
+                  onPressed: _fetchPassStatus,
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              Icons.restore_rounded,
-              color: AppConfig.enablePaymentPlans ? Colors.white70 : Colors.white24,
-            ),
-            tooltip: tr('st_restore_tooltip'),
-            onPressed: !AppConfig.enablePaymentPlans
-                ? null
-                : () async {
-                    AppSnackBar.showInfo(
-                      context,
-                      tr('st_restoring_snack'),
-                      hideCurrent: false,
-                      icon: null,
-                    );
-                    await InAppPurchaseService.instance.restorePurchases();
-                  },
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
-            onPressed: _fetchPassStatus,
-          ),
-        ],
-      ),
+      header: widget.isTab
+          ? HextechScreenHeader(
+              icon: Icons.storefront_rounded,
+              iconColor: AppTheme.hextechGold,
+              title: 'Tienda',
+              subtitle: 'Drafting Pass y beneficios exclusivos',
+              padding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.restore_rounded,
+                      color: AppConfig.enablePaymentPlans ? Colors.white70 : Colors.white24,
+                      size: 21,
+                    ),
+                    tooltip: tr('st_restore_tooltip'),
+                    onPressed: !AppConfig.enablePaymentPlans
+                        ? null
+                        : () async {
+                            AppSnackBar.showInfo(
+                              context,
+                              tr('st_restoring_snack'),
+                              hideCurrent: false,
+                              icon: null,
+                            );
+                            await InAppPurchaseService.instance.restorePurchases();
+                          },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh_rounded, color: Colors.white70, size: 21),
+                    onPressed: _fetchPassStatus,
+                  ),
+                ],
+              ),
+            )
+          : null,
       body: _isLoading
           ? const HextechLoadingView()
           : RefreshIndicator(
@@ -313,7 +359,7 @@ class _StoreScreenState extends State<StoreScreen>
               color: AppTheme.hextechCyan,
               backgroundColor: AppTheme.background,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 48),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
                 children: [
                   if (!AppConfig.enablePaymentPlans) ...[
                     _buildComingSoonBanner(),
@@ -670,6 +716,45 @@ class _StoreScreenState extends State<StoreScreen>
                     textAlign: TextAlign.center,
                     style: AppTypography.body(fontSize: 12, color: Colors.white54),
                   ),
+
+                  if (widget.onOpenPromoteChannel != null ||
+                      widget.onIosDonationSuccess != null) ...[
+                    const SizedBox(height: 24),
+                    Text(
+                      'MÁS EN TIENDA',
+                      style: AppTypography.display(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                        color: Colors.white54,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+
+                  if (widget.onOpenPromoteChannel != null) ...[
+                    HextechMenuTile(
+                      icon: Icons.rocket_launch_rounded,
+                      iconColor: AppTheme.hextechPink,
+                      title: 'Impulsa tu Canal',
+                      subtitle: 'Conecta Twitch, TikTok, Kick y YouTube en tu perfil.',
+                      badge: 'PRO',
+                      badgeColor: AppTheme.hextechGold,
+                      circularIcon: false,
+                      borderRadius: 18,
+                      padding: const EdgeInsets.all(15),
+                      backgroundColor: AppTheme.cardDark.withValues(alpha: 0.9),
+                      borderColor: AppTheme.hextechGold.withValues(alpha: 0.35),
+                      onTap: () => widget.onOpenPromoteChannel?.call(),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  if (widget.onIosDonationSuccess != null)
+                    IosLaunchBannerCard(
+                      hasDonated: widget.hasDonatedIosLaunch,
+                      onDonationSuccess: widget.onIosDonationSuccess!,
+                    ),
                 ],
               ),
             ),

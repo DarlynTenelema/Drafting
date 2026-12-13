@@ -1498,3 +1498,245 @@ STRICT RULES:
 	}
 	return out, tokens, nil
 }
+
+// GenerateDraftStrategyGuide genera la Mini-Guía Estratega para Botón 2 (solo texto/JSON, sin imagen).
+func GenerateDraftStrategyGuide(
+	ctx context.Context,
+	myPick string,
+	role string,
+	allies []string,
+	enemies []string,
+	bans []string,
+	lang string,
+) (string, string, int32, error) {
+	if aiClient == nil {
+		return "", "", 0, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+
+	selectedLang := NormalizeLanguage(lang)
+	alliesStr := strings.Join(allies, ", ")
+	if alliesStr == "" {
+		alliesStr = "desconocidos"
+	}
+	enemiesStr := strings.Join(enemies, ", ")
+	if enemiesStr == "" {
+		enemiesStr = "desconocidos"
+	}
+	bansStr := strings.Join(bans, ", ")
+	if bansStr == "" {
+		bansStr = "ninguno"
+	}
+
+	var prompt string
+	switch selectedLang {
+	case "en":
+		prompt = fmt.Sprintf(`You are a Challenger Wild Rift strategic coach.
+My champion: %s (Role: %s) | Allies: %s | Enemies: %s | Bans: %s
+Write a concise mini-guide (NO asterisks **, NO #, NO rune/item lists since icons are already shown):
+WHERE %s SHINES:
+[1-2 concrete sentences]
+TARGET & HELP:
+• Focus: [Enemy to target and why]
+• Help: [Ally to protect/play with and how]
+EARLY GAME:
+[2 concise sentences]
+MID / LATE GAME:
+[2 concise sentences]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	case "pt":
+		prompt = fmt.Sprintf(`Você é um coach estratégico Challenger de Wild Rift.
+Meu campeão: %s (Rota: %s) | Aliados: %s | Inimigos: %s | Bans: %s
+Escreva um mini-guia direto (SEM asteriscos **, SEM #, SEM listar runas ou itens):
+ONDE %s BRILHA:
+[1-2 frases concretas]
+QUEM ATACAR E AJUDAR:
+• Foco: [Qual inimigo atacar e por quê]
+• Ajudar: [Qual aliado proteger/apoiar e como]
+EARLY GAME:
+[2 frases objetivas]
+MID / LATE GAME:
+[2 frases objetivas]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	case "fr":
+		prompt = fmt.Sprintf(`Tu es un coach stratégique Challenger de Wild Rift.
+Mon champion : %s (Rôle : %s) | Alliés : %s | Ennemis : %s | Bans : %s
+Écris un mini-guide concret (SANS astérisques **, SANS #, SANS lister runes ni objets) :
+OÙ %s BRILLE :
+[1-2 phrases concrètes]
+QUI CIBLER ET AIDER :
+• Cible : [Ennemi à viser et pourquoi]
+• Aider : [Allié à protéger/aider et comment]
+EARLY GAME :
+[2 phrases directes]
+MID / LATE GAME :
+[2 phrases directes]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	default:
+		prompt = fmt.Sprintf(`Eres un coach estratégico Challenger de League of Legends: Wild Rift.
+Mi campeón: %s (Rol: %s) | Aliados: %s | Enemigos: %s | Baneados: %s
+Escribe una mini-guía directa y concreta (SIN asteriscos **, SIN #, SIN mencionar runas ni objetos porque el jugador ya los ve en imágenes):
+DÓNDE BRILLA %s:
+[1-2 frases concretas de lo que mejor hace tu campeón en ESTA partida]
+A QUIÉN ATACAR Y AYUDAR:
+• Atacar: [A qué enemigo concreto focusear/anular y por qué]
+• Ayudar: [A qué aliado concreto ayudar o proteger y cómo]
+EARLY GAME:
+[2 frases concretas de fase de líneas y primeros objetivos]
+MID / LATE GAME:
+[2 frases concretas de peleas 5v5 y cierre de partida]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	}
+
+	contents := []*genai.Content{{Role: "user", Parts: []*genai.Part{{Text: prompt}}}}
+	thinkingBudget := int32(0)
+	modelsToTry := []string{"gemini-2.5-flash-lite", "gemini-2.5-flash"}
+	var resp *genai.GenerateContentResponse
+	var lastErr error
+	for _, m := range modelsToTry {
+		cfg := &genai.GenerateContentConfig{MaxOutputTokens: 450}
+		if m == "gemini-2.5-flash" {
+			cfg.ThinkingConfig = &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget}
+		}
+		resp, lastErr = aiClient.Models.GenerateContent(ctx, m, contents, cfg)
+		if lastErr == nil && resp != nil && strings.TrimSpace(resp.Text()) != "" {
+			break
+		}
+	}
+	if lastErr != nil || resp == nil {
+		return "", "", 0, fmt.Errorf("falló generación de mini-guía: %w", lastErr)
+	}
+
+	var tokens int32 = 0
+	if resp.UsageMetadata != nil {
+		tokens = resp.UsageMetadata.TotalTokenCount
+	}
+	clean := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(resp.Text(), "**", ""), "###", ""), "##", ""))
+	voiceScript := strings.ReplaceAll(strings.ReplaceAll(clean, "•", ""), "\n", ". ")
+	return clean, voiceScript, tokens, nil
+}
+
+type CoachProfileImageInput struct {
+	SlotID      string
+	SlotLabel   string
+	ImageBase64 string
+}
+
+type CoachProfileAnalysisResult struct {
+	VisibleSummary string
+	LocalAiMemory  string
+	TokensUsed     int32
+}
+
+// AnalyzeCoachProfileImages analiza de 1 a 10 capturas de estadísticas de Wild Rift en una sola llamada
+// a gemini-2.5-flash y genera:
+//  1. visible_summary: diagnóstico claro y estructurado para mostrar en pantalla al jugador.
+//  2. local_ai_memory: instrucción ultra-compacta (~180-250 tokens) para inyectar en Aureon Local
+//     y permitir chat ilimitado a $0 con contexto real del usuario.
+func AnalyzeCoachProfileImages(
+	ctx context.Context,
+	images []CoachProfileImageInput,
+	previousMemory string,
+	lang string,
+) (CoachProfileAnalysisResult, error) {
+	if aiClient == nil {
+		return CoachProfileAnalysisResult{}, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+	if len(images) == 0 {
+		return CoachProfileAnalysisResult{}, fmt.Errorf("se requiere al menos 1 imagen")
+	}
+
+	selectedLang := NormalizeLanguage(lang)
+	var slotDesc strings.Builder
+	parts := make([]*genai.Part, 0, len(images)+1)
+
+	for i, img := range images {
+		rawB64 := strings.TrimSpace(img.ImageBase64)
+		if idx := strings.Index(rawB64, ","); idx != -1 {
+			rawB64 = rawB64[idx+1:]
+		}
+		decoded, err := base64.StdEncoding.DecodeString(rawB64)
+		if err != nil || len(decoded) == 0 {
+			return CoachProfileAnalysisResult{}, fmt.Errorf("imagen inválida en campo %s", img.SlotID)
+		}
+		slotDesc.WriteString(fmt.Sprintf("%d) %s (%s)\n", i+1, img.SlotLabel, img.SlotID))
+		parts = append(parts, &genai.Part{
+			InlineData: &genai.Blob{Data: decoded, MIMEType: "image/jpeg"},
+		})
+	}
+
+	prevBlock := ""
+	if strings.TrimSpace(previousMemory) != "" {
+		prevBlock = fmt.Sprintf("\nMEMORIA PREVIA DEL JUGADOR (intégrala y actualízala con las nuevas capturas sin perder datos válidos):\n%s\n", strings.TrimSpace(previousMemory))
+	}
+
+	langInstr := "Responde en español claro."
+	switch selectedLang {
+	case "en":
+		langInstr = "Reply in clear English."
+	case "pt":
+		langInstr = "Responda em português do Brasil claro."
+	case "fr":
+		langInstr = "Réponds en français clair."
+	}
+
+	prompt := fmt.Sprintf(`Eres un Analista Challenger de League of Legends: Wild Rift.
+El usuario subió las siguientes capturas de sus estadísticas personales (en el mismo orden que las imágenes adjuntas):
+%s%s
+%s
+Analiza con precisión: rango, rol principal (niveles de calle), campeones más jugados/dominados y su winrate, gráfico radar (oro, daño, supervivencia, participación, objetivos), builds/objetos usados en partidas, daño de runas y patrones de victorias/derrotas.
+
+Devuelve ÚNICAMENTE un JSON válido (sin markdown, sin bloques de código, sin asteriscos **) con estas 2 claves exactas:
+{
+  "visible_summary": "Diagnóstico estructurado para el jugador (máx 180 palabras): Rango y Rol fuerte, Campeones clave, 2 Fortalezas reales y 2 Debilidades concretas a corregir.",
+  "local_ai_memory": "Ficha ultra-compacta de máximo 180 palabras con hechos numéricos exactos (rango, rol, pool, WR, builds, errores recurrentes y prioridades de mejora) lista para que un coach local pequeño responda preguntas personalizadas sobre este jugador."
+}`, slotDesc.String(), prevBlock, langInstr)
+
+	allParts := make([]*genai.Part, 0, len(parts)+1)
+	allParts = append(allParts, &genai.Part{Text: prompt})
+	allParts = append(allParts, parts...)
+
+	contents := []*genai.Content{{Role: "user", Parts: allParts}}
+	thinkingBudget := int32(0)
+	cfg := &genai.GenerateContentConfig{
+		MaxOutputTokens:  1100,
+		ResponseMIMEType: "application/json",
+		ThinkingConfig:   &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
+	}
+
+	resp, err := aiClient.Models.GenerateContent(ctx, "gemini-2.5-flash", contents, cfg)
+	if err != nil || resp == nil {
+		return CoachProfileAnalysisResult{}, fmt.Errorf("falló análisis de perfil con Gemini: %w", err)
+	}
+
+	var tokens int32 = 0
+	if resp.UsageMetadata != nil {
+		tokens = resp.UsageMetadata.TotalTokenCount
+		log.Printf("📊 [coach-profile / gemini-2.5-flash] Images=%d | Prompt=%d | Output=%d | Total=%d",
+			len(images),
+			resp.UsageMetadata.PromptTokenCount,
+			resp.UsageMetadata.CandidatesTokenCount,
+			resp.UsageMetadata.TotalTokenCount,
+		)
+	}
+
+	raw := strings.TrimSpace(resp.Text())
+	raw = strings.TrimPrefix(raw, "```json")
+	raw = strings.TrimPrefix(raw, "```")
+	raw = strings.TrimSuffix(raw, "```")
+	raw = strings.TrimSpace(raw)
+
+	var parsed struct {
+		VisibleSummary string `json:"visible_summary"`
+		LocalAiMemory  string `json:"local_ai_memory"`
+	}
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		cleanFallback := strings.ReplaceAll(raw, "**", "")
+		return CoachProfileAnalysisResult{
+			VisibleSummary: cleanFallback,
+			LocalAiMemory:  cleanFallback,
+			TokensUsed:     tokens,
+		}, nil
+	}
+
+	return CoachProfileAnalysisResult{
+		VisibleSummary: strings.TrimSpace(strings.ReplaceAll(parsed.VisibleSummary, "**", "")),
+		LocalAiMemory:  strings.TrimSpace(strings.ReplaceAll(parsed.LocalAiMemory, "**", "")),
+		TokensUsed:     tokens,
+	}, nil
+}

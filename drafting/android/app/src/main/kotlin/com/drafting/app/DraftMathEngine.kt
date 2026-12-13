@@ -879,4 +879,273 @@ object DraftMathEngine {
         }
         return sb.toString()
     }
+
+    // =========================================================================
+    // BOTÓN 1: MAPA DE TIERS (S+, S, A+, A, B, C, D) PARA LA GRILLA DE WILD RIFT
+    // =========================================================================
+
+    fun computeTierMap(
+        context: Context,
+        role: String,
+        bans: List<String> = emptyList(),
+        allies: List<String> = emptyList(),
+        enemies: List<String> = emptyList(),
+        otp: String = "",
+        draftPhase: String = "",
+        mySlot: Int = 0,
+        lang: String = "es"
+    ): Map<String, String> {
+        val fullRes = recommend(
+            context = context,
+            role = role,
+            bans = bans,
+            allies = allies,
+            enemies = enemies,
+            otp = otp,
+            myPick = "",
+            draftPhase = draftPhase,
+            mySlot = mySlot,
+            topK = 100,
+            lang = lang
+        )
+        val allScored = fullRes.top3
+        if (allScored.isEmpty()) return emptyMap()
+
+        val maxS = allScored.first().score
+        val minS = allScored.last().score
+        val span = (maxS - minS).coerceAtLeast(1.0)
+        val total = allScored.size
+        val out = LinkedHashMap<String, String>(total)
+
+        allScored.forEachIndexed { idx, pick ->
+            val normScore = (pick.score - minS) / span
+            val rankPct = idx.toDouble() / total.coerceAtLeast(1)
+            val tier = when {
+                idx < 3 || (normScore >= 0.88 && rankPct <= 0.12) -> "S+"
+                idx < 7 || (normScore >= 0.74 && rankPct <= 0.25) -> "S"
+                normScore >= 0.60 || rankPct <= 0.40 -> "A+"
+                normScore >= 0.46 || rankPct <= 0.58 -> "A"
+                normScore >= 0.30 || rankPct <= 0.76 -> "B"
+                normScore >= 0.16 || rankPct <= 0.90 -> "C"
+                else -> "D"
+            }
+            out[pick.name] = tier
+        }
+        return out
+    }
+
+    // =========================================================================
+    // BOTÓN 2: RUNAS + CORE + 4 SITUACIONALES VISUALES + RESPALDO ESTRATEGIA
+    // =========================================================================
+
+    data class SituationalCase(
+        val threatChamp: String,
+        val threatRole: String,
+        val threatLabel: String,
+        val items: List<String>
+    )
+
+    data class VisualLoadoutResult(
+        val myPick: String,
+        val role: String,
+        val runes: List<String>,
+        val coreItems: List<String>,
+        val situationalCases: List<SituationalCase>,
+        val allies: List<String>,
+        val enemies: List<String>,
+        val bans: List<String>,
+        val offlineGuide: String
+    )
+
+    private fun parseAllRuneNames(fullRunes: String): List<String> {
+        val out = mutableListOf<String>()
+        val parts = fullRunes.split("|").map { it.trim() }
+        if (parts.isEmpty()) return out
+        val ks = parts[0].substringAfter(":").trim()
+        if (ks.isNotEmpty()) out.add(ks)
+        if (parts.size >= 2) {
+            parts[1].substringAfter(":").split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                out.add(it)
+            }
+        }
+        if (parts.size >= 3) {
+            val sec = parts[2].substringAfter(":").trim()
+            if (sec.isNotEmpty()) out.add(sec)
+        }
+        return out.distinct().take(5)
+    }
+
+    private fun selectBootsForMatch(myInfo: ChampionData, normEnemies: List<String>): String {
+        var enemyAd = 0
+        var enemyAp = 0
+        var enemyCc = 0
+        for (e in normEnemies) {
+            val ev = champions[e]?.vec ?: continue
+            enemyAd += ev[AD]
+            enemyAp += ev[AP]
+            if (ev[CC] >= 3) enemyCc++
+        }
+        val isTankOrBruiser = myInfo.vec[TANK] >= 2
+        val isMage = myInfo.vec[AP] >= 3 && !isTankOrBruiser
+        val isAdc = myInfo.roles.contains("Dragon") && myInfo.vec[AD] >= 3
+        return when {
+            enemyCc >= 2 || enemyAp > enemyAd + 3 -> "Botas de mercurio"
+            enemyAd >= enemyAp + 3 || isTankOrBruiser -> "Botas blindadas"
+            isMage -> "Botas de maná"
+            isAdc -> "Grebas de berserker"
+            else -> "Botas jonias de la lucidez"
+        }
+    }
+
+    private fun inferEnemyRoleLabel(enemy: String, enemyByRole: Map<String, String>): String {
+        for ((r, ch) in enemyByRole) {
+            if (ch.equals(enemy, ignoreCase = true)) {
+                return when (r) {
+                    "Baron" -> "Top"
+                    "Jungle" -> "JG"
+                    "Mid" -> "Mid"
+                    "Dragon" -> "ADC"
+                    else -> "Supp"
+                }
+            }
+        }
+        return when (champions[enemy]?.roles?.firstOrNull() ?: "Mid") {
+            "Baron" -> "Top"
+            "Jungle" -> "JG"
+            "Mid" -> "Mid"
+            "Dragon" -> "ADC"
+            else -> "Supp"
+        }
+    }
+
+    private fun pickCounterItemsForThreat(myInfo: ChampionData, enemyInfo: ChampionData): List<String> {
+        val myIsTank = myInfo.vec[TANK] >= 2
+        val myIsAp = myInfo.vec[AP] >= 3
+        val myIsSupport = myInfo.roles.contains("Support") && !myIsTank && myInfo.vec[PEEL] >= 2
+        val myIsAdc = myInfo.roles.contains("Dragon") && myInfo.vec[AD] >= 3
+
+        val eAd = enemyInfo.vec[AD]
+        val eAp = enemyInfo.vec[AP]
+        val eTank = enemyInfo.vec[TANK]
+        val eBurst = enemyInfo.vec[BURST]
+        val eHeal = enemyInfo.vec[SUSTAIN_HEAL]
+        val eShield = enemyInfo.vec[SHIELD_HEAVY]
+
+        return when {
+            eHeal >= 3 -> when {
+                myIsTank -> listOf("Cota de espinas", "Corazón helado")
+                myIsAp -> listOf("Morellonomicón", "Reloj de arena de Zhonya")
+                myIsAdc -> listOf("Recordatorio mortal", "Sanguinaria")
+                else -> listOf("Mecanoespada punki", "Baile de la muerte")
+            }
+            eShield >= 3 -> when {
+                myIsAp -> listOf("Tridente oceánico", "Bastón del Vacío")
+                myIsTank -> listOf("Presagio de Randuin", "Cota de espinas")
+                else -> listOf("Colmillo de serpiente", "Rencor de Serylda")
+            }
+            eAp >= 3 && eAp > eAd -> when {
+                myIsTank -> listOf("Fuerza de la naturaleza", "Rostro espiritual")
+                myIsAp -> listOf("Velo de la banshee", "Reloj de arena de Zhonya")
+                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Redención")
+                else -> listOf("Fauces de Malmortius", "Final del ingenio")
+            }
+            eTank >= 3 -> when {
+                myIsAp -> listOf("Tormento de Liandry", "Bastón del Vacío")
+                myIsAdc -> listOf("Hoja del rey arruinado", "Recordatorio mortal")
+                else -> listOf("Desgarrador divino", "Cuchilla negra")
+            }
+            eBurst >= 3 && eAd >= 2 -> when {
+                myIsTank -> listOf("Presagio de Randuin", "Cota de espinas")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                myIsAdc -> listOf("Arcoescudo inmortal", "Ángel de la guarda")
+                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Protector pétreo de gárgola")
+                else -> listOf("Baile de la muerte", "Calibrador de Sterak")
+            }
+            else -> when {
+                myIsTank -> listOf("Presagio de Randuin", "Corazón helado")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Sombrero mortal de Rabadon")
+                myIsAdc -> listOf("Ángel de la guarda", "Arcoescudo inmortal")
+                myIsSupport -> listOf("Redención", "Convergencia de Zeke")
+                else -> listOf("Baile de la muerte", "Ángel de la guarda")
+            }
+        }
+    }
+
+    fun buildVisualLoadout(
+        context: Context,
+        myPick: String,
+        role: String,
+        allies: List<String> = emptyList(),
+        enemies: List<String> = emptyList(),
+        bans: List<String> = emptyList(),
+        enemyByRole: Map<String, String> = emptyMap()
+    ): VisualLoadoutResult {
+        ensureLoaded(context)
+        val normRole = normalizeRole(role)
+        val normMyPick = normalizeChamp(myPick) ?: lanes[normRole]?.firstOrNull() ?: "Orianna"
+        val normEnemies = normalizeList(enemies)
+        val normAllies = normalizeList(allies).filter { it != normMyPick }
+        val normBans = normalizeList(bans)
+        val myInfo = champions[normMyPick] ?: champions.values.first()
+
+        val runesList = parseAllRuneNames(myInfo.runes)
+        val boots = selectBootsForMatch(myInfo, normEnemies)
+        val coreList = (listOf(boots) + myInfo.items.take(4)).distinct().take(5)
+
+        val prioritizedEnemies = normEnemies
+            .sortedByDescending { e ->
+                val ev = champions[e]?.vec
+                val roleBonus = if (inferEnemyRoleLabel(e, enemyByRole) == "Supp") -2 else 2
+                roleBonus + ((ev?.get(AD) ?: 0) + (ev?.get(AP) ?: 0) + (ev?.get(BURST) ?: 0))
+            }
+            .take(4)
+
+        val cases = prioritizedEnemies.map { enemyName ->
+            val eInfo = champions[enemyName]
+            val roleTag = inferEnemyRoleLabel(enemyName, enemyByRole)
+            val items = if (eInfo != null) pickCounterItemsForThreat(myInfo, eInfo)
+            else listOf("Ángel de la guarda", "Reloj de arena de Zhonya")
+            SituationalCase(
+                threatChamp = enemyName,
+                threatRole = roleTag,
+                threatLabel = "Si se fedea $enemyName ($roleTag)",
+                items = items
+            )
+        }
+
+        val mainTarget = prioritizedEnemies.firstOrNull() ?: "el carry rival"
+        val keyAlly = normAllies.firstOrNull { (champions[it]?.vec?.get(AD) ?: 0) >= 3 || (champions[it]?.vec?.get(AP) ?: 0) >= 3 }
+            ?: normAllies.firstOrNull() ?: "tu carry principal"
+        val shineNote = when {
+            myInfo.vec[TANK] >= 3 || myInfo.vec[ENGAGE] >= 3 -> "Brillas iniciando peleas limpias y bloqueando entradas rivales."
+            myInfo.vec[PEEL] >= 3 -> "Brillas protegiendo a $keyAlly y frenando a quien salte sobre tu equipo."
+            myInfo.vec[BURST] >= 3 -> "Brillas cazando objetivos frágiles como $mainTarget desde flancos."
+            else -> "Brillas controlando oleadas y marcando ventaja en peleas por objetivos."
+        }
+        val earlyNote = when (normRole) {
+            "Baron" -> "Controla la oleada nivel 1-3, busca intercambios cortos y cuida visión contra el jungla."
+            "Jungle" -> "Limpia hacia la línea con más CC aliado y asegura el primer Escurridizo."
+            "Mid" -> "Busca prioridad de oleada para rotar primero con tu jungla al río."
+            "Dragon" -> "Farmea seguro sin regalar vida y castiga cuando el soporte rival falle su control."
+            else -> "Domina los arbustos en línea, presiona al nivel 2 y coloca visión antes de objetivos."
+        }
+        val offlineGuide = buildString {
+            append("DÓNDE BRILLA $normMyPick:\n$shineNote\n\n")
+            append("A QUIÉN ATACAR Y AYUDAR:\n• Atacar: $mainTarget\n• Ayudar: $keyAlly\n\n")
+            append("EARLY GAME:\n$earlyNote\n\n")
+            append("MID / LATE GAME:\nPrioriza neutralizar a $mainTarget y pelea junto a $keyAlly en Dragón y Barón.")
+        }
+
+        return VisualLoadoutResult(
+            myPick = normMyPick,
+            role = normRole,
+            runes = runesList,
+            coreItems = coreList,
+            situationalCases = cases,
+            allies = normAllies,
+            enemies = normEnemies,
+            bans = normBans,
+            offlineGuide = offlineGuide
+        )
+    }
 }

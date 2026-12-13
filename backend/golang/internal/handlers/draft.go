@@ -612,3 +612,56 @@ func ExtractDraftVision(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
 }
+
+type DraftStrategyRequest struct {
+	MyPick   string   `json:"my_pick"`
+	Role     string   `json:"role"`
+	Allies   []string `json:"allies"`
+	Enemies  []string `json:"enemies"`
+	Bans     []string `json:"bans"`
+	Language string   `json:"language,omitempty"`
+}
+
+type DraftStrategyResponse struct {
+	Strategy    string `json:"strategy"`
+	VoiceScript string `json:"voice_script"`
+	TokensUsed  int32  `json:"tokens_used"`
+}
+
+func DraftStrategyGuide(w http.ResponseWriter, r *http.Request) {
+	var req DraftStrategyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.MyPick) == "" {
+		http.Error(w, "my_pick is required", http.StatusBadRequest)
+		return
+	}
+	lang := strings.TrimSpace(req.Language)
+	if lang == "" {
+		lang = strings.TrimSpace(r.Header.Get("Accept-Language"))
+	}
+	lang = gemini.NormalizeLanguage(lang)
+	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
+	if !ok || user == nil {
+		http.Error(w, "User context missing", http.StatusInternalServerError)
+		return
+	}
+	guide, voiceScript, tokens, err := gemini.GenerateDraftStrategyGuide(
+		r.Context(), strings.TrimSpace(req.MyPick), strings.TrimSpace(req.Role),
+		req.Allies, req.Enemies, req.Bans, lang,
+	)
+	if err != nil {
+		log.Printf("DraftStrategyGuide Error: %v", err)
+		http.Error(w, fmt.Sprintf("Error generando mini-guía: %v", err), http.StatusInternalServerError)
+		return
+	}
+	recordDraftApiUsage(user, tokens)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(DraftStrategyResponse{
+		Strategy:    guide,
+		VoiceScript: voiceScript,
+		TokensUsed:  tokens,
+	})
+}
