@@ -122,11 +122,6 @@ class CaptureService : Service() {
     @Volatile
     private var isAnalyzingDraft = false
 
-    // Control de concurrencia para evitar múltiples análisis simultáneos y reinicios de voz
-    private val analysisRequestSeq = AtomicLong(0L)
-    @Volatile
-    private var isAnalyzingDraft = false
-
     // Variables de Narrador Táctico (TTS local + WaveNet MediaPlayer para Aureon 1.0)
     private var tts: TextToSpeech? = null
     private var isTtsInitialized = false
