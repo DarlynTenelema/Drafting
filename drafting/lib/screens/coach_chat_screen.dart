@@ -1159,8 +1159,8 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
         widgets.add(const SizedBox(height: 8));
         continue;
       }
-      if (line.startsWith('### ') || line.startsWith('## ')) {
-        final heading = line.replaceFirst(RegExp(r'^#{2,3}\s+'), '');
+      if (line.startsWith('#### ') || line.startsWith('### ') || line.startsWith('## ')) {
+        final heading = line.replaceFirst(RegExp(r'^#{2,4}\s+'), '').replaceAll('*', '');
         widgets.add(Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
@@ -1168,7 +1168,9 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
           ),
         ));
-      } else if (line.trimLeft().startsWith('- ')) {
+      } else if (line.trimLeft().startsWith('- ') ||
+          line.trimLeft().startsWith('* ') ||
+          line.trimLeft().startsWith('• ')) {
         final bulletBody = line.trimLeft().substring(2);
         widgets.add(Padding(
           padding: const EdgeInsets.only(left: 6, bottom: 4),
@@ -1195,27 +1197,29 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   Widget _buildInlineSpans(String line) {
     final spans = <TextSpan>[];
-    final regex = RegExp(r'\*\*(.+?)\*\*|\*(.+?)\*');
+    final regex = RegExp(r'\*\*(.+?)\*\*|\*([^\*\n]+?)\*');
     int lastEnd = 0;
     for (final m in regex.allMatches(line)) {
       if (m.start > lastEnd) {
-        spans.add(TextSpan(text: line.substring(lastEnd, m.start)));
+        final plain = line.substring(lastEnd, m.start).replaceAll('*', '');
+        if (plain.isNotEmpty) spans.add(TextSpan(text: plain));
       }
       if (m.group(1) != null) {
         spans.add(TextSpan(
-          text: m.group(1),
+          text: m.group(1)!.replaceAll('*', ''),
           style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
         ));
       } else if (m.group(2) != null) {
         spans.add(TextSpan(
-          text: m.group(2),
+          text: m.group(2)!.replaceAll('*', ''),
           style: const TextStyle(fontStyle: FontStyle.italic, color: Color(0xFFCBD5E1)),
         ));
       }
       lastEnd = m.end;
     }
     if (lastEnd < line.length) {
-      spans.add(TextSpan(text: line.substring(lastEnd)));
+      final tail = line.substring(lastEnd).replaceAll('*', '');
+      if (tail.isNotEmpty) spans.add(TextSpan(text: tail));
     }
     return RichText(
       text: TextSpan(

@@ -1813,8 +1813,9 @@ func CoachChatReply(
 	sysBuilder.WriteString(langInstr + "\n")
 	sysBuilder.WriteString("Reglas estrictas:\n")
 	sysBuilder.WriteString("- Usa SOLO datos reales de Wild Rift (no confundas ítems de LoL PC; recuerda que en Wild Rift actual Reloj de arena de Zhonya y Cimitarra mercurial son objetos completos y las botas evolucionan a Nivel 3; jamás confundas objetos de tienda con runas).\n")
-	sysBuilder.WriteString("- Extensión equilibrada: da respuestas completas y ligeramente detalladas (aprox. 180 a 300 palabras), estructuradas con encabezados cortos (###), viñetas (-) y **negritas** en puntos clave, sin relleno innecesario.\n")
-	sysBuilder.WriteString("- Cierra casi siempre con 1 pregunta breve o mini-misión práctica para ayudar al jugador a reflexionar sobre su próxima partida.\n")
+	sysBuilder.WriteString("- Sé conciso, directo y completo: responde en 120 a 200 palabras máximo (nunca te extiendas demasiado), siempre cerrando tus ideas por completo.\n")
+	sysBuilder.WriteString("- Formato limpio: usa encabezados cortos (###), viñetas ÚNICAMENTE con guion (- ) y **negritas** para resaltar nombres o ideas clave. NO uses asteriscos simples (*) para listas ni cursivas.\n")
+	sysBuilder.WriteString("- Cierra con 1 pregunta breve o mini-misión práctica para ayudar al jugador a reflexionar sobre su próxima partida.\n")
 
 	if mem := strings.TrimSpace(playerMemory); mem != "" {
 		if len(mem) > 1200 {
@@ -1887,7 +1888,7 @@ func CoachChatReply(
 			Parts: []*genai.Part{{Text: sysBuilder.String()}},
 		},
 		Temperature:     &temp,
-		MaxOutputTokens: 560,
+		MaxOutputTokens: 650,
 		ThinkingConfig:  &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
 	}
 
@@ -1914,6 +1915,7 @@ func CoachChatReply(
 	if replyText == "" {
 		return CoachChatResult{}, fmt.Errorf("Aureon devolvió una respuesta vacía")
 	}
+	replyText = trimIncompleteCoachEnding(replyText)
 
 	return CoachChatResult{
 		Text:         replyText,
@@ -1922,4 +1924,22 @@ func CoachChatReply(
 		TokensUsed:   totalTok,
 		CostUSD:      costUSD,
 	}, nil
+}
+
+// trimIncompleteCoachEnding evita que una respuesta se muestre cortada a mitad de palabra/oración
+// si alguna vez llega al techo de MaxOutputTokens.
+func trimIncompleteCoachEnding(text string) string {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return t
+	}
+	last := t[len(t)-1]
+	if last == '.' || last == '!' || last == '?' || last == ')' || last == '*' {
+		return t
+	}
+	lastPunct := max(strings.LastIndex(t, "."), max(strings.LastIndex(t, "!"), strings.LastIndex(t, "?")))
+	if lastPunct > int(float64(len(t))*0.55) {
+		return strings.TrimSpace(t[:lastPunct+1])
+	}
+	return t
 }
