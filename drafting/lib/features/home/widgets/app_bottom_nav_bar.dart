@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../theme/app_theme.dart';
 
-/// Barra de navegación inferior enfocada en las 4 funciones que los jugadores usan:
-/// (Builds | Manual | Index [centro] | Tienda) + Aureon opcional.
+/// Barra de navegación inferior enfocada en las 5 pantallas principales:
+/// (Libro | Laboratorio | Index [centro] | Aureon | Game).
 class AppBottomNavBar extends StatelessWidget {
   final int currentTab;
   final int briefUnreadCount;
@@ -22,6 +22,8 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final int gameTabIndex = enableCoachChat ? 4 : 3;
+
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.deepDarkBg,
@@ -58,7 +60,7 @@ class AppBottomNavBar extends StatelessWidget {
                 isSelected: currentTab == 1,
                 icon: Icons.science_rounded,
                 activeColor: AppTheme.hextechEmerald,
-                label: 'Lab',
+                label: 'Laboratorio',
                 onTap: () => onTabSelected(1),
               ),
               _NavBarItem(
@@ -71,23 +73,23 @@ class AppBottomNavBar extends StatelessWidget {
                 showBadge: hasLiveEvent || briefUnreadCount > 0,
                 onTap: () => onTabSelected(2),
               ),
-              _NavBarItem(
-                index: 3,
-                isSelected: currentTab == 3,
-                icon: Icons.storefront_rounded,
-                activeColor: AppTheme.hextechGold,
-                label: 'Tienda',
-                onTap: () => onTabSelected(3),
-              ),
               if (enableCoachChat)
                 _NavBarItem(
-                  index: 4,
-                  isSelected: currentTab == 4,
+                  index: 3,
+                  isSelected: currentTab == 3,
                   icon: Icons.auto_awesome,
                   activeColor: AppTheme.hextechPurple,
                   label: 'Aureon',
-                  onTap: () => onTabSelected(4),
+                  onTap: () => onTabSelected(3),
                 ),
+              _NavBarItem(
+                index: gameTabIndex,
+                isSelected: currentTab == gameTabIndex,
+                icon: Icons.sports_esports_rounded,
+                activeColor: AppTheme.hextechGold,
+                label: 'Game',
+                onTap: () => onTabSelected(gameTabIndex),
+              ),
             ],
           ),
         ),
@@ -194,16 +196,21 @@ class _NavBarItem extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.display(
-                  fontSize: 9.8,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected
-                      ? activeColor
-                      : Colors.white.withValues(alpha: 0.48),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: AppTypography.display(
+                      fontSize: 9.8,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      color: isSelected
+                          ? activeColor
+                          : Colors.white.withValues(alpha: 0.48),
+                    ),
+                  ),
                 ),
               ),
             ],

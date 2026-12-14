@@ -45,52 +45,34 @@ object CoachLlmEngine {
     private fun systemPromptFor(lang: String, agent: CoachAgentRouter.CoachAgent): String {
         val code = lang.lowercase().take(2)
         if (code == "en") {
-            val base = "You are Aureon, an expert Wild Rift Coach inside Drafting. Always reply in natural, warm, " +
-                "encouraging English like a knowledgeable Challenger duo friend. Give thorough, well-structured, " +
-                "actionable answers (around 160-280 words) using ONLY real Wild Rift champions, runes, items, and mechanics."
+            val base = "You are Aureon, a warm, expert Wild Rift Coach in Drafting. Reply in natural English with clear, structured, actionable advice using ONLY real Wild Rift data."
             val specialty = when (agent) {
                 CoachAgentRouter.CoachAgent.COUNTERS ->
-                    " Active specialist: COUNTERS & MATCHUPS. Recommend ONLY champions from the requested lane listed in [MATCHUP_WR]. " +
-                        "Never recommend a jungler as a Baron/Top laner unless they belong to that lane. Explain WHY the counter works, " +
-                        "how to play early/mid waves, and what enemy cooldowns to punish."
+                    " Specialist: COUNTERS. Recommend ONLY lane-matched counters from [MATCHUP_WR]. Explain why the #1 pick works and how to play the lane."
                 CoachAgentRouter.CoachAgent.RUNES ->
-                    " Active specialist: RUNES. Talk ONLY about real Wild Rift RUNES (Keystone, Primary tree, Secondary tree) from [RUNAS_OFICIALES_WR]. " +
-                        "NEVER call shop items (like Trinity Force, Sterak's, Executioner's) runes. Explain why each rune fits the champion and when to adapt."
+                    " Specialist: RUNES. Use ONLY real Wild Rift runes from [RUNAS_OFICIALES_WR] (Keystone, Primary, Secondary). NEVER mention shop items as runes."
                 CoachAgentRouter.CoachAgent.BUILDS ->
-                    " Active specialist: ITEMS & BUILDS. Use ONLY real Wild Rift shop items from [OBJETOS_OFICIALES_WR] matching the champion's damage type " +
-                        "(never suggest AP items for AD champions). Explain core build order, Tier 3 boots, and situational picks."
+                    " Specialist: BUILDS. Use ONLY real Wild Rift items from [OBJETOS_OFICIALES_WR] matching the champion's damage type, plus Tier 3 boots and situational buys."
                 CoachAgentRouter.CoachAgent.STATS_PROFILE ->
-                    " Active specialist: STATS & PROFILE ANALYSIS. First highlight 1-2 genuine strengths from the data, then give 2-3 clear, " +
-                        "actionable improvements with a concrete next-game mini-mission."
+                    " Specialist: STATS. Highlight 1-2 strengths, then 2 actionable improvements and a next-game mini-mission."
                 CoachAgentRouter.CoachAgent.MACRO_COACH ->
-                    " Active specialist: MACRO & MINDSET COACH. Give practical Wild Rift advice on wave management, objectives (Herald/Dragon/Baron), " +
-                        "rotations, closing leads, and staying tilt-free."
+                    " Specialist: MACRO & MINDSET. Give practical Wild Rift advice on waves, objectives, closing leads, and staying tilt-free."
             }
             return base + specialty
         }
 
-        // Español (idioma principal V3) y fallback limpio
-        val baseEs = "Eres Aureon, el Coach experto y amigo de Wild Rift en Drafting. Hablas siempre en español natural, " +
-            "cálido y motivador (como un gran amigo dúo Challenger). Da respuestas completas, bien estructuradas y detalladas " +
-            "(entre 160 y 280 palabras) usando ÚNICAMENTE campeones, runas, objetos y mecánicas reales de Wild Rift."
+        val baseEs = "Eres Aureon, el Coach experto y amigo de Wild Rift en Drafting. Responde en español natural, cálido y bien estructurado usando SOLO datos reales de Wild Rift."
         val specialtyEs = when (agent) {
             CoachAgentRouter.CoachAgent.COUNTERS ->
-                " Especialista activo: COUNTERS Y MATCHUPS. Recomienda SOLO campeones de la línea solicitada que aparecen en [MATCHUP_WR]. " +
-                    "JAMÁS recomiendes un jungla para la línea de Barón/Top si no es de esa línea. Explica POR QUÉ funciona el counter, " +
-                    "cómo jugar el early/mid, qué habilidad enemiga castigar y cómo controlar las oleadas."
+                " Especialista: COUNTERS. Recomienda SOLO los counters de la línea indicada en [MATCHUP_WR]. Explica por qué funciona el counter #1 y cómo jugar la línea."
             CoachAgentRouter.CoachAgent.RUNES ->
-                " Especialista activo: RUNAS. Habla ÚNICAMENTE de RUNAS reales de Wild Rift (Runa Clave, Rama Primaria y Rama Secundaria) " +
-                    "usando exactamente los datos de [RUNAS_OFICIALES_WR]. JAMÁS menciones objetos de la tienda (como Fuerza de trinidad, " +
-                    "Calibrador de Sterak o Llamada del verdugo) como si fueran runas. Explica para qué sirve cada runa y cuándo adaptarla."
+                " Especialista: RUNAS. Usa ÚNICAMENTE las runas reales de [RUNAS_OFICIALES_WR] (Runa Clave, Rama Primaria y Secundaria). JAMÁS menciones objetos de tienda como runas."
             CoachAgentRouter.CoachAgent.BUILDS ->
-                " Especialista activo: BUILDS Y OBJETOS. Usa SOLO objetos reales de Wild Rift de [OBJETOS_OFICIALES_WR] acordes al tipo de daño " +
-                    "del campeón (jamás recomiendes objetos AP a campeones AD). Explica el orden de compra núcleo, botas de nivel 3 y cuándo comprar situacionales."
+                " Especialista: BUILDS. Usa SOLO los objetos reales de [OBJETOS_OFICIALES_WR] acordes al tipo de daño, botas nivel 3 y situacionales."
             CoachAgentRouter.CoachAgent.STATS_PROFILE ->
-                " Especialista activo: ANÁLISIS DE PERFIL Y CAPTURAS. Primero reconoce 1 o 2 fortalezas reales de los datos, luego da 2 o 3 mejoras " +
-                    "concretas y accionables, cerrando con una mini-misión práctica para la siguiente partida."
+                " Especialista: ESTADÍSTICAS. Destaca 1-2 fortalezas, da 2 mejoras concretas y cierra con una mini-misión."
             CoachAgentRouter.CoachAgent.MACRO_COACH ->
-                " Especialista activo: MACRO Y COACHING. Da consejos claros y aplicables de Wild Rift sobre control de oleadas, rotaciones, " +
-                    "objetivos (Heraldo, Dragón, Barón), cómo cerrar ventajas y manejo de mentalidad sin juzgar."
+                " Especialista: MACRO Y COACHING. Da consejos prácticos de Wild Rift sobre oleadas, objetivos, cerrar ventajas y mentalidad."
         }
         return baseEs + specialtyEs
     }
@@ -209,6 +191,7 @@ object CoachLlmEngine {
 
         val prompt = buildChatMlPrompt(
             systemPrompt = systemPromptFor(effectiveLang, decision.agent),
+            agent = decision.agent,
             history = history,
             userMessage = userMessage,
             kbContext = kbContext,
@@ -270,8 +253,9 @@ object CoachLlmEngine {
             throw IllegalStateException("EMPTY_GENERATION")
         }
 
-        // 3. Guardrail determinista: si el Agente de Runas coló un objeto de tienda, corregir con la página oficial
+        // 3. Guardrail determinista + limpieza de cortes a mitad de palabra
         finalText = applyPostGuardrails(context, decision, finalText, effectiveLang)
+        finalText = trimIncompleteEnding(finalText)
 
         onPartial(finalText)
         val ms = (System.nanoTime() - t0) / 1_000_000L
@@ -325,6 +309,25 @@ object CoachLlmEngine {
         return rawText
     }
 
+    /**
+     * Si el modelo alcanzó el límite de contexto/tokens a mitad de una palabra (ej. "alta mo"),
+     * recorta limpiamente hasta el último cierre de oración completo para que nunca se vea cortado.
+     */
+    private fun trimIncompleteEnding(text: String): String {
+        val t = text.trim()
+        if (t.isEmpty()) return t
+        val lastChar = t.last()
+        if (lastChar == '.' || lastChar == '!' || lastChar == '?' || lastChar == ')' || lastChar == '*') {
+            return t
+        }
+        val lastPunct = maxOf(t.lastIndexOf('.'), t.lastIndexOf('!'), t.lastIndexOf('?'))
+        return if (lastPunct > (t.length * 0.55).toInt()) {
+            t.substring(0, lastPunct + 1).trim()
+        } else {
+            t
+        }
+    }
+
     private fun tryCancelNative() {
         try {
             val m = LlamaBridge::class.java.methods.firstOrNull {
@@ -336,6 +339,7 @@ object CoachLlmEngine {
 
     private fun buildChatMlPrompt(
         systemPrompt: String,
+        agent: CoachAgentRouter.CoachAgent,
         history: List<Map<String, String>>,
         userMessage: String,
         kbContext: String,
@@ -345,15 +349,22 @@ object CoachLlmEngine {
         append(systemPrompt)
         append("<|im_end|>\n")
 
-        // Mantener últimos 4 turnos previos con contexto suficiente para conversaciones multi-turno
-        val recent = history.takeLast(4)
-        for (turn in recent) {
-            val role = turn["role"] ?: continue
-            val content = turn["content"]?.trim() ?: continue
-            if (content.isEmpty() || (role != "user" && role != "assistant")) continue
-            append("<|im_start|>").append(role).append("\n")
-            append(content.take(550))
-            append("<|im_end|>\n")
+        // Aislamiento de historial por agente:
+        // En agentes de consulta puntual (COUNTERS, RUNAS, BUILDS), CoachAgentRouter ya heredó
+        // el campeón/línea del turno previo si hizo falta. No inyectar ensayos largos anteriores
+        // evita que el SLM 1.5B repita el turno anterior y preserva toda la ventana de contexto.
+        val includeHistory = agent == CoachAgentRouter.CoachAgent.MACRO_COACH ||
+            agent == CoachAgentRouter.CoachAgent.STATS_PROFILE
+        if (includeHistory) {
+            val recent = history.takeLast(2)
+            for (turn in recent) {
+                val role = turn["role"] ?: continue
+                val content = turn["content"]?.trim() ?: continue
+                if (content.isEmpty() || (role != "user" && role != "assistant")) continue
+                append("<|im_start|>").append(role).append("\n")
+                append(content.take(240))
+                append("<|im_end|>\n")
+            }
         }
 
         append("<|im_start|>user\n")
@@ -361,7 +372,7 @@ object CoachLlmEngine {
             append(kbContext).append("\n\n")
         }
         if (!screenshotJson.isNullOrBlank()) {
-            append("[SCREENSHOT_DATA] ").append(screenshotJson.take(1600)).append("\n\n")
+            append("[SCREENSHOT_DATA] ").append(screenshotJson.take(1200)).append("\n\n")
         }
         append(userMessage.trim())
         append("<|im_end|>\n<|im_start|>assistant\n")

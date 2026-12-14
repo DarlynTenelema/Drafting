@@ -1,42 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/models/user_profile.dart';
-import '../../../shared/widgets/hextech_ui.dart';
 import '../../../shared/widgets/pro_badge.dart';
 import '../../../theme/app_theme.dart';
 
-/// Menú lateral (Drawer) modular de Drafting.
+/// Menú lateral (Drawer) minimalista de Drafting:
+/// Opciones al aire libre sin cajas ni círculos cerrados,
+/// selector desplegable claro para Wild Rift / LoL PC, y soporte/ajustes abajo.
 class AppDrawer extends StatelessWidget {
   final UserProfile user;
   final bool hasLiveEvent;
+  final String selectedGameMode;
+  final ValueChanged<String> onGameModeChanged;
   final VoidCallback onOpenEvents;
   final VoidCallback onOpenBrief;
-  final VoidCallback onOpenGames;
   final VoidCallback onOpenCommunity;
   final VoidCallback onOpenPromoteChannel;
-  final VoidCallback onOpenAppGuide;
+  final VoidCallback onOpenSupport;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenSecurityInfo;
   final VoidCallback onLogout;
 
   const AppDrawer({
     super.key,
     required this.user,
     required this.hasLiveEvent,
+    required this.selectedGameMode,
+    required this.onGameModeChanged,
     required this.onOpenEvents,
     required this.onOpenBrief,
-    required this.onOpenGames,
     required this.onOpenCommunity,
     required this.onOpenPromoteChannel,
-    required this.onOpenAppGuide,
+    required this.onOpenSupport,
     required this.onOpenSettings,
-    required this.onOpenSecurityInfo,
     required this.onLogout,
   });
 
   @override
   Widget build(BuildContext context) {
     final userPhotoUrl = user.userPhotoUrl;
+    final dividerColor = Colors.white.withValues(alpha: 0.08);
 
     return Drawer(
       backgroundColor: AppTheme.deepDarkBg,
@@ -45,78 +48,51 @@ class AppDrawer extends StatelessWidget {
           color: AppTheme.deepDarkBg,
           border: Border(
             right: BorderSide(
-              color: AppTheme.hextechCyan.withValues(alpha: 0.25),
-              width: 1.2,
+              color: AppTheme.hextechCyan.withValues(alpha: 0.22),
+              width: 1.0,
             ),
           ),
         ),
         child: SafeArea(
           child: Column(
             children: [
-              // Header del Drawer
+              // Header del Drawer: Logo libre + Drafting + Desplegable WR / LoL PC
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+                padding: const EdgeInsets.fromLTRB(18, 18, 14, 14),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              colors: [AppTheme.hextechCyan, AppTheme.hextechBlue],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.hextechCyan.withValues(alpha: 0.35),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.auto_awesome,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Drafting',
-                          style: AppTypography.display(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+                    const Icon(
+                      Icons.auto_awesome,
+                      color: AppTheme.hextechCyan,
+                      size: 22,
                     ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white60,
-                        size: 22,
+                    const SizedBox(width: 8),
+                    Text(
+                      'Drafting',
+                      style: AppTypography.display(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: Colors.white,
                       ),
-                      onPressed: () => Navigator.of(context).pop(),
                     ),
+                    const Spacer(),
+                    _buildGameModeDropdown(context),
                   ],
                 ),
               ),
 
-              Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+              Divider(color: dividerColor, height: 1),
 
-              // Opciones del Menú
+              // Opciones principales al aire libre (sin cuadros ni círculos)
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   children: [
-                    HextechMenuTile(
+                    _DrawerOpenItem(
                       icon: Icons.podcasts_rounded,
                       iconColor: AppTheme.hextechCrimson,
-                      title: 'Eventos & En Vivo',
-                      subtitle: 'Directos y novedades de la comunidad',
+                      title: 'Eventos & Novedades',
                       badge: hasLiveEvent ? 'EN VIVO' : null,
                       badgeColor: AppTheme.hextechCrimson,
                       onTap: () {
@@ -124,45 +100,31 @@ class AppDrawer extends StatelessWidget {
                         onOpenEvents();
                       },
                     ),
-                    const SizedBox(height: 6),
-                    HextechMenuTile(
-                      icon: Icons.movie_filter_rounded,
+                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
+                    _DrawerOpenItem(
+                      icon: Icons.local_fire_department_rounded,
                       iconColor: AppTheme.hextechCrimson,
-                      title: 'Brief (Videos)',
-                      subtitle: 'Jugadas cortas de la comunidad',
+                      title: 'Brief',
                       onTap: () {
                         Navigator.of(context).pop();
                         onOpenBrief();
                       },
                     ),
-                    const SizedBox(height: 6),
-                    HextechMenuTile(
-                      icon: Icons.sports_esports_rounded,
-                      iconColor: AppTheme.hextechEmerald,
-                      title: 'Minijuegos & Trivia',
-                      subtitle: 'Esquivos, Wombo Arena y Trivia WR',
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenGames();
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    HextechMenuTile(
-                      icon: Icons.forum_rounded,
+                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
+                    _DrawerOpenItem(
+                      icon: Icons.forum_outlined,
                       iconColor: AppTheme.hextechCyan,
-                      title: 'Debates',
-                      subtitle: 'Foro y opiniones de Wild Rift',
+                      title: 'Comunidad',
                       onTap: () {
                         Navigator.of(context).pop();
                         onOpenCommunity();
                       },
                     ),
-                    const SizedBox(height: 6),
-                    HextechMenuTile(
-                      icon: Icons.rocket_launch_rounded,
+                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
+                    _DrawerOpenItem(
+                      icon: Icons.rocket_launch_outlined,
                       iconColor: AppTheme.hextechPink,
-                      title: 'Impulsa tu Canal',
-                      subtitle: 'Conecta tus redes • Exclusivo PRO',
+                      title: 'Impulsa tu canal',
                       badge: 'PRO',
                       badgeColor: AppTheme.hextechGold,
                       onTap: () {
@@ -170,160 +132,303 @@ class AppDrawer extends StatelessWidget {
                         onOpenPromoteChannel();
                       },
                     ),
-                    const SizedBox(height: 6),
-                    HextechMenuTile(
-                      icon: Icons.menu_book_rounded,
-                      iconColor: AppTheme.hextechCyan,
-                      title: 'Guía de Drafting',
-                      subtitle: 'Aprende a sacarle el máximo provecho',
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenAppGuide();
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
-                    const SizedBox(height: 12),
-                    HextechMenuTile(
-                      icon: Icons.settings_suggest_rounded,
-                      iconColor: AppTheme.hextechCyan,
-                      title: 'Ajustes',
-                      subtitle: 'Idioma, tutorial y preferencias',
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenSettings();
-                      },
-                    ),
+                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
                   ],
                 ),
               ),
 
-              // Footer del Menú Lateral
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenSecurityInfo();
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.hextechEmerald.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: AppTheme.hextechEmerald.withValues(alpha: 0.3),
+              // Sección inferior anclada: Soporte, Ajustes y Cuenta (al aire libre)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Divider(color: dividerColor, height: 1),
+                  _DrawerOpenItem(
+                    icon: Icons.help_outline_rounded,
+                    iconColor: AppTheme.hextechCyan,
+                    title: 'Soporte',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenSupport();
+                    },
+                  ),
+                  Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
+                  _DrawerOpenItem(
+                    icon: Icons.settings_outlined,
+                    iconColor: Colors.white70,
+                    title: 'Ajustes',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onOpenSettings();
+                    },
+                  ),
+                  Divider(color: dividerColor, height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 10, 14),
+                    child: Row(
+                      children: [
+                        ProAvatarRing(
+                          isPro: user.hasActivePass ||
+                              user.isSubscribed ||
+                              user.hasDonatedIosLaunch,
+                          borderWidth: 2.0,
+                          padding: 1.5,
+                          child: CircleAvatar(
+                            radius: 17,
+                            backgroundColor: AppTheme.primary.withValues(alpha: 0.3),
+                            backgroundImage:
+                                userPhotoUrl != null ? NetworkImage(userPhotoUrl) : null,
+                            child: userPhotoUrl == null
+                                ? const Icon(Icons.person_outline_rounded, color: Colors.white, size: 19)
+                                : null,
                           ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.verified_user_rounded,
-                              color: AppTheme.hextechEmerald,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '100% Seguro • Cumple políticas Riot',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.display(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.hextechEmeraldLight,
-                                ),
-                              ),
-                            ),
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              color: AppColors.hextechEmeraldLight,
-                              size: 13,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardDark.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                      ),
-                      child: Row(
-                        children: [
-                          ProAvatarRing(
-                            isPro: user.hasActivePass ||
-                                user.isSubscribed ||
-                                user.hasDonatedIosLaunch,
-                            borderWidth: 2.2,
-                            padding: 1.8,
-                            child: CircleAvatar(
-                              radius: 17,
-                              backgroundColor: AppTheme.primary.withValues(alpha: 0.3),
-                              backgroundImage:
-                                  userPhotoUrl != null ? NetworkImage(userPhotoUrl) : null,
-                              child: userPhotoUrl == null
-                                  ? const Icon(Icons.person, color: Colors.white, size: 18)
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (user.userName != null && user.userName!.isNotEmpty)
-                                  Text(
-                                    user.userName!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.display(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (user.userName != null && user.userName!.isNotEmpty)
                                 Text(
-                                  user.userEmail ?? AppConfig.fallbackUserEmail,
+                                  user.userName!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white.withValues(alpha: 0.6),
+                                  style: AppTypography.display(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
                                   ),
                                 ),
-                              ],
-                            ),
+                              Text(
+                                user.userEmail ?? AppConfig.fallbackUserEmail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.white.withValues(alpha: 0.58),
+                                ),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            tooltip: 'Cerrar Sesión',
-                            icon: const Icon(
-                              Icons.logout_rounded,
-                              color: AppTheme.hextechCrimson,
-                              size: 20,
-                            ),
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              onLogout();
-                            },
+                        ),
+                        IconButton(
+                          tooltip: 'Cerrar Sesión',
+                          icon: const Icon(
+                            Icons.logout_rounded,
+                            color: AppTheme.hextechCrimson,
+                            size: 21,
                           ),
-                        ],
-                      ),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onLogout();
+                          },
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGameModeDropdown(BuildContext context) {
+    final bool isWildRift = selectedGameMode == 'wild_rift';
+    final Color modeColor = isWildRift ? AppTheme.hextechCyan : AppTheme.hextechGold;
+
+    return Theme(
+      data: Theme.of(context).copyWith(cardColor: AppTheme.surface),
+      child: PopupMenuButton<String>(
+        tooltip: 'Cambiar juego',
+        offset: const Offset(0, 44),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: modeColor.withValues(alpha: 0.45),
+            width: 1.2,
+          ),
+        ),
+        color: AppColors.background,
+        onSelected: (value) {
+          if (value != selectedGameMode) {
+            HapticFeedback.selectionClick();
+            onGameModeChanged(value);
+          }
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem<String>(
+            value: 'wild_rift',
+            child: Row(
+              children: [
+                Image.asset(
+                  'assets/images/logo_wild_rift.png',
+                  height: 24,
+                  width: 24,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Wild Rift',
+                  style: AppTypography.display(
+                    fontSize: 14,
+                    fontWeight: isWildRift ? FontWeight.w800 : FontWeight.w600,
+                    color: isWildRift ? AppTheme.hextechCyan : Colors.white70,
+                  ),
+                ),
+                const Spacer(),
+                if (isWildRift)
+                  const Icon(
+                    Icons.check_rounded,
+                    color: AppTheme.hextechCyan,
+                    size: 18,
+                  ),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(height: 1),
+          PopupMenuItem<String>(
+            value: 'lol_pc',
+            child: Row(
+              children: [
+                Image.asset(
+                  'assets/images/logo_lol_pc.png',
+                  height: 24,
+                  width: 24,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'LoL PC',
+                  style: AppTypography.display(
+                    fontSize: 14,
+                    fontWeight: !isWildRift ? FontWeight.w800 : FontWeight.w600,
+                    color: !isWildRift ? AppTheme.hextechGold : Colors.white70,
+                  ),
+                ),
+                const Spacer(),
+                if (!isWildRift)
+                  const Icon(
+                    Icons.check_rounded,
+                    color: AppTheme.hextechGold,
+                    size: 18,
+                  ),
+              ],
+            ),
+          ),
+        ],
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: modeColor.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: modeColor.withValues(alpha: 0.48),
+              width: 1.2,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                isWildRift
+                    ? 'assets/images/logo_wild_rift.png'
+                    : 'assets/images/logo_lol_pc.png',
+                height: 20,
+                width: 20,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                isWildRift ? 'Wild Rift' : 'LoL PC',
+                style: AppTypography.display(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: modeColor,
+                ),
+              ),
+              const SizedBox(width: 3),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: modeColor,
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerOpenItem extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? badge;
+  final Color? badgeColor;
+  final VoidCallback onTap;
+
+  const _DrawerOpenItem({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.onTap,
+    this.badge,
+    this.badgeColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      splashColor: iconColor.withValues(alpha: 0.08),
+      highlightColor: Colors.white.withValues(alpha: 0.03),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        child: Row(
+          children: [
+            Icon(icon, color: iconColor, size: 23),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.display(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.92),
+                ),
+              ),
+            ),
+            if (badge != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                decoration: BoxDecoration(
+                  color: (badgeColor ?? AppTheme.hextechGold).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: (badgeColor ?? AppTheme.hextechGold).withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Text(
+                  badge!,
+                  style: AppTypography.display(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: badgeColor ?? AppTheme.hextechGold,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

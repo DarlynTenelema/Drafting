@@ -80,7 +80,7 @@ class _IndexScreenState extends State<IndexScreen>
   int _briefUnreadNotificationsCount = 0;
   Map<String, dynamic>? _liveEvent;
 
-  int _currentTab = 2; // 0: Builds, 1: Manual, 2: Index, 3: Tienda
+  int _currentTab = 2; // 0: Libro, 1: Laboratorio, 2: Index, 3: Aureon, 4: Game
 
   /// Sistema de Lazy Load y Priorización estilo SO:
   /// - Solo se montan en RAM las pestañas que el usuario realmente ha visitado.
@@ -208,36 +208,23 @@ class _IndexScreenState extends State<IndexScreen>
     }
   }
 
-  Future<void> _openGamesScreen() async {
+  Future<void> _openStoreScreen() async {
     if (!mounted) return;
+    HapticFeedback.selectionClick();
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: AppTheme.darkScaffold,
-          appBar: AppBar(
-            backgroundColor: AppTheme.deepDarkBg,
-            elevation: 0,
-            title: Text(
-              'Minijuegos & Trivia',
-              style: AppTypography.display(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          body: SimulatorHubScreen(
-            userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                ? _user.userName!
-                : 'Invocador',
-            userPhotoUrl: _user.userPhotoUrl,
-            hasActivePass: _user.hasActivePass || _user.isSubscribed,
-            onDataChanged: _fetchUserData,
-          ),
+        builder: (_) => StoreScreen(
+          isTab: false,
+          onDataChanged: _fetchUserData,
+          hasDonatedIosLaunch: _user.hasDonatedIosLaunch,
+          onIosDonationSuccess: _markIosLaunchDonated,
+          onOpenPromoteChannel: _openPromoteChannelScreen,
         ),
       ),
     );
-    await _restorePortraitOrientation();
+    if (mounted) {
+      _fetchUserData();
+    }
   }
 
   Future<void> _openCommunityScreen() async {
@@ -544,24 +531,33 @@ class _IndexScreenState extends State<IndexScreen>
     );
   }
 
+  void _showSupportModal() {
+    HomeModals.showSupportSheet(
+      context,
+      userEmail: _user.userEmail,
+      onOpenAppGuide: _openAppGuide,
+    );
+  }
+
   Widget _buildDrawer() {
     return AppDrawer(
       user: _user,
       hasLiveEvent: _liveEvent != null,
+      selectedGameMode: _selectedGameMode,
+      onGameModeChanged: _updateGameMode,
       onOpenEvents: _openEventsScreen,
       onOpenBrief: () => _openBriefScreen(),
-      onOpenGames: _openGamesScreen,
       onOpenCommunity: _openCommunityScreen,
       onOpenPromoteChannel: _openPromoteChannelScreen,
-      onOpenAppGuide: _openAppGuide,
+      onOpenSupport: _showSupportModal,
       onOpenSettings: _showSettingsModal,
-      onOpenSecurityInfo: () => HomeModals.showSecurityInfoDialog(context),
       onLogout: _showLogoutDialog,
     );
   }
 
   Future<void> _onTabSelected(int index) async {
-    if (_currentTab == 3 && index != 3) {
+    final int gameTabIndex = AppConfig.enableCoachChat ? 4 : 3;
+    if (_currentTab == gameTabIndex && index != gameTabIndex) {
       await _restorePortraitOrientation();
     }
     if (!mounted) return;
@@ -700,7 +696,23 @@ class _IndexScreenState extends State<IndexScreen>
   Future<void> _openVoiceProfileScreen() async {
     HapticFeedback.selectionClick();
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => VoiceHubScreen(
+          selectedMainRole: _selectedMainRole,
+          onMainRoleChanged: _updateMainRole,
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ));
+          return SlideTransition(position: slide, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 280),
+      ),
     );
     _fetchUserData();
   }
@@ -795,26 +807,28 @@ class _IndexScreenState extends State<IndexScreen>
                 2,
                 _buildHomeContent,
               ),
-              // 3: Tienda (Drafting Pass + Impulsa tu Canal + Campaña iOS)
-              _buildPrioritizedTab(
-                3,
-                () => StoreScreen(
-                  isTab: true,
-                  onDataChanged: _fetchUserData,
-                  hasDonatedIosLaunch: _user.hasDonatedIosLaunch,
-                  onIosDonationSuccess: _markIosLaunchDonated,
-                  onOpenPromoteChannel: _openPromoteChannelScreen,
-                ),
-              ),
+              // 3: Aureon (Coach IA Local)
               if (AppConfig.enableCoachChat)
                 _buildPrioritizedTab(
-                  4,
+                  3,
                   () => CoachChatScreen(
                     userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
                         ? _user.userName!
                         : 'Invocador',
                   ),
                 ),
+              // 4 (o 3 si Aureon está desactivado): Game (Minijuegos & Trivia)
+              _buildPrioritizedTab(
+                AppConfig.enableCoachChat ? 4 : 3,
+                () => SimulatorHubScreen(
+                  userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                      ? _user.userName!
+                      : 'Invocador',
+                  userPhotoUrl: _user.userPhotoUrl,
+                  hasActivePass: _user.hasActivePass || _user.isSubscribed,
+                  onDataChanged: _fetchUserData,
+                ),
+              ),
             ],
           ),
           bottomNavigationBar: AppBottomNavBar(
@@ -832,6 +846,9 @@ class _IndexScreenState extends State<IndexScreen>
   Widget _buildHomeContent() {
     return HomeTabView(
       isActive: _isActive,
+      isPro: _user.hasActivePass ||
+          _user.isSubscribed ||
+          _user.hasDonatedIosLaunch,
       selectedGameMode: _selectedGameMode,
       selectedMainRole: _selectedMainRole,
       selectedOtpChampion: _selectedOtpChampion,
@@ -844,7 +861,7 @@ class _IndexScreenState extends State<IndexScreen>
       onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
       onOpenAppGuide: _openAppGuide,
       onOpenBriefNotifications: _openBriefNotificationsFromIndex,
-      onGameModeChanged: _updateGameMode,
+      onOpenStore: _openStoreScreen,
       onMainRoleChanged: _updateMainRole,
       onOpenSecurityInfo: () => HomeModals.showSecurityInfoDialog(context),
       onOpenEvents: _openEventsScreen,

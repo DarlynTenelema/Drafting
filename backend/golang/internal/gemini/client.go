@@ -1617,17 +1617,30 @@ type CoachProfileImageInput struct {
 	ImageBase64 string
 }
 
+const (
+	Gemini25FlashInputCostPerMillion  = 0.30
+	Gemini25FlashOutputCostPerMillion = 2.50
+)
+
+// EstimateGemini25FlashCostUSD calcula el costo real en USD de una llamada a gemini-2.5-flash.
+func EstimateGemini25FlashCostUSD(promptTokens, outputTokens int32) float64 {
+	inCost := (float64(promptTokens) / 1_000_000.0) * Gemini25FlashInputCostPerMillion
+	outCost := (float64(outputTokens) / 1_000_000.0) * Gemini25FlashOutputCostPerMillion
+	return inCost + outCost
+}
+
 type CoachProfileAnalysisResult struct {
 	VisibleSummary string
 	LocalAiMemory  string
 	TokensUsed     int32
+	CostUSD        float64
 }
 
-// AnalyzeCoachProfileImages analiza de 1 a 10 capturas de estadísticas de Wild Rift en una sola llamada
+// AnalyzeCoachProfileImages analiza de 1 a 5 capturas de estadísticas de Wild Rift en una sola llamada
 // a gemini-2.5-flash y genera:
 //  1. visible_summary: diagnóstico claro y estructurado para mostrar en pantalla al jugador.
-//  2. local_ai_memory: instrucción ultra-compacta (~180-250 tokens) para inyectar en Aureon Local
-//     y permitir chat ilimitado a $0 con contexto real del usuario.
+//  2. local_ai_memory: ficha compacta (~180-250 tokens) para inyectar en Aureon Chat
+//     con el contexto real del usuario.
 func AnalyzeCoachProfileImages(
 	ctx context.Context,
 	images []CoachProfileImageInput,
@@ -1706,14 +1719,21 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown, sin bloques de código, sin 
 	}
 
 	var tokens int32 = 0
+	var costUSD float64 = 0
 	if resp.UsageMetadata != nil {
 		tokens = resp.UsageMetadata.TotalTokenCount
-		log.Printf("📊 [coach-profile / gemini-2.5-flash] Images=%d | Prompt=%d | Output=%d | Total=%d",
+		outTokens := resp.UsageMetadata.CandidatesTokenCount + resp.UsageMetadata.ThoughtsTokenCount
+		costUSD = EstimateGemini25FlashCostUSD(resp.UsageMetadata.PromptTokenCount, outTokens)
+		log.Printf("📊 [coach-profile / gemini-2.5-flash] Images=%d | Prompt=%d | Output=%d | Total=%d | Cost=$%.5f",
 			len(images),
 			resp.UsageMetadata.PromptTokenCount,
-			resp.UsageMetadata.CandidatesTokenCount,
+			outTokens,
 			resp.UsageMetadata.TotalTokenCount,
+			costUSD,
 		)
+	} else {
+		// Fallback conservador si no viene UsageMetadata
+		costUSD = EstimateGemini25FlashCostUSD(int32(len(images)*1100+500), 600)
 	}
 
 	raw := strings.TrimSpace(resp.Text())
@@ -1732,6 +1752,7 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown, sin bloques de código, sin 
 			VisibleSummary: cleanFallback,
 			LocalAiMemory:  cleanFallback,
 			TokensUsed:     tokens,
+			CostUSD:        costUSD,
 		}, nil
 	}
 
@@ -1739,5 +1760,154 @@ Devuelve ÚNICAMENTE un JSON válido (sin markdown, sin bloques de código, sin 
 		VisibleSummary: strings.TrimSpace(strings.ReplaceAll(parsed.VisibleSummary, "**", "")),
 		LocalAiMemory:  strings.TrimSpace(strings.ReplaceAll(parsed.LocalAiMemory, "**", "")),
 		TokensUsed:     tokens,
+		CostUSD:        costUSD,
+	}, nil
+}
+
+type CoachChatTurn struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type CoachChatResult struct {
+	Text         string
+	PromptTokens int32
+	OutputTokens int32
+	TokensUsed   int32
+	CostUSD      float64
+}
+
+// CoachChatReply genera la respuesta conversacional de Aureon Coach usando gemini-2.5-flash estándar
+// (con ThinkingBudget=0 y MaxOutputTokens calibrado para respuestas útiles y ligeramente extensas
+// en un rango de ~$0.001 a $0.002 por consulta).
+func CoachChatReply(
+	ctx context.Context,
+	message string,
+	history []CoachChatTurn,
+	playerMemory string,
+	screenshotContext string,
+	lang string,
+) (CoachChatResult, error) {
+	if aiClient == nil {
+		return CoachChatResult{}, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+	msg := strings.TrimSpace(message)
+	if msg == "" {
+		return CoachChatResult{}, fmt.Errorf("el mensaje no puede estar vacío")
+	}
+
+	selectedLang := NormalizeLanguage(lang)
+	langInstr := "Responde siempre en español natural, cercano y claro."
+	switch selectedLang {
+	case "en":
+		langInstr = "Always reply in natural, warm, clear English."
+	case "pt":
+		langInstr = "Responda sempre em português do Brasil natural, amigável e claro."
+	case "fr":
+		langInstr = "Réponds toujours en français naturel, bienveillant et clair."
+	}
+
+	var sysBuilder strings.Builder
+	sysBuilder.WriteString("Eres Aureon, el Coach experto y amigo de League of Legends: Wild Rift dentro de la app Drafting.\n")
+	sysBuilder.WriteString("Tu objetivo es ayudar al jugador a reflexionar sobre sus partidas, detectar errores concretos, mejorar su toma de decisiones (macro, oleadas, objetivos, builds, runas, matchups) y mantener una mentalidad sólida sin tilt.\n")
+	sysBuilder.WriteString(langInstr + "\n")
+	sysBuilder.WriteString("Reglas estrictas:\n")
+	sysBuilder.WriteString("- Usa SOLO datos reales de Wild Rift (no confundas ítems de LoL PC; recuerda que en Wild Rift actual Reloj de arena de Zhonya y Cimitarra mercurial son objetos completos y las botas evolucionan a Nivel 3; jamás confundas objetos de tienda con runas).\n")
+	sysBuilder.WriteString("- Extensión equilibrada: da respuestas completas y ligeramente detalladas (aprox. 180 a 300 palabras), estructuradas con encabezados cortos (###), viñetas (-) y **negritas** en puntos clave, sin relleno innecesario.\n")
+	sysBuilder.WriteString("- Cierra casi siempre con 1 pregunta breve o mini-misión práctica para ayudar al jugador a reflexionar sobre su próxima partida.\n")
+
+	if mem := strings.TrimSpace(playerMemory); mem != "" {
+		if len(mem) > 1200 {
+			mem = mem[:1200]
+		}
+		sysBuilder.WriteString("\n[PERFIL_DEL_JUGADOR]\n")
+		sysBuilder.WriteString(mem)
+		sysBuilder.WriteString("\nUsa este perfil de forma natural cuando sea relevante para personalizar tus consejos.\n")
+	}
+
+	// Mantener solo los últimos 6 turnos (3 intercambios) truncados para acotar el costo de input
+	const maxHistoryTurns = 6
+	const maxTurnChars = 600
+	startIdx := 0
+	if len(history) > maxHistoryTurns {
+		startIdx = len(history) - maxHistoryTurns
+	}
+
+	contents := make([]*genai.Content, 0, (len(history)-startIdx)+1)
+	for _, h := range history[startIdx:] {
+		c := strings.TrimSpace(h.Content)
+		if c == "" {
+			continue
+		}
+		if len(c) > maxTurnChars {
+			c = c[:maxTurnChars] + "..."
+		}
+		role := "user"
+		if strings.EqualFold(h.Role, "assistant") || strings.EqualFold(h.Role, "model") {
+			role = "model"
+		}
+		contents = append(contents, &genai.Content{
+			Role:  role,
+			Parts: []*genai.Part{{Text: c}},
+		})
+	}
+
+	var userPrompt strings.Builder
+	if shot := strings.TrimSpace(screenshotContext); shot != "" {
+		if len(shot) > 1600 {
+			shot = shot[:1600]
+		}
+		userPrompt.WriteString("[DATOS_DE_CAPTURAS_OCR]\n")
+		userPrompt.WriteString(shot)
+		userPrompt.WriteString("\n\n")
+	}
+	userPrompt.WriteString(msg)
+
+	contents = append(contents, &genai.Content{
+		Role:  "user",
+		Parts: []*genai.Part{{Text: userPrompt.String()}},
+	})
+
+	thinkingBudget := int32(0)
+	temp := float32(0.45)
+	cfg := &genai.GenerateContentConfig{
+		SystemInstruction: &genai.Content{
+			Parts: []*genai.Part{{Text: sysBuilder.String()}},
+		},
+		Temperature:     &temp,
+		MaxOutputTokens: 560,
+		ThinkingConfig:  &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
+	}
+
+	resp, err := aiClient.Models.GenerateContent(ctx, "gemini-2.5-flash", contents, cfg)
+	if err != nil || resp == nil {
+		return CoachChatResult{}, fmt.Errorf("error generando respuesta de Aureon: %w", err)
+	}
+
+	var promptTok, outTok, totalTok int32
+	var costUSD float64
+	if resp.UsageMetadata != nil {
+		promptTok = resp.UsageMetadata.PromptTokenCount
+		outTok = resp.UsageMetadata.CandidatesTokenCount + resp.UsageMetadata.ThoughtsTokenCount
+		totalTok = resp.UsageMetadata.TotalTokenCount
+		costUSD = EstimateGemini25FlashCostUSD(promptTok, outTok)
+		log.Printf("📊 [coach-chat / gemini-2.5-flash] Prompt=%d | Output=%d | Total=%d | Cost=$%.5f",
+			promptTok, outTok, totalTok, costUSD,
+		)
+	} else {
+		costUSD = 0.0015
+	}
+
+	replyText := strings.TrimSpace(resp.Text())
+	if replyText == "" {
+		return CoachChatResult{}, fmt.Errorf("Aureon devolvió una respuesta vacía")
+	}
+
+	return CoachChatResult{
+		Text:         replyText,
+		PromptTokens: promptTok,
+		OutputTokens: outTok,
+		TokensUsed:   totalTok,
+		CostUSD:      costUSD,
 	}, nil
 }

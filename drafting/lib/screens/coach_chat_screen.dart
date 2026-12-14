@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../theme/app_theme.dart';
@@ -38,14 +39,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   final ImagePicker _picker = ImagePicker();
   final List<_CoachMessage> _messages = [];
 
-  StreamSubscription<Map<dynamic, dynamic>>? _eventSub;
   Timer? _typewriterTimer;
-
-  bool _modelDownloaded = false;
-  bool _modelDownloading = false;
-  int _downloadProgress = 0;
-  double _modelSizeMb = 0.0;
-  String _modelName = 'Aureon';
 
   bool _isSending = false;
   bool _isParsingImages = false;
@@ -60,16 +54,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     super.initState();
     _loadSavedHistory();
     _loadPlayerProfileMemory();
-    _refreshModelStatus();
-    _listenNativeEvents();
-    LanguageService.instance.languageNotifier.addListener(_onLanguageChanged);
-  }
-
-  void _onLanguageChanged() {
-    // Espera breve para que NativeService.setNativeLanguage persista en drafting_prefs
-    Future.delayed(const Duration(milliseconds: 150), () {
-      if (mounted) _refreshModelStatus();
-    });
   }
 
   Future<void> _loadPlayerProfileMemory() async {
@@ -92,9 +76,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   @override
   void dispose() {
-    LanguageService.instance.languageNotifier.removeListener(_onLanguageChanged);
     _typewriterTimer?.cancel();
-    _eventSub?.cancel();
     _inputCtrl.dispose();
     _inputFocus.dispose();
     _scrollCtrl.dispose();
@@ -164,61 +146,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_historyPrefsKey);
     } catch (_) {}
-  }
-
-  Future<void> _refreshModelStatus() async {
-    final status = await NativeService.getCoachModelStatus();
-    if (!mounted) return;
-    setState(() {
-      _modelDownloaded = status['isDownloaded'] == true;
-      _modelDownloading = status['isDownloading'] == true;
-      _modelSizeMb = (status['sizeMb'] is num) ? (status['sizeMb'] as num).toDouble() : 0.0;
-      _modelName = status['modelName']?.toString() ?? 'Aureon';
-    });
-  }
-
-  void _listenNativeEvents() {
-    _eventSub = NativeService.onEvent.listen((event) {
-      if (!mounted) return;
-      final status = event['status']?.toString() ?? '';
-      if (status == 'COACH_MODEL_DOWNLOADING') {
-        setState(() {
-          _modelDownloading = true;
-          _downloadProgress = (event['progress'] is int) ? event['progress'] as int : _downloadProgress;
-        });
-      } else if (status == 'COACH_MODEL_READY') {
-        setState(() {
-          _modelDownloading = false;
-          _modelDownloaded = true;
-          _downloadProgress = 100;
-        });
-        _refreshModelStatus();
-        AppSnackBar.showSuccess(
-          context,
-          _tr(
-            '¡Aureon instalado y verificado! ✨',
-            'Aureon installed and verified! ✨',
-            'Aureon instalado e verificado! ✨',
-            'Aureon installé et vérifié ! ✨',
-          ),
-        );
-      } else if (status == 'COACH_MODEL_ERROR') {
-        final msg = event['message']?.toString() ??
-            _tr(
-              'Error al descargar Aureon.',
-              'Failed to download Aureon.',
-              'Erro ao baixar o Aureon.',
-              'Erreur lors du téléchargement d\'Aureon.',
-            );
-        setState(() {
-          _modelDownloading = false;
-          _downloadProgress = 0;
-        });
-        AppSnackBar.showError(context, msg);
-      }
-      // Ignoramos COACH_STREAM_TOKEN parciales para evitar texto trabado;
-      // mostramos "pensando..." y animamos la respuesta fluida al estar completa.
-    });
   }
 
   void _animateSmoothReveal(String msgId, String fullText, {bool unlockSending = true}) {
@@ -468,20 +395,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   Future<void> _sendMessage([String? presetText]) async {
     if (_isSending || _isParsingImages) return;
 
-    if (!_modelDownloaded) {
-      AppSnackBar.showCustom(
-        context,
-        message: _tr(
-          'Instala primero el modelo local de Aureon arriba para chatear.',
-          'Install Aureon\'s local model at the top first to start chatting.',
-          'Instale primeiro o modelo local do Aureon lá em cima para conversar.',
-          'Installe d\'abord le modèle local d\'Aureon en haut pour discuter.',
-        ),
-        backgroundColor: AppTheme.hextechPurple,
-      );
-      return;
-    }
-
     final rawText = (presetText ?? _inputCtrl.text).trim();
     final hasImages = _pendingAttachments.isNotEmpty;
     if (rawText.isEmpty && !hasImages) return;
@@ -501,13 +414,15 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       _lastAnalyzedScreenshotJson = combinedJson;
     }
 
-    final history = _messages
+    final allHistory = _messages
         .where((m) => m.text.trim().isNotEmpty && !m.isStreaming)
         .map((m) => {
               'role': m.isUser ? 'user' : 'assistant',
               'content': m.text,
             })
         .toList();
+    final trimmedHistory =
+        allHistory.length > 6 ? allHistory.sublist(allHistory.length - 6) : allHistory;
 
     final reqId = DateTime.now().millisecondsSinceEpoch.toString();
 
@@ -534,29 +449,47 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     });
     _scrollToBottom();
 
-    final effectiveContext = () {
-      final hasMem = _playerProfileMemory.isNotEmpty;
-      final hasShot = combinedJson != null && combinedJson.trim().isNotEmpty;
-      if (hasMem && hasShot) {
-        return '[PERFIL_JUGADOR] $_playerProfileMemory\n$combinedJson';
-      }
-      if (hasMem) {
-        return '[PERFIL_JUGADOR] $_playerProfileMemory';
-      }
-      return combinedJson;
-    }();
-
     try {
-      final res = await NativeService.sendCoachMessage(
-        message: userText,
-        history: history,
-        screenshotJson: effectiveContext,
-        language: _langCode,
-        requestId: reqId,
+      final res = await ApiClient.post(
+        '/api/v1/coach/chat',
+        authenticated: true,
+        body: {
+          'message': userText,
+          'history': trimmedHistory,
+          if (combinedJson != null && combinedJson.trim().isNotEmpty)
+            'screenshot_context': combinedJson,
+          'language': _langCode,
+        },
       );
       if (!mounted || _activeRequestId != reqId) return;
-      final finalText = res['text']?.toString() ?? '';
-      _animateSmoothReveal(reqId, finalText, unlockSending: true);
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final finalText = data['text']?.toString() ?? '';
+        _animateSmoothReveal(reqId, finalText, unlockSending: true);
+      } else if (res.statusCode == 429) {
+        String limitMsg = _tr(
+          'Has alcanzado tu límite mensual de mensajes con Aureon. Se renovará el próximo mes.',
+          'You have reached your monthly message limit with Aureon. It resets next month.',
+          'Você atingiu seu limite mensal de mensagens com o Aureon. Ele será renovado no próximo mês.',
+          'Tu as atteint ta limite mensuelle de messages avec Aureon. Elle se renouvelle le mois prochain.',
+        );
+        try {
+          final errJson = jsonDecode(res.body);
+          if (errJson is Map && errJson['message'] != null) {
+            limitMsg = errJson['message'].toString();
+          }
+        } catch (_) {}
+        final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
+        setState(() {
+          if (idx >= 0) _messages.removeAt(idx);
+          _isSending = false;
+          _activeRequestId = null;
+        });
+        AppSnackBar.showError(context, limitMsg);
+      } else {
+        throw Exception('HTTP ${res.statusCode}');
+      }
     } catch (e) {
       if (!mounted) return;
       final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
@@ -570,41 +503,12 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       AppSnackBar.showError(
         context,
         _tr(
-          'No se pudo generar respuesta ($e). Verifica la RAM libre e inténtalo de nuevo.',
-          'Could not generate response ($e). Check free RAM and try again.',
-          'Não foi possível gerar resposta ($e). Verifique a RAM livre e tente novamente.',
-          'Impossible de générer la réponse ($e). Vérifie la RAM libre et réessaie.',
+          'No se pudo conectar con Aureon ($e). Revisa tu conexión e inténtalo de nuevo.',
+          'Could not reach Aureon ($e). Check your connection and try again.',
+          'Não foi possível conectar ao Aureon ($e). Verifique sua conexão e tente novamente.',
+          'Impossible de joindre Aureon ($e). Vérifie ta connexion et réessaie.',
         ),
       );
-    }
-  }
-
-  Future<void> _startDownloadModel() async {
-    if (_modelDownloading) return;
-    setState(() {
-      _modelDownloading = true;
-      _downloadProgress = 0;
-    });
-    await NativeService.downloadCoachModel();
-  }
-
-  Future<void> _confirmDeleteModel() async {
-    final confirm = await HextechDialog.confirm(
-      context: context,
-      backgroundColor: AppTheme.cardDark,
-      title: _tr('Liberar espacio de Aureon', 'Free up Aureon storage', 'Liberar espaço do Aureon', 'Libérer l\'espace d\'Aureon'),
-      message: _tr(
-        'Se eliminará el modelo local de Aureon. Tu IA de Draft V3 no se verá afectada.',
-        'This will delete Aureon\'s local model. Your Draft V3 AI will not be affected.',
-        'Isso apagará o modelo local do Aureon. Sua IA de Draft V3 não será afetada.',
-        'Cela supprimera le modèle local d\'Aureon. Ton IA Draft V3 ne sera pas touchée.',
-      ),
-      cancelLabel: _tr('Cancelar', 'Cancel', 'Cancelar', 'Annuler'),
-      confirmLabel: _tr('Eliminar', 'Delete', 'Excluir', 'Supprimer'),
-    );
-    if (confirm) {
-      await NativeService.deleteCoachModel();
-      await _refreshModelStatus();
     }
   }
 
@@ -620,28 +524,28 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     final answer = _tr(
       '¡Hola! Así puedes aprovechar a Aureon al máximo en 4 pasos:\n\n'
       '1. Toca el botón circular (+) Entrenar arriba a la derecha.\n'
-      '2. Sube capturas de tus estadísticas de Wild Rift en cualquiera de los 10 espacios libres, sin importar el orden (puede ser tu perfil general, campeones masterizados, historial de partidas, objetos, daño o runas).\n'
+      '2. Sube capturas de tus estadísticas de Wild Rift en cualquiera de los 5 espacios libres, sin importar el orden (puede ser tu perfil general, campeones masterizados, historial de partidas, objetos, daño o runas).\n'
       '3. Pulsa "Analizar y guardar perfil": el sistema leerá tus fotos automáticamente y guardará tu perfil real (rango, rol fuerte, campeones que dominas, fortalezas y debilidades).\n'
-      '4. Regresa aquí y pregúntame lo que quieras de forma ilimitada: con qué campeón subir más rápido, qué estás fallando en tus partidas, cómo mejorar tus builds o cómo corregir rachas de derrotas.\n\n'
-      'Tip: cada espacio se puede actualizar cada 7 días para que tu perfil siempre esté al día.',
+      '4. Regresa aquí y pregúntame lo que quieras: con qué campeón subir más rápido, qué estás fallando en tus partidas, cómo mejorar tus builds o cómo corregir rachas de derrotas.\n\n'
+      'Tip: cada espacio se puede actualizar cada 30 días para que tu perfil siempre esté al día.',
       'Hi! Here is how to get the most out of Aureon in 4 steps:\n\n'
       '1. Tap the circular (+) Entrenar button at the top right.\n'
-      '2. Upload any Wild Rift stat screenshots into any of the 10 open slots in any order (profile, mastered champions, match history, items, damage, or runes).\n'
+      '2. Upload any Wild Rift stat screenshots into any of the 5 open slots in any order (profile, mastered champions, match history, items, damage, or runes).\n'
       '3. Tap "Analyze & save profile": the system automatically reads your images and saves your real player profile.\n'
-      '4. Come back here and chat with me unlimitedly about how to climb faster, fix mistakes, and optimize your champion pool.\n\n'
-      'Tip: each slot refreshes every 7 days so you can keep your profile up to date.',
+      '4. Come back here and chat with me about how to climb faster, fix mistakes, and optimize your champion pool.\n\n'
+      'Tip: each slot refreshes every 30 days so you can keep your profile up to date.',
       'Oi! Veja como aproveitar o Aureon ao máximo em 4 passos:\n\n'
       '1. Toque no botão circular (+) Entrenar no canto superior direito.\n'
-      '2. Envie prints das suas estatísticas do Wild Rift em qualquer um dos 10 espaços livres, sem ordem obrigatória.\n'
+      '2. Envie prints das suas estatísticas do Wild Rift em qualquer um dos 5 espaços livres, sem ordem obrigatória.\n'
       '3. Toque em "Analisar e salvar perfil" para o sistema aprender como você joga.\n'
-      '4. Volte aqui e converse comigo de forma ilimitada sobre como subir de elo, melhorar builds e corrigir erros.\n\n'
-      'Dica: cada espaço pode ser atualizado a cada 7 dias.',
+      '4. Volte aqui e converse comigo sobre como subir de elo, melhorar builds e corrigir erros.\n\n'
+      'Dica: cada espaço pode ser atualizado a cada 30 dias.',
       'Salut ! Voici comment profiter au maximum d\'Aureon en 4 étapes :\n\n'
       '1. Appuie sur le bouton circulaire (+) Entrenar en haut à droite.\n'
-      '2. Envoie tes captures de stats Wild Rift dans n\'importe lequel des 10 emplacements libres, sans ordre imposé.\n'
+      '2. Envoie tes captures de stats Wild Rift dans n\'importe lequel des 5 emplacements libres, sans ordre imposé.\n'
       '3. Appuie sur "Analyser et enregistrer" pour créer ton profil réel.\n'
-      '4. Reviens ici pour discuter avec moi sans limite sur tes champions, builds et axes de progression.\n\n'
-      'Astuce : chaque emplacement se renouvelle tous les 7 jours.',
+      '4. Reviens ici pour discuter avec moi sur tes champions, builds et axes de progression.\n\n'
+      'Astuce : chaque emplacement se renouvelle tous les 30 jours.',
     );
 
     setState(() {
@@ -681,7 +585,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             child: Column(
               children: [
                 _buildHeader(),
-                if (!_modelDownloaded) _buildModelBanner(),
                 Expanded(
                   child: _messages.isEmpty ? _buildWelcomeState() : _buildMessageList(),
                 ),
@@ -735,16 +638,19 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
                     Container(
                       width: 6.5,
                       height: 6.5,
-                      decoration: BoxDecoration(
-                        color: _modelDownloaded ? AppTheme.hextechEmerald : AppTheme.hextechAmber,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.hextechEmerald,
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _modelDownloaded
-                          ? '$_modelName • ${_modelSizeMb.toStringAsFixed(0)} MB'
-                          : _tr('Requiere instalar modelo local', 'Install local model to start', 'Instale o modelo local', 'Installer le modèle local'),
+                      _tr(
+                        'Gemini 2.5 Flash • Coach IA',
+                        'Gemini 2.5 Flash • AI Coach',
+                        'Gemini 2.5 Flash • Coach IA',
+                        'Gemini 2.5 Flash • Coach IA',
+                      ),
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   ],
@@ -804,90 +710,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               tooltip: _tr('Nueva conversación', 'New chat', 'Nova conversa', 'Nouvelle discussion'),
               icon: const Icon(Icons.edit_square, color: Colors.white70, size: 20),
               onPressed: _isSending ? null : _clearConversation,
-            ),
-          if (_modelDownloaded)
-            IconButton(
-              tooltip: _tr('Eliminar modelo local', 'Delete local model', 'Excluir modelo local', 'Supprimer le modèle local'),
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54, size: 20),
-              onPressed: _isSending ? null : _confirmDeleteModel,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModelBanner() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.hextechPurple.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.hextechPurple.withValues(alpha: 0.42)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.download_for_offline_rounded, color: AppTheme.hextechCyan, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _modelDownloading
-                      ? _tr(
-                          'Descargando Aureon ($_downloadProgress%)...',
-                          'Downloading Aureon ($_downloadProgress%)...',
-                          'Baixando Aureon ($_downloadProgress%)...',
-                          'Téléchargement d\'Aureon ($_downloadProgress%)...',
-                        )
-                      : _tr(
-                          'Instala Aureon Local (100% offline)',
-                          'Install Aureon Local (100% offline)',
-                          'Instale o Aureon Local (100% offline)',
-                          'Installe Aureon Local (100% hors ligne)',
-                        ),
-                  style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 3),
-                if (_modelDownloading)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: _downloadProgress / 100.0,
-                      minHeight: 5,
-                      backgroundColor: Colors.white12,
-                      valueColor: const AlwaysStoppedAnimation(AppTheme.hextechCyan),
-                    ),
-                  )
-                else
-                  Text(
-                    _tr(
-                      'Gratis, independiente de tu IA de Draft V3.',
-                      'Free, independent from your Draft V3 AI.',
-                      'Grátis, independente da sua IA de Draft V3.',
-                      'Gratuit, indépendant de ton IA Draft V3.',
-                    ),
-                    style: const TextStyle(color: Colors.white60, fontSize: 11),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (!_modelDownloading)
-            ElevatedButton(
-              onPressed: _startDownloadModel,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.hextechPurple,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                minimumSize: Size.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: Text(
-                _tr('Instalar', 'Install', 'Instalar', 'Installer'),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
             ),
         ],
       ),

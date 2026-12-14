@@ -151,7 +151,7 @@ object CoachKnowledgeBase {
 
             val dmg = c.optString("damage_type", "")
             val spike = c.optString("power_spike", "")
-            val traits = jsonArrayToList(c.optJSONArray("traits")).joinToString(", ")
+            val traits = jsonArrayToList(c.optJSONArray("traits")).take(2).joinToString(", ")
 
             sb.append("[MATCHUP_WR] Campeón: $name | Línea analizada: $targetLane (roles: ${roles.joinToString("/")}) | Daño: $dmg | Pico de poder: $spike")
             if (traits.isNotEmpty()) sb.append(" | Rasgos: $traits")
@@ -165,7 +165,7 @@ object CoachKnowledgeBase {
                 val tc = champsObj.optJSONObject(topCounter)
                 if (tc != null) {
                     val tcSpike = tc.optString("power_spike", "")
-                    val tcTraits = jsonArrayToList(tc.optJSONArray("traits")).joinToString(", ")
+                    val tcTraits = jsonArrayToList(tc.optJSONArray("traits")).take(2).joinToString(", ")
                     val tcRunes = tc.optJSONObject("runes_parsed")?.optString("keystone", "") ?: ""
                     sb.append("[COUNTER_PRINCIPAL] $topCounter ($targetLane): spike=$tcSpike")
                     if (tcTraits.isNotEmpty()) sb.append(", rasgos=$tcTraits")
@@ -205,7 +205,7 @@ object CoachKnowledgeBase {
         }
         val runeRules = kb.optString("wr_rune_rules", "").trim()
         if (runeRules.isNotEmpty()) {
-            sb.append("[REGLAS_RUNAS_WR] ").append(runeRules.take(260)).append("\n")
+            sb.append("[REGLAS_RUNAS_WR] ").append(runeRules.take(140)).append("\n")
         }
     }
 

@@ -25,9 +25,9 @@ class CoachStatSlotDef {
   });
 }
 
-/// Sub-pantalla dentro del Chat Coach donde el usuario sube hasta 10 capturas de sus estadísticas
-/// (con bloqueo de 7 días por campo) para que Gemini 2.5 Flash genere su Perfil y Memoria Compacta
-/// que luego usa Aureon Local de forma 100% ilimitada.
+/// Sub-pantalla dentro del Chat Coach donde el usuario sube hasta 5 capturas de sus estadísticas
+/// (con bloqueo de 30 días por campo) para que Gemini 2.5 Flash genere su Perfil y Memoria Compacta
+/// que luego usa Aureon en el chat.
 class CoachProfileScreen extends StatefulWidget {
   const CoachProfileScreen({super.key});
 
@@ -41,11 +41,6 @@ class CoachProfileScreen extends StatefulWidget {
     CoachStatSlotDef(id: 'slot_3', title: 'Captura 3', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
     CoachStatSlotDef(id: 'slot_4', title: 'Captura 4', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
     CoachStatSlotDef(id: 'slot_5', title: 'Captura 5', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
-    CoachStatSlotDef(id: 'slot_6', title: 'Captura 6', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
-    CoachStatSlotDef(id: 'slot_7', title: 'Captura 7', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
-    CoachStatSlotDef(id: 'slot_8', title: 'Captura 8', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
-    CoachStatSlotDef(id: 'slot_9', title: 'Captura 9', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
-    CoachStatSlotDef(id: 'slot_10', title: 'Captura 10', subtitle: 'Sube cualquier estadística', icon: Icons.add_photo_alternate_rounded),
   ];
 
   @override
@@ -164,7 +159,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
     if (lock != null) {
       AppSnackBar.showError(
         context,
-        'Este campo se desbloquea en ${_formatRemaining(lock)} (1 cambio cada 7 días).',
+        'Este campo se desbloquea en ${_formatRemaining(lock)} (1 cambio cada 30 días).',
       );
       return;
     }
@@ -236,12 +231,12 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
           });
           AppSnackBar.showSuccess(
             context,
-            '¡Estadísticas analizadas! Aureon Local ya tiene tu contexto actualizado.',
+            '¡Estadísticas analizadas! Aureon ya tiene tu contexto actualizado.',
           );
         }
       } else if (res.statusCode == 429) {
         if (mounted) {
-          AppSnackBar.showError(context, res.body.trim().isNotEmpty ? res.body.trim() : 'Campo bloqueado por 7 días.');
+          AppSnackBar.showError(context, res.body.trim().isNotEmpty ? res.body.trim() : 'Campo bloqueado por 30 días.');
         }
       } else {
         if (mounted) {
@@ -322,7 +317,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Sube hasta 10 capturas de Wild Rift en cualquier orden (perfil, campeones, partidas, objetos, daño o runas). El sistema detecta automáticamente qué es cada foto y entrena a Aureon para chatear contigo de forma ilimitada. Cada espacio se renueva cada 7 días.',
+                            'Sube hasta 5 capturas de Wild Rift en cualquier orden (perfil, campeones, partidas, objetos, daño o runas). El sistema detecta automáticamente qué es cada foto y entrena a Aureon para darte consejos personalizados. Cada espacio se renueva cada 30 días.',
                             style: AppTypography.body(fontSize: 12, color: Colors.white.withValues(alpha: 0.88)),
                           ),
                         ),
@@ -373,7 +368,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '10 ESPACIOS LIBRES (SIN ORDEN)',
+                        '5 ESPACIOS LIBRES (SIN ORDEN)',
                         style: AppTypography.display(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -491,7 +486,7 @@ class _CoachProfileScreenState extends State<CoachProfileScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  isLocked ? 'Actualizado · espera 7 días' : slot.subtitle,
+                                  isLocked ? 'Actualizado · espera 30 días' : slot.subtitle,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTypography.body(

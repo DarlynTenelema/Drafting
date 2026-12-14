@@ -161,9 +161,10 @@ func main() {
 			r.Post("/draft/extract-vision", handlers.ExtractDraftVision)
 			r.Post("/draft/strategy", handlers.DraftStrategyGuide)
 
-			// Aureon Coach: Perfil de Estadísticas (10 campos con cooldown de 7 días + memoria para IA Local)
+			// Aureon Coach: Perfil de Estadísticas (5 campos con cooldown de 30 días) y Chat con Gemini 2.5 Flash (tope $1.50/mes)
 			r.Get("/coach/profile", handlers.GetCoachProfile)
 			r.Post("/coach/analyze-profile", handlers.AnalyzeCoachProfile)
+			r.Post("/coach/chat", handlers.CoachChat)
 
 			// Store, Packs, Subscriptions & Drafting Pass
 			r.Get("/store/catalog", handlers.GetStoreCatalog)
