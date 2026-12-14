@@ -1846,6 +1846,14 @@ func CoachChatReply(
 		if strings.EqualFold(h.Role, "assistant") || strings.EqualFold(h.Role, "model") {
 			role = "model"
 		}
+		// Garantizar alternancia estricta user/model (Gemini rechaza turnos consecutivos del mismo rol)
+		if len(contents) == 0 && role == "model" {
+			continue
+		}
+		if len(contents) > 0 && contents[len(contents)-1].Role == role {
+			contents[len(contents)-1].Parts[0].Text += "\n" + c
+			continue
+		}
 		contents = append(contents, &genai.Content{
 			Role:  role,
 			Parts: []*genai.Part{{Text: c}},
@@ -1863,10 +1871,14 @@ func CoachChatReply(
 	}
 	userPrompt.WriteString(msg)
 
-	contents = append(contents, &genai.Content{
-		Role:  "user",
-		Parts: []*genai.Part{{Text: userPrompt.String()}},
-	})
+	if len(contents) > 0 && contents[len(contents)-1].Role == "user" {
+		contents[len(contents)-1].Parts[0].Text += "\n" + userPrompt.String()
+	} else {
+		contents = append(contents, &genai.Content{
+			Role:  "user",
+			Parts: []*genai.Part{{Text: userPrompt.String()}},
+		})
+	}
 
 	thinkingBudget := int32(0)
 	temp := float32(0.45)

@@ -506,4 +506,22 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_video_replies_parent ON reel_video_replies(parent_reel_id, created_at DESC)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reel_video_replies_user ON reel_video_replies(user_id)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_reels_weekly_ranking ON reels(created_at DESC) WHERE active = true AND deleted_at IS NULL`)
+
+	// Aureon Coach: Perfil de jugador y control de gasto mensual ($1.50/mes)
+	db.Exec(`CREATE TABLE IF NOT EXISTS coach_player_profiles (
+		id bigserial PRIMARY KEY,
+		user_id uuid NOT NULL UNIQUE,
+		visible_summary text DEFAULT '',
+		local_ai_memory text DEFAULT '',
+		slot_timestamps_json text DEFAULT '',
+		monthly_spend_usd double precision NOT NULL DEFAULT 0,
+		spend_period varchar(7) NOT NULL DEFAULT '',
+		created_at timestamp with time zone DEFAULT NOW(),
+		updated_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS visible_summary text DEFAULT ''`)
+	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS local_ai_memory text DEFAULT ''`)
+	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS slot_timestamps_json text DEFAULT ''`)
+	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS monthly_spend_usd double precision NOT NULL DEFAULT 0`)
+	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS spend_period varchar(7) NOT NULL DEFAULT ''`)
 }

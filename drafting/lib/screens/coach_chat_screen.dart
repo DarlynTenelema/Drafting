@@ -31,6 +31,7 @@ class CoachChatScreen extends StatefulWidget {
 
 class _CoachChatScreenState extends State<CoachChatScreen> {
   static const String _historyPrefsKey = 'aureon_coach_chat_history_v2';
+  static const String _autoSpeakPrefsKey = 'aureon_auto_speak_v1';
   static const int _maxAttachments = 5;
 
   final TextEditingController _inputCtrl = TextEditingController();
@@ -40,10 +41,15 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   final List<_CoachMessage> _messages = [];
 
   Timer? _typewriterTimer;
+  StreamSubscription<Map<dynamic, dynamic>>? _ttsEventSub;
 
   bool _isSending = false;
   bool _isParsingImages = false;
   String? _activeRequestId;
+
+  String? _speakingMsgId;
+  int _ttsSession = 0;
+  bool _autoSpeak = false;
 
   final List<_AttachedScreenshot> _pendingAttachments = [];
   String? _lastAnalyzedScreenshotJson;
@@ -54,6 +60,123 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     super.initState();
     _loadSavedHistory();
     _loadPlayerProfileMemory();
+    _loadVoicePrefs();
+    _listenTtsEvents();
+  }
+
+  Future<void> _loadVoicePrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final auto = prefs.getBool(_autoSpeakPrefsKey) ?? false;
+      if (mounted) setState(() => _autoSpeak = auto);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleAutoSpeak() async {
+    HapticFeedback.selectionClick();
+    final next = !_autoSpeak;
+    setState(() => _autoSpeak = next);
+    if (!next && _speakingMsgId != null) {
+      await _stopSpeaking();
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_autoSpeakPrefsKey, next);
+    } catch (_) {}
+    if (!mounted) return;
+    AppSnackBar.showCustom(
+      context,
+      duration: const Duration(seconds: 2),
+      message: next
+          ? _tr(
+              'Voz automática activada: Aureon leerá sus respuestas 🔊',
+              'Auto-read enabled: Aureon will read replies aloud 🔊',
+              'Voz automática ativada: Aureon lerá as respostas 🔊',
+              'Lecture auto activée : Aureon lira ses réponses 🔊',
+            )
+          : _tr(
+              'Voz automática desactivada',
+              'Auto-read disabled',
+              'Voz automática desativada',
+              'Lecture auto désactivée',
+            ),
+    );
+  }
+
+  void _listenTtsEvents() {
+    _ttsEventSub = NativeService.onEvent.listen((event) {
+      if (!mounted) return;
+      final status = event['status']?.toString() ?? '';
+      final uttId = event['utteranceId']?.toString() ?? '';
+      if (!uttId.startsWith('aureon_tts_${_ttsSession}_')) return;
+
+      if (status == 'GUIDE_TTS_DONE' || status == 'GUIDE_TTS_ERROR') {
+        if (_speakingMsgId != null) {
+          setState(() => _speakingMsgId = null);
+        }
+      }
+    });
+  }
+
+  String _sanitizeForSpeech(String raw) {
+    return raw
+        .replaceAll(RegExp(r'^#{1,4}\s*', multiLine: true), '')
+        .replaceAll('**', '')
+        .replaceAll('*', '')
+        .replaceAll('`', '')
+        .replaceAll(RegExp(r'^\s*[-•]\s*', multiLine: true), '')
+        .replaceAll(RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]', unicode: true), '')
+        .replaceAll(RegExp(r'\n{2,}'), '. ')
+        .replaceAll('\n', '. ')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+  }
+
+  Future<void> _stopSpeaking() async {
+    _ttsSession++;
+    await NativeService.stopLocalSpeech();
+    if (mounted && _speakingMsgId != null) {
+      setState(() => _speakingMsgId = null);
+    }
+  }
+
+  Future<void> _toggleSpeakMessage(_CoachMessage msg) async {
+    HapticFeedback.selectionClick();
+    if (_speakingMsgId == msg.id) {
+      await _stopSpeaking();
+      return;
+    }
+    await _speakTextForMessage(msg.id, msg.text);
+  }
+
+  Future<void> _speakTextForMessage(String msgId, String rawText) async {
+    final clean = _sanitizeForSpeech(rawText);
+    if (clean.isEmpty) return;
+
+    _ttsSession++;
+    final session = _ttsSession;
+    if (mounted) {
+      setState(() => _speakingMsgId = msgId);
+    }
+
+    final ok = await NativeService.speakLocalText(
+      text: clean,
+      language: _langCode,
+      speechRate: 1.05,
+      utteranceId: 'aureon_tts_${session}_$msgId',
+    );
+    if (!ok && mounted) {
+      setState(() => _speakingMsgId = null);
+      AppSnackBar.showError(
+        context,
+        _tr(
+          'No se pudo iniciar la voz local en este dispositivo.',
+          'Could not start local voice on this device.',
+          'Não foi possível iniciar a voz local neste dispositivo.',
+          'Impossible de démarrer la voix locale sur cet appareil.',
+        ),
+      );
+    }
   }
 
   Future<void> _loadPlayerProfileMemory() async {
@@ -68,6 +191,8 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   Future<void> _openProfileStatsScreen() async {
     HapticFeedback.selectionClick();
+    await _stopSpeaking();
+    if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const CoachProfileScreen()),
     );
@@ -76,6 +201,8 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   @override
   void dispose() {
+    _ttsEventSub?.cancel();
+    NativeService.stopLocalSpeech();
     _typewriterTimer?.cancel();
     _inputCtrl.dispose();
     _inputFocus.dispose();
@@ -137,6 +264,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   Future<void> _clearConversation() async {
     HapticFeedback.lightImpact();
+    await _stopSpeaking();
     setState(() {
       _messages.clear();
       _pendingAttachments.clear();
@@ -427,6 +555,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     final reqId = DateTime.now().millisecondsSinceEpoch.toString();
 
     HapticFeedback.lightImpact();
+    await _stopSpeaking();
     _inputCtrl.clear();
 
     setState(() {
@@ -467,6 +596,9 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final finalText = data['text']?.toString() ?? '';
         _animateSmoothReveal(reqId, finalText, unlockSending: true);
+        if (_autoSpeak && finalText.trim().isNotEmpty) {
+          _speakTextForMessage(reqId, finalText);
+        }
       } else if (res.statusCode == 429) {
         String limitMsg = _tr(
           'Has alcanzado tu límite mensual de mensajes con Aureon. Se renovará el próximo mes.',
@@ -488,7 +620,9 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
         });
         AppSnackBar.showError(context, limitMsg);
       } else {
-        throw Exception('HTTP ${res.statusCode}');
+        final bodyPreview = res.body.trim();
+        final detail = bodyPreview.length > 140 ? '${bodyPreview.substring(0, 140)}...' : bodyPreview;
+        throw Exception('HTTP ${res.statusCode}${detail.isNotEmpty ? ': $detail' : ''}');
       }
     } catch (e) {
       if (!mounted) return;
@@ -705,6 +839,17 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             ),
           ),
           const SizedBox(width: 4),
+          IconButton(
+            tooltip: _autoSpeak
+                ? _tr('Desactivar voz automática', 'Disable auto-read', 'Desativar voz automática', 'Désactiver la lecture auto')
+                : _tr('Activar voz automática', 'Enable auto-read', 'Ativar voz automática', 'Activer la lecture auto'),
+            icon: Icon(
+              _autoSpeak ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              color: _autoSpeak ? AppTheme.hextechCyan : Colors.white54,
+              size: 21,
+            ),
+            onPressed: _toggleAutoSpeak,
+          ),
           if (_messages.isNotEmpty)
             IconButton(
               tooltip: _tr('Nueva conversación', 'New chat', 'Nova conversa', 'Nouvelle discussion'),
@@ -933,6 +1078,52 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               const SizedBox(height: 10),
               Row(
                 children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _toggleSpeakMessage(msg),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _speakingMsgId == msg.id
+                            ? AppTheme.hextechCyan.withValues(alpha: 0.16)
+                            : Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _speakingMsgId == msg.id
+                              ? AppTheme.hextechCyan.withValues(alpha: 0.6)
+                              : Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _speakingMsgId == msg.id
+                                ? Icons.stop_circle_rounded
+                                : Icons.volume_up_rounded,
+                            color: _speakingMsgId == msg.id
+                                ? AppTheme.hextechCyan
+                                : Colors.white60,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _speakingMsgId == msg.id
+                                ? _tr('Detener', 'Stop', 'Parar', 'Arrêter')
+                                : _tr('Escuchar', 'Listen', 'Ouvir', 'Écouter'),
+                            style: TextStyle(
+                              color: _speakingMsgId == msg.id
+                                  ? AppTheme.hextechCyan
+                                  : Colors.white60,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: () {

@@ -306,6 +306,7 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 			isNew = true
 			profile = models.CoachPlayerProfile{UserID: user.ID}
 		} else {
+			log.Printf("CoachChat DB query error (user=%s): %v", user.ID, err)
 			http.Error(w, "Error consultando perfil del coach", http.StatusInternalServerError)
 			return
 		}
