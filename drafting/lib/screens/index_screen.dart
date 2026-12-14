@@ -30,6 +30,7 @@ import '../shared/widgets/home_modals.dart';
 import '../shared/widgets/ios_launch_donation_sheet.dart';
 import '../theme/app_theme.dart';
 import '../shared/utils/app_snackbar.dart';
+import '../shared/widgets/pro_feature_lock_view.dart';
 import '../shared/widgets/tutorial_dialog.dart';
 import '../features/simulator/screens/simulator_hub_screen.dart';
 import 'app_guide_screen.dart';
@@ -91,6 +92,17 @@ class _IndexScreenState extends State<IndexScreen>
 
   int get _availableQueries => 9999;
 
+  /// Herramientas locales (Consultas/Asistente Flotante, Laboratorio, Trivia ilimitada):
+  /// disponibles durante el mes gratuito de bienvenida (`trial`) y con suscripción paga (`active`).
+  bool get _hasPassAccess =>
+      _user.hasActivePass || _user.isSubscribed || _user.hasDonatedIosLaunch;
+
+  /// Chat Coach Aureon: exclusivo para suscriptores PRO por pago (NO incluido en el mes gratuito).
+  bool get _hasPaidProAccess =>
+      _user.hasPaidPass ||
+      (_user.hasActivePass && _user.passStatus == 'active') ||
+      _user.hasDonatedIosLaunch;
+
   @override
   void initState() {
     super.initState();
@@ -105,7 +117,10 @@ class _IndexScreenState extends State<IndexScreen>
       if (mounted) {
         TutorialDialog.checkAndShow(context);
         PushNotificationService.instance.setIosLaunchHandler(() {
-          if (mounted && !_user.hasDonatedIosLaunch && !IosLaunchCampaign.isExpired()) {
+          if (AppConfig.showIosLaunchCampaign &&
+              mounted &&
+              !_user.hasDonatedIosLaunch &&
+              !IosLaunchCampaign.isExpired()) {
             IosLaunchDonationSheet.show(
               context,
               onDonationSuccess: _markIosLaunchDonated,
@@ -406,6 +421,10 @@ class _IndexScreenState extends State<IndexScreen>
           final prefs = await SharedPreferences.getInstance();
           final dailyGranted = data['daily_reward_granted'] == true;
           await _user.updateFromMeResponse(data, prefs);
+          if (!_hasPassAccess && _isActive) {
+            await NativeService.stopCaptureService();
+            _isActive = false;
+          }
           if (mounted) {
             setState(() {});
           }
@@ -452,6 +471,7 @@ class _IndexScreenState extends State<IndexScreen>
   }
 
   Future<void> _maybeShowIosLaunchPopupOnce() async {
+    if (!AppConfig.showIosLaunchCampaign) return;
     if (IosLaunchCampaign.isExpired()) return;
     await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
@@ -474,12 +494,14 @@ class _IndexScreenState extends State<IndexScreen>
       setState(() {
         _user.hasDonatedIosLaunch = true;
         _user.hasActivePass = true;
+        _user.hasPaidPass = true;
         _user.isSubscribed = true;
       });
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(StorageKeys.hasDonatedIosLaunch, true);
     await prefs.setBool(StorageKeys.hasActivePass, true);
+    await prefs.setBool(StorageKeys.hasPaidPass, true);
     await prefs.setBool(StorageKeys.isSubscribed, true);
     unawaited(PushNotificationService.instance.unsubscribeFromIosLaunchCampaign());
     _fetchUserData();
@@ -578,6 +600,11 @@ class _IndexScreenState extends State<IndexScreen>
   Future<void> _openLolPcScanner() async {
     HapticFeedback.selectionClick();
 
+    if (!_hasPassAccess) {
+      await _showConsultasProRequiredDialog();
+      return;
+    }
+
     // Flujo en 2 pasos: abre directamente la cámara para capturar la pantalla del monitor
     try {
       final picker = ImagePicker();
@@ -625,6 +652,11 @@ class _IndexScreenState extends State<IndexScreen>
         duration: const Duration(seconds: 2),
       );
     } else {
+      if (!_hasPassAccess) {
+        await _showConsultasProRequiredDialog();
+        return;
+      }
+
       final hasPermission = await HomeModals.checkAndShowDisclosure(context);
       if (!hasPermission) return;
 
@@ -677,6 +709,22 @@ class _IndexScreenState extends State<IndexScreen>
           duration: const Duration(seconds: 4),
         );
       }
+    }
+  }
+
+  Future<void> _showConsultasProRequiredDialog() async {
+    if (!mounted) return;
+    final openStore = await HextechDialog.confirm(
+      context: context,
+      title: 'Sistema de Consultas PRO',
+      message:
+          'Tu mes gratuito de bienvenida ha finalizado.\n\nSuscríbete a Drafting Pass PRO (primer mes \$2.99, después \$4.99/mes o \$49.99/año) para seguir usando el Asistente de Consultas, el Laboratorio 5v5, Chat Coach Aureon y Trivia ilimitada.',
+      cancelLabel: 'Ahora no',
+      confirmLabel: 'Ver Drafting Pass',
+      confirmColor: AppTheme.hextechCyan,
+    );
+    if (openStore && mounted) {
+      await _openStoreScreen();
     }
   }
 
@@ -793,29 +841,61 @@ class _IndexScreenState extends State<IndexScreen>
                 0,
                 () => BuildsScreen(initialRole: _selectedMainRole),
               ),
-              // 1: Draft Manual 5v5 (0 permisos, 0 ban, Pool & OTP)
+              // 1: Draft Manual 5v5 (incluido en mes gratuito y Drafting Pass PRO)
               _buildPrioritizedTab(
                 1,
-                () => ManualDraftScreen(
-                  initialRole: _selectedMainRole,
-                  initialOtp: _selectedOtpChampion,
-                  onRoleChanged: _updateMainRole,
-                ),
+                () => _hasPassAccess
+                    ? ManualDraftScreen(
+                        initialRole: _selectedMainRole,
+                        initialOtp: _selectedOtpChampion,
+                        onRoleChanged: _updateMainRole,
+                      )
+                    : ProFeatureLockView(
+                        icon: Icons.science_rounded,
+                        accentColor: AppTheme.hextechEmerald,
+                        badgeText: 'DRAFTING PASS PRO',
+                        title: 'Laboratorio de Draft 5v5',
+                        description:
+                            'Tu mes gratuito de bienvenida terminó. Activa Drafting Pass para seguir evaluando sinergias, counters y composiciones en el Laboratorio.',
+                        highlights: const [
+                          'Simulador matemático 5v5 con los 143 campeones',
+                          'Sistema de Consultas y Asistente Flotante ilimitado',
+                          'Chat Coach Aureon + Trivia ilimitada sin espera de 24h',
+                        ],
+                        onUnlockPressed: _openStoreScreen,
+                      ),
               ),
               // 2: Index (Centro - Asistente Flotante de Draft)
               _buildPrioritizedTab(
                 2,
                 _buildHomeContent,
               ),
-              // 3: Aureon (Coach IA Local)
+              // 3: Aureon (Chat Coach IA - Exclusivo PRO por pago, no trial)
               if (AppConfig.enableCoachChat)
                 _buildPrioritizedTab(
                   3,
-                  () => CoachChatScreen(
-                    userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                        ? _user.userName!
-                        : 'Invocador',
-                  ),
+                  () => _hasPaidProAccess
+                      ? CoachChatScreen(
+                          userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
+                              ? _user.userName!
+                              : 'Invocador',
+                        )
+                      : ProFeatureLockView(
+                          icon: Icons.auto_awesome_rounded,
+                          accentColor: AppTheme.hextechPurple,
+                          badgeText: 'EXCLUSIVO PRO DE PAGO',
+                          title: 'Chat Coach Aureon',
+                          description: _hasPassAccess
+                              ? 'Estás disfrutando tu mes gratuito de bienvenida (Consultas, Laboratorio y Trivia ilimitada). El Chat Coach Aureon con análisis visual IA es exclusivo para suscriptores PRO de pago.'
+                              : 'Activa Drafting Pass PRO para chatear con Aureon, analizar tus capturas de perfil/partidas con IA y desbloquear todas las herramientas.',
+                          highlights: const [
+                            'Análisis visual con IA de tus estadísticas y partidas',
+                            'Memoria personalizada de tu estilo de juego y campeones',
+                            'Incluye Consultas, Laboratorio 5v5, Trivia ilimitada y Aro PRO',
+                          ],
+                          ctaLabel: 'Suscribirme desde \$2.99',
+                          onUnlockPressed: _openStoreScreen,
+                        ),
                 ),
               // 4 (o 3 si Aureon está desactivado): Game (Minijuegos & Trivia)
               _buildPrioritizedTab(

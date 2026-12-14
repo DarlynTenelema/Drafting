@@ -15,9 +15,11 @@ import '../shared/widgets/ios_launch_donation_sheet.dart';
 import '../theme/app_theme.dart';
 
 /// Pantalla de Suscripción Drafting Pass (estilo Google One).
-/// - Muestra Drafting Pass: Mensual ($0.25 primer mes por única vez -> $0.99/mes)
-///   y Anual ($9.99/año - Ahorra 16%).
-/// - El mes gratis de bienvenida (30 días) se activa automáticamente al entrar a la app.
+/// - Muestra Drafting Pass: Mensual ($2.99 primer mes por única vez -> $4.99/mes)
+///   y Anual ($49.99/año - Ahorra 16%).
+/// - El mes gratis de bienvenida (30 días) se activa automáticamente al entrar a la app
+///   para las herramientas locales (Consultas, Laboratorio y Trivia ilimitada);
+///   el Chat Coach Aureon es exclusivo para suscriptores PRO de pago.
 /// - Conecta Google Play Billing (drafting_pass_monthly / drafting_pass_annual).
 class StoreScreen extends StatefulWidget {
   final VoidCallback onDataChanged;
@@ -85,7 +87,7 @@ class _StoreScreenState extends State<StoreScreen>
         if (!result.alreadyProcessed && result.isSubscription) {
           _showActivationDialog(
             title: '¡Bienvenido a Drafting Pass!',
-            subtitle: 'Tu plan está activo. Ya disfrutas Videos 100% offline (100/día), Trivia ilimitado sin tiempo de espera, tus redes en Impulsa tu Canal y la insignia PRO de Drafting Pass.',
+            subtitle: 'Tu plan PRO está activo. Ya disfrutas Chat Coach Aureon, Laboratorio 5v5, Asistente de Consultas, Videos 100% offline (100/día), Trivia ilimitado sin espera, tus redes en Impulsa tu Canal y el aro azul PRO.',
           );
         } else if (result.message != null && result.message!.isNotEmpty) {
           AppSnackBar.showSuccess(context, result.message!);
@@ -108,6 +110,8 @@ class _StoreScreenState extends State<StoreScreen>
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final bool active = data['has_active_pass'] == true;
         final String status = (data['pass_status'] ?? 'none').toString();
+        final bool paidPass = data['has_paid_pass'] == true ||
+            (active && status == 'active');
         final String plan = (data['pass_plan'] ?? 'none').toString();
         final int days = (data['days_remaining'] as num?)?.toInt() ?? 0;
         final bool usedTrial = data['has_used_free_trial'] == true;
@@ -115,6 +119,7 @@ class _StoreScreenState extends State<StoreScreen>
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(StorageKeys.hasActivePass, active);
+        await prefs.setBool(StorageKeys.hasPaidPass, paidPass);
         await prefs.setBool(StorageKeys.isSubscribed, active);
         await prefs.setString(StorageKeys.passStatus, status);
         await prefs.setString(StorageKeys.passPlan, plan);
@@ -252,16 +257,16 @@ class _StoreScreenState extends State<StoreScreen>
     final String monthlyRegularPrice =
         monthlyOffer != null && monthlyOffer.regularPrice.isNotEmpty
             ? monthlyOffer.regularPrice
-            : '\$0.99';
+            : '\$4.99';
     final String monthlyIntroPrice =
         monthlyOffer != null && monthlyOffer.introPrice.isNotEmpty
             ? monthlyOffer.introPrice
-            : '\$0.25';
+            : '\$2.99';
     final String monthlyPrice =
         showMonthlyIntro ? monthlyIntroPrice : monthlyRegularPrice;
     final String annualPrice = iap.getDisplayPrice(
       InAppPurchaseService.draftingPassAnnual,
-      '\$9.99',
+      '\$49.99',
     );
     final String activePrice = _isAnnual ? annualPrice : monthlyPrice;
     final String activeSuffix = _isAnnual ? 'al año' : 'al mes';
@@ -382,7 +387,7 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Cancela cuando quieras. Tu asistente de Draft IA Local siempre es gratis e ilimitado.',
+                    'Cancela cuando quieras. Libro de conocimiento y Game siempre gratis; Drafting Pass desbloquea el ecosistema completo.',
                     textAlign: TextAlign.center,
                     style: AppTypography.body(
                       fontSize: 13,
@@ -618,6 +623,39 @@ class _StoreScreenState extends State<StoreScreen>
                         const SizedBox(height: 16),
 
                         const HextechSectionHeader(
+                          icon: Icons.bolt_rounded,
+                          iconColor: AppTheme.hextechCyan,
+                          title: 'Sistema de Consultas & Asistente Flotante',
+                        ),
+                        const SizedBox(height: 10),
+                        const HextechCheckRow(
+                          text: 'Asistente de Draft en tiempo real para Wild Rift y escáner LoL PC (incluido en el mes de bienvenida)',
+                        ),
+
+                        const SizedBox(height: 14),
+                        const HextechSectionHeader(
+                          icon: Icons.science_rounded,
+                          iconColor: AppTheme.hextechEmerald,
+                          title: 'Laboratorio de Draft 5v5',
+                        ),
+                        const SizedBox(height: 10),
+                        const HextechCheckRow(
+                          text: 'Evalúa sinergias, counters y compatibilidad matemática de cualquier composición',
+                        ),
+
+                        const SizedBox(height: 14),
+                        const HextechSectionHeader(
+                          icon: Icons.auto_awesome_rounded,
+                          iconColor: AppTheme.hextechPurple,
+                          title: 'Chat Coach Aureon (Exclusivo PRO de pago)',
+                        ),
+                        const SizedBox(height: 10),
+                        const HextechCheckRow(
+                          text: 'Analiza tus partidas, capturas de perfil y decisiones junto a Aureon IA',
+                        ),
+
+                        const SizedBox(height: 14),
+                        const HextechSectionHeader(
                           icon: Icons.offline_pin_rounded,
                           iconColor: AppTheme.hextechEmerald,
                           title: 'Videos 100% offline (100/día durante 30 días)',
@@ -665,17 +703,6 @@ class _StoreScreenState extends State<StoreScreen>
 
                         const SizedBox(height: 14),
                         const HextechSectionHeader(
-                          icon: Icons.auto_awesome_rounded,
-                          iconColor: AppTheme.hextechPurple,
-                          title: 'Chat Coach para analizar tus partidas',
-                        ),
-                        const SizedBox(height: 10),
-                        const HextechCheckRow(
-                          text: 'Analiza tus partidas, builds y decisiones junto al Chat Coach con IA',
-                        ),
-
-                        const SizedBox(height: 14),
-                        const HextechSectionHeader(
                           icon: Icons.forum_rounded,
                           iconColor: AppTheme.hextechCyan,
                           title: 'Acceso al muro social',
@@ -718,7 +745,8 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
 
                   if (widget.onOpenPromoteChannel != null ||
-                      widget.onIosDonationSuccess != null) ...[
+                      (AppConfig.showIosLaunchCampaign &&
+                          widget.onIosDonationSuccess != null)) ...[
                     const SizedBox(height: 24),
                     Text(
                       'MÁS EN TIENDA',
@@ -750,7 +778,8 @@ class _StoreScreenState extends State<StoreScreen>
                     const SizedBox(height: 12),
                   ],
 
-                  if (widget.onIosDonationSuccess != null)
+                  if (AppConfig.showIosLaunchCampaign &&
+                      widget.onIosDonationSuccess != null)
                     IosLaunchBannerCard(
                       hasDonated: widget.hasDonatedIosLaunch,
                       onDonationSuccess: widget.onIosDonationSuccess!,

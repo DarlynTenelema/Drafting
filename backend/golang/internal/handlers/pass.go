@@ -33,14 +33,14 @@ func defaultDraftingPassPlans() []DraftingPassPlanDTO {
 			ID:            models.PlanPassMonthly,
 			Name:          "Drafting Pass Mensual",
 			BillingPeriod: "monthly",
-			PriceUSD:      0.99,
-			Description:   "Videos offline (100/día), Trivia cada 3h, acceso a Impulsa tu canal e insignia PRO.",
+			PriceUSD:      4.99,
+			Description:   "Chat Coach Aureon, Laboratorio 5v5, Asistente de consultas, Videos offline (100/día), Trivia ilimitada, Impulsa tu canal e insignia PRO.",
 		},
 		{
 			ID:            models.PlanPassAnnual,
 			Name:          "Drafting Pass Anual",
 			BillingPeriod: "annual",
-			PriceUSD:      9.99,
+			PriceUSD:      49.99,
 			SavingsBadge:  "Ahorra 16%",
 			Description:   "Todos los beneficios PRO de Drafting Pass durante 12 meses al mejor precio.",
 		},
@@ -138,6 +138,7 @@ func buildPassStatusPayload(user *models.User, now time.Time) map[string]interfa
 
 	return map[string]interface{}{
 		"has_active_pass":          active,
+		"has_paid_pass":            user.HasPaidPass(now),
 		"pass_status":              user.PassStatus,
 		"pass_plan":                user.PassPlan,
 		"pass_expires_at":          user.PassExpiresAt,
@@ -145,6 +146,7 @@ func buildPassStatusPayload(user *models.User, now time.Time) map[string]interfa
 		"has_used_free_trial":      user.HasUsedFreeTrial,
 		"can_start_trial":          canStartTrial,
 		"eligible_for_intro_offer": paidSubCount == 0,
+		"intro_price_usd":          2.99,
 		"trial_days":               models.DraftingPassTrialDays,
 		"plans":                    defaultDraftingPassPlans(),
 	}

@@ -167,11 +167,23 @@ func (user *User) SyncPassStatus(now time.Time) bool {
 	return false
 }
 
-// HasActivePass indica si el usuario tiene Drafting Pass activo (trial de 7 días o suscripción paga).
+// HasActivePass indica si el usuario tiene Drafting Pass activo (mes gratuito de bienvenida o suscripción paga).
 func (user *User) HasActivePass(now time.Time) bool {
 	nowUTC := now.UTC()
 	user.SyncPassStatus(nowUTC)
 	if (user.PassStatus == "trial" || user.PassStatus == "active") &&
+		user.PassExpiresAt != nil && nowUTC.Before(user.PassExpiresAt.UTC()) {
+		return true
+	}
+	return user.IsSubscribed()
+}
+
+// HasPaidPass indica si el usuario cuenta con una suscripción PAGA vigente (excluye el mes gratuito de bienvenida).
+// Se usa para funciones exclusivas de pago como el Chat Coach Aureon con visión IA.
+func (user *User) HasPaidPass(now time.Time) bool {
+	nowUTC := now.UTC()
+	user.SyncPassStatus(nowUTC)
+	if user.PassStatus == "active" &&
 		user.PassExpiresAt != nil && nowUTC.Before(user.PassExpiresAt.UTC()) {
 		return true
 	}

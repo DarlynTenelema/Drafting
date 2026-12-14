@@ -10,6 +10,9 @@ class AppConfig {
   /// Cambiar a `true` cuando cada módulo esté listo para producción.
   static const bool enableCoachChat = true;
   static const bool enablePaymentPlans = true;
+  /// Oculta la tarjeta y popup de "Salida a iOS" en UI manteniendo intacta
+  /// toda la lógica interna de recompensas para quienes ya donaron.
+  static const bool showIosLaunchCampaign = false;
 
   /// URLs y credenciales públicas centralizadas.
   static const String playStoreUrl =

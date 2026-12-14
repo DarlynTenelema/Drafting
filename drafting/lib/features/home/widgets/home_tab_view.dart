@@ -635,57 +635,69 @@ class HomeTabView extends StatelessWidget {
 
   Widget _buildOrbStatusPill(LanguageService lang) {
     final bool isPc = selectedGameMode == 'lol_pc';
-    final Color statusColor = isPc
-        ? AppTheme.accent
-        : (isActive ? AppTheme.hextechEmerald : Colors.white70);
+    final bool isLocked = !isPro;
+    final Color statusColor = isLocked
+        ? AppTheme.hextechGold
+        : (isPc
+            ? AppTheme.accent
+            : (isActive ? AppTheme.hextechEmerald : Colors.white70));
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: isPc
-            ? AppTheme.accent.withValues(alpha: 0.15)
-            : (isActive
-                ? AppTheme.hextechEmerald.withValues(alpha: 0.15)
-                : Colors.white.withValues(alpha: 0.05)),
+        color: isLocked
+            ? AppTheme.hextechGold.withValues(alpha: 0.14)
+            : (isPc
+                ? AppTheme.accent.withValues(alpha: 0.15)
+                : (isActive
+                    ? AppTheme.hextechEmerald.withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.05))),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isPc
-              ? AppTheme.accent.withValues(alpha: 0.4)
-              : (isActive
-                  ? AppTheme.hextechEmerald.withValues(alpha: 0.4)
-                  : Colors.white.withValues(alpha: 0.14)),
+          color: isLocked
+              ? AppTheme.hextechGold.withValues(alpha: 0.45)
+              : (isPc
+                  ? AppTheme.accent.withValues(alpha: 0.4)
+                  : (isActive
+                      ? AppTheme.hextechEmerald.withValues(alpha: 0.4)
+                      : Colors.white.withValues(alpha: 0.14))),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isPc
-                  ? AppTheme.accent
-                  : (isActive ? AppTheme.hextechEmerald : Colors.white54),
-              boxShadow: [
-                BoxShadow(
-                  color: (isPc
-                          ? AppTheme.accent
-                          : (isActive ? AppTheme.hextechEmerald : Colors.white24))
-                      .withValues(alpha: 0.8),
-                  blurRadius: 8,
-                ),
-              ],
+          if (isLocked)
+            const Icon(Icons.lock_rounded, size: 14, color: AppTheme.hextechGold)
+          else
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isPc
+                    ? AppTheme.accent
+                    : (isActive ? AppTheme.hextechEmerald : Colors.white54),
+                boxShadow: [
+                  BoxShadow(
+                    color: (isPc
+                            ? AppTheme.accent
+                            : (isActive ? AppTheme.hextechEmerald : Colors.white24))
+                        .withValues(alpha: 0.8),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
             ),
-          ),
           const SizedBox(width: 8),
           Text(
-            isPc
-                ? 'Apunta la cámara al monitor de tu PC'
-                : (isActive
-                    ? lang.tr('home_status_active')
-                    : lang.tr('home_status_idle')),
+            isLocked
+                ? 'Requiere Drafting Pass PRO'
+                : (isPc
+                    ? 'Apunta la cámara al monitor de tu PC'
+                    : (isActive
+                        ? lang.tr('home_status_active')
+                        : lang.tr('home_status_idle'))),
             style: AppTypography.body(
               fontSize: 12,
               fontWeight: FontWeight.w700,

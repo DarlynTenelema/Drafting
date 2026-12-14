@@ -202,6 +202,7 @@ class UserProfile {
   String subscriptionPlan;
   bool isSubscribed;
   bool hasActivePass;
+  bool hasPaidPass;
   String passStatus;
   String passPlan;
   int passDaysRemaining;
@@ -221,6 +222,7 @@ class UserProfile {
     this.subscriptionPlan = 'none',
     this.isSubscribed = false,
     this.hasActivePass = false,
+    this.hasPaidPass = false,
     this.passStatus = 'none',
     this.passPlan = 'none',
     this.passDaysRemaining = 0,
@@ -234,6 +236,7 @@ class UserProfile {
     subscriptionPlan = prefs.getString(StorageKeys.subscriptionPlan) ?? 'none';
     isSubscribed = prefs.getBool(StorageKeys.isSubscribed) ?? false;
     hasActivePass = prefs.getBool(StorageKeys.hasActivePass) ?? isSubscribed;
+    hasPaidPass = prefs.getBool(StorageKeys.hasPaidPass) ?? false;
     passStatus = prefs.getString(StorageKeys.passStatus) ?? 'none';
     passPlan = prefs.getString(StorageKeys.passPlan) ?? 'none';
     passDaysRemaining = prefs.getInt(StorageKeys.passDaysRemaining) ?? 0;
@@ -273,6 +276,8 @@ class UserProfile {
     isSubscribed = data['is_premium'] == true || data['is_subscribed'] == true || data['has_active_pass'] == true;
     hasActivePass = data['has_active_pass'] == true || isSubscribed;
     passStatus = (data['pass_status'] ?? 'none').toString();
+    hasPaidPass = data['has_paid_pass'] == true ||
+        (hasActivePass && passStatus == 'active');
     passPlan = (data['pass_plan'] ?? 'none').toString();
     passDaysRemaining = (data['pass_days_remaining'] as num?)?.toInt() ?? 0;
     hasUsedFreeTrial = data['has_used_free_trial'] == true;
@@ -280,6 +285,7 @@ class UserProfile {
 
     await prefs.setBool(StorageKeys.isSubscribed, isSubscribed);
     await prefs.setBool(StorageKeys.hasActivePass, hasActivePass);
+    await prefs.setBool(StorageKeys.hasPaidPass, hasPaidPass);
     await prefs.setString(StorageKeys.passStatus, passStatus);
     await prefs.setString(StorageKeys.passPlan, passPlan);
     await prefs.setInt(StorageKeys.passDaysRemaining, passDaysRemaining);

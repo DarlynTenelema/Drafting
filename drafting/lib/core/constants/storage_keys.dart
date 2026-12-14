@@ -14,6 +14,7 @@ class StorageKeys {
   static const String subscriptionPlan = 'subscription_plan';
   static const String hasUsedFreeTrial = 'has_used_free_trial';
   static const String hasActivePass = 'has_active_pass';
+  static const String hasPaidPass = 'has_paid_pass';
   static const String passPlan = 'pass_plan';
   static const String passStatus = 'pass_status';
   static const String passDaysRemaining = 'pass_days_remaining';

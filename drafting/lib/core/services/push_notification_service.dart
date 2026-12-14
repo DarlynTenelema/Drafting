@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../config/app_config.dart';
 import '../../core/constants/storage_keys.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -226,8 +227,10 @@ class PushNotificationService {
       await FirebaseMessaging.instance.subscribeToTopic(topicAllUsers);
       final prefs = await SharedPreferences.getInstance();
       final hasDonated = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
-      if (!hasDonated) {
+      if (AppConfig.showIosLaunchCampaign && !hasDonated) {
         await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
+      } else {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(topicIosLaunch);
       }
     } catch (_) {}
   }
@@ -261,8 +264,10 @@ class PushNotificationService {
 
       final prefs = await SharedPreferences.getInstance();
       final hasDonated = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
-      if (!hasDonated) {
+      if (AppConfig.showIosLaunchCampaign && !hasDonated) {
         await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
+      } else {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(topicIosLaunch);
       }
       await prefs.setBool(StorageKeys.notificationsPushEnabled, true);
       await prefs.setBool(StorageKeys.hasShownEventsNotifModal, true);

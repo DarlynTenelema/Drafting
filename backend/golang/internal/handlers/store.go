@@ -129,15 +129,15 @@ var AvailableSubscriptions = map[string]SubscriptionConfig{
 	models.PlanPassMonthly: {
 		ID:              models.PlanPassMonthly,
 		Name:            "Drafting Pass Mensual",
-		PriceUSD:        0.99,
+		PriceUSD:        4.99,
 		QueriesPerMonth: 0,
 		Tag:             "Mensual",
-		Description:     "Videos offline (100/día) + Recarga de Trivia cada 3h + Acceso a Impulsa tu canal + Insignia PRO.",
+		Description:     "Chat Coach Aureon + Laboratorio 5v5 + Asistente de consultas + Videos offline (100/día) + Trivia ilimitada + Impulsa tu canal + Insignia PRO.",
 	},
 	models.PlanPassAnnual: {
 		ID:              models.PlanPassAnnual,
 		Name:            "Drafting Pass Anual",
-		PriceUSD:        9.99,
+		PriceUSD:        49.99,
 		QueriesPerMonth: 0,
 		Tag:             "Ahorra 16%",
 		Description:     "Todos los beneficios PRO de Drafting Pass durante 12 meses al mejor precio.",

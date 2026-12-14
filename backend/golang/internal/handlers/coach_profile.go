@@ -120,6 +120,10 @@ func GetCoachProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "User context missing", http.StatusInternalServerError)
 		return
 	}
+	if !user.HasPaidPass(time.Now().UTC()) {
+		http.Error(w, "Aureon Chat Coach requiere una suscripción paga de Drafting Pass PRO.", http.StatusForbidden)
+		return
+	}
 
 	var profile models.CoachPlayerProfile
 	err := database.DB.Where("user_id = ?", user.ID).First(&profile).Error
@@ -170,6 +174,10 @@ func AnalyzeCoachProfile(w http.ResponseWriter, r *http.Request) {
 	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
 	if !ok || user == nil {
 		http.Error(w, "User context missing", http.StatusInternalServerError)
+		return
+	}
+	if !user.HasPaidPass(time.Now().UTC()) {
+		http.Error(w, "Aureon Chat Coach requiere una suscripción paga de Drafting Pass PRO.", http.StatusForbidden)
 		return
 	}
 
@@ -295,6 +303,10 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
 	if !ok || user == nil {
 		http.Error(w, "User context missing", http.StatusInternalServerError)
+		return
+	}
+	if !user.HasPaidPass(time.Now().UTC()) {
+		http.Error(w, "Aureon Chat Coach requiere una suscripción paga de Drafting Pass PRO.", http.StatusForbidden)
 		return
 	}
 
