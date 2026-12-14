@@ -81,6 +81,7 @@ class CaptureService : Service() {
     private var dismissCircleView: TextView? = null
     private var speakerCornerBadge: TextView? = null
     private var voiceCardsOverlay: VoiceCardsOverlayController? = null
+    private var tierGridOverlay: TierGridOverlayController? = null
     private var overlayParams: WindowManager.LayoutParams? = null
     private var pendingVoiceCardPeer: VoiceDraftCropSync.VoicePeerInfo? = null
     private var pendingVoiceCardSync: VoiceDraftCropSync.DraftSyncResponse? = null
@@ -111,6 +112,15 @@ class CaptureService : Service() {
     private val seenChampionsInDraft = mutableListOf<String>()
     private var hasCapturedInCurrentMatch: Boolean = false
     private var lockedMatchRole: String? = null
+    private var lastVisionResult: LocalDraftVisionEngine.LocalVisionResult? = null
+    private var currentVisualLoadout: DraftMathEngine.VisualLoadoutResult? = null
+    private var currentStrategyText: String? = null
+    private var isStrategyLoading: Boolean = false
+
+    // Control de concurrencia para evitar múltiples análisis simultáneos y reinicios de voz
+    private val analysisRequestSeq = AtomicLong(0L)
+    @Volatile
+    private var isAnalyzingDraft = false
 
     // Control de concurrencia para evitar múltiples análisis simultáneos y reinicios de voz
     private val analysisRequestSeq = AtomicLong(0L)
@@ -912,6 +922,7 @@ class CaptureService : Service() {
         val expandedContainer = floatingView.findViewById<LinearLayout>(R.id.expandedContainer)
         val btnCollapsedBubble = floatingView.findViewById<ImageButton>(R.id.btnCollapsedBubble)
         val btnCaptureGeneral = floatingView.findViewById<ImageButton>(R.id.btnCaptureGeneral)
+        val btnBuildStrategist = floatingView.findViewById<ImageButton>(R.id.btnBuildStrategist)
         val btnVoiceCall = floatingView.findViewById<ImageButton>(R.id.btnVoiceCall)
         val voiceCardContainer = floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)
         val btnVoiceReject = floatingView.findViewById<Button>(R.id.btnVoiceReject)
@@ -936,7 +947,7 @@ class CaptureService : Service() {
             toggleTts()
         }
 
-        // 1ra Consulta: Toma captura, guarda contexto y reemplaza el botón de captura por el de Reconsultar
+        // Botón 1: Pintar Tiers (S+ a D) directamente en la esquina de cada campeón disponible en Wild Rift
         btnCaptureGeneral?.setOnClickListener {
             if (isAnalyzingDraft) {
                 showToast(overlayTr("analyzing_toast"))
@@ -944,8 +955,21 @@ class CaptureService : Service() {
             }
             stopTts()
             enableOverlayKeyboardFocus(false)
+            tierGridOverlay?.clear()
             seenChampionsInDraft.clear()
-            captureScreenAndSend("draft", 0)
+            captureScreenAndSend("tier_list", 0)
+        }
+
+        // Botón 2: Mostrar Runas + Objetos visuales y cargar Estrategia en paralelo
+        btnBuildStrategist?.setOnClickListener {
+            if (isAnalyzingDraft) {
+                showToast(overlayTr("analyzing_toast"))
+                return@setOnClickListener
+            }
+            stopTts()
+            enableOverlayKeyboardFocus(false)
+            tierGridOverlay?.clear()
+            captureScreenAndSend("build_strategist", 0)
         }
 
         // Botón Independiente de Activar Llamada de Voz (Escanea Draft JSON exacto + Tarjeta Rechazar/Conectar)
@@ -1230,6 +1254,7 @@ class CaptureService : Service() {
 
         // Hacer arrastrable los botones de control y el encabezado (NO todo voiceCardContainer para no interferir con Conectar/Rechazar)
         if (btnCaptureGeneral != null) setupDragWithDismiss(btnCaptureGeneral, params)
+        if (btnBuildStrategist != null) setupDragWithDismiss(btnBuildStrategist, params)
         if (btnVoiceCall != null) setupDragWithDismiss(btnVoiceCall, params)
         floatingView.findViewById<TextView>(R.id.voiceCardBadge)?.let { setupDragWithDismiss(it, params) }
         if (btnRefreshDraft != null) setupDragWithDismiss(btnRefreshDraft, params)
@@ -1412,16 +1437,32 @@ class CaptureService : Service() {
         sendChatToBackend(message, lastDraftContext ?: "")
     }
 
-    private fun captureScreenAndSend(queryType: String, retryCount: Int = 0) {
+    private fun captureScreenAndSend(queryType: String, retryCount: Int = 0, panelCleared: Boolean = false) {
         try {
-            if (::floatingView.isInitialized && retryCount == 0) {
-                floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.GONE
+            // Ocultar overlay/panel + vaciar frame viejo del buffer y esperar 130ms para capturar
+            // un frame 100% limpio y actualizado de Wild Rift (sin nuestro panel encima).
+            if (!panelCleared) {
+                if (::floatingView.isInitialized) {
+                    floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.GONE
+                }
+                tierGridOverlay?.clear()
+                try {
+                    imageReader?.acquireLatestImage()?.close()
+                } catch (_: Exception) {}
+                Handler(Looper.getMainLooper()).postDelayed(
+                    { captureScreenAndSend(queryType, retryCount, panelCleared = true) },
+                    130
+                )
+                return
             }
 
             // Si la pantalla rotó de vertical a horizontal (Wild Rift), sincronizar el VirtualDisplay
             // antes de leer el frame y esperar ~160ms para que llegue el primer frame en horizontal.
             if (syncVirtualDisplayOrientationIfNeeded() && retryCount < 3) {
-                Handler(Looper.getMainLooper()).postDelayed({ captureScreenAndSend(queryType, retryCount + 1) }, 160)
+                Handler(Looper.getMainLooper()).postDelayed(
+                    { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true) },
+                    160
+                )
                 return
             }
 
@@ -1429,19 +1470,25 @@ class CaptureService : Service() {
 
             if (image == null) {
                 if (retryCount < 3) {
-                    Handler(Looper.getMainLooper()).postDelayed({ captureScreenAndSend(queryType, retryCount + 1) }, 500)
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true) },
+                        250
+                    )
                     return
                 }
                 notifyCaptureError("No image available from screen capture.")
                 return
             }
 
-            Handler(Looper.getMainLooper()).post {
-                refreshOverlayTexts()
-                adjustMessageContainerPosition()
-                floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.VISIBLE
-                floatingView.findViewById<LinearLayout>(R.id.loadingLayout)?.visibility = View.VISIBLE
-                floatingView.findViewById<ScrollView>(R.id.resultScrollView)?.visibility = View.GONE
+            if (queryType != "tier_list") {
+                Handler(Looper.getMainLooper()).post {
+                    refreshOverlayTexts()
+                    adjustMessageContainerPosition()
+                    floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.VISIBLE
+                    floatingView.findViewById<LinearLayout>(R.id.loadingLayout)?.visibility = View.VISIBLE
+                    floatingView.findViewById<ScrollView>(R.id.resultScrollView)?.visibility = View.GONE
+                    floatingView.findViewById<ScrollView>(R.id.visualContentScrollView)?.visibility = View.GONE
+                }
             }
 
             val planes = image.planes
@@ -1493,7 +1540,11 @@ class CaptureService : Service() {
             val byteArray = stream.toByteArray()
             val base64Image = Base64.encodeToString(byteArray, Base64.NO_WRAP)
 
-            if (getCurrentModelTier() == "local") {
+            if (queryType == "tier_list") {
+                runTierListOverlayFlow(finalBitmap)
+            } else if (queryType == "build_strategist") {
+                runBuildStrategistFlow(finalBitmap)
+            } else if (getCurrentModelTier() == "local") {
                 sendToBackend(base64Image, queryType, capturedBitmap = finalBitmap)
             } else {
                 finalBitmap.recycle()
@@ -1565,6 +1616,274 @@ class CaptureService : Service() {
             if (s.isNotEmpty()) out.add(s)
         }
         return out
+    }
+
+    /**
+     * Botón 1: Lee el contexto del juego (rol detectado automáticamente aunque sea autofill,
+     * bans, aliados, enemigos) + los campeones visibles en la grilla 5x4 de Wild Rift,
+     * y pinta el badge PNG transparente (S+, S, A+, A, B, C, D) directamente en la esquina
+     * de cada campeón disponible sobre la pantalla del juego (sin abrir paneles extra).
+     */
+    private fun runTierListOverlayFlow(capturedBitmap: Bitmap) {
+        val reqId = analysisRequestSeq.incrementAndGet()
+        isAnalyzingDraft = true
+        thread(name = "TierGridFlow") {
+            try {
+                if (gameMode == "wild_rift") {
+                    triggerVoiceDraftSyncInBackground(capturedBitmap)
+                }
+                val vision = LocalDraftVisionEngine.extractFromBitmap(
+                    context = applicationContext,
+                    bitmap = capturedBitmap,
+                    fallbackRole = mainRole,
+                    rememberedRole = lockedMatchRole
+                )
+                if (vision.roleConfirmed) {
+                    lockedMatchRole = vision.role
+                }
+
+                // Pantalla 1 (Preselección): no hay contexto suficiente todavía
+                if (vision.screenType == LocalDraftVisionEngine.DraftScreenType.PRE_SELECT) {
+                    tierGridOverlay?.clear()
+                    showToast("Aún no hay suficiente contexto de campeones enemigos o bloqueados.")
+                    return@thread
+                }
+
+                lastVisionResult = vision
+                hasCapturedInCurrentMatch = true
+
+                val tierMap = DraftMathEngine.computeTierMap(
+                    context = applicationContext,
+                    role = vision.role,
+                    bans = vision.bans,
+                    allies = vision.allies,
+                    enemies = vision.enemies,
+                    otp = otpChampions,
+                    draftPhase = vision.draftPhase,
+                    mySlot = vision.mySlot,
+                    lang = getCurrentLang()
+                )
+
+                val unavailable = HashSet<String>().apply {
+                    addAll(vision.bans)
+                    addAll(vision.allies)
+                    addAll(vision.enemies)
+                }
+
+                // Asignar tier a cada campeón disponible visible en la grilla 5x4 de Wild Rift
+                val placements = vision.gridChampions
+                    .filter { it.name !in unavailable }
+                    .map { box ->
+                        val tier = tierMap[box.name] ?: "D"
+                        TierGridOverlayController.BadgePlacement(
+                            champion = box.name,
+                            tier = tier,
+                            normLabelCx = box.normLabelCx,
+                            normLabelCy = box.normLabelCy
+                        )
+                    }
+
+                if (reqId != analysisRequestSeq.get()) return@thread
+
+                if (placements.isNotEmpty()) {
+                    if (tierGridOverlay == null) {
+                        tierGridOverlay = TierGridOverlayController(this@CaptureService, windowManager)
+                    }
+                    tierGridOverlay?.showBadges(placements)
+                } else {
+                    tierGridOverlay?.clear()
+                    showToast("No se detectó la grilla de campeones en pantalla.")
+                }
+            } catch (e: Exception) {
+                tierGridOverlay?.clear()
+                showToast("Error marcando tiers: ${e.message}")
+            } finally {
+                try {
+                    if (!capturedBitmap.isRecycled) capturedBitmap.recycle()
+                } catch (_: Exception) {}
+                isAnalyzingDraft = false
+            }
+        }
+    }
+
+    /**
+     * Botón 2: Detecta tu campeón elegido + contexto (en Pantalla 3 picks, Pantalla 4
+     * Fase de Preparación o Pantalla 5 Pantalla de Carga), muestra AL INSTANTE las imágenes
+     * de Runas + Objetos Core + 4 Situacionales en el panel flotante y carga la Estrategia
+     * en texto en paralelo mientras armas tus runas.
+     */
+    private fun runBuildStrategistFlow(capturedBitmap: Bitmap) {
+        val reqId = analysisRequestSeq.incrementAndGet()
+        isAnalyzingDraft = true
+        thread(name = "BuildStrategistFlow") {
+            try {
+                val vision = LocalDraftVisionEngine.extractFromBitmap(
+                    context = applicationContext,
+                    bitmap = capturedBitmap,
+                    fallbackRole = mainRole,
+                    rememberedRole = lockedMatchRole
+                )
+                if (vision.roleConfirmed) {
+                    lockedMatchRole = vision.role
+                }
+
+                if (vision.screenType == LocalDraftVisionEngine.DraftScreenType.PRE_SELECT) {
+                    showResultOnUI(
+                        "Aún no hay suficiente contexto de campeones enemigos o bloqueados.",
+                        autoSpeak = false,
+                        expectedReqId = reqId
+                    )
+                    return@thread
+                }
+
+                val prev = lastVisionResult
+                val mergedEnemies = if (vision.enemies.isNotEmpty()) vision.enemies else (prev?.enemies ?: emptyList())
+                val mergedAllies = if (vision.allies.isNotEmpty()) vision.allies else (prev?.allies ?: emptyList())
+                val mergedBans = if (vision.bans.isNotEmpty()) vision.bans else (prev?.bans ?: emptyList())
+                val mergedRole = if (vision.roleConfirmed) vision.role else (prev?.role ?: vision.role)
+                val mergedVision = vision.copy(
+                    role = mergedRole,
+                    allies = mergedAllies,
+                    enemies = mergedEnemies,
+                    bans = mergedBans
+                )
+                lastVisionResult = mergedVision
+                hasCapturedInCurrentMatch = true
+
+                val resolvedPick = mergedVision.myPick.ifBlank {
+                    prev?.myPick?.takeIf { it.isNotBlank() }
+                        ?: DraftMathEngine.computeTierMap(
+                            context = applicationContext,
+                            role = mergedRole,
+                            bans = mergedBans,
+                            allies = mergedAllies,
+                            enemies = mergedEnemies,
+                            otp = otpChampions,
+                            lang = getCurrentLang()
+                        ).keys.firstOrNull()
+                        ?: "Orianna"
+                }
+
+                val loadout = DraftMathEngine.buildVisualLoadout(
+                    context = applicationContext,
+                    myPick = resolvedPick,
+                    role = mergedRole,
+                    allies = mergedAllies,
+                    enemies = mergedEnemies,
+                    bans = mergedBans,
+                    enemyByRole = mergedVision.enemyByRole
+                )
+
+                currentVisualLoadout = loadout
+                currentStrategyText = null
+                isStrategyLoading = true
+                lastRecommendationText = loadout.offlineGuide
+                lastVoiceScriptText = loadout.offlineGuide
+
+                // 1. Mostrar inmediatamente las imágenes de Runas + Objetos Core + Situacionales
+                renderVisualBuildOnUI(reqId)
+
+                // 2. En paralelo, generar el texto de Estrategia mientras el jugador arma sus runas
+                fetchStrategyGuideAsync(loadout, reqId)
+            } catch (e: Exception) {
+                showResultOnUI("Error generando build y estrategia: ${e.message}", autoSpeak = false, expectedReqId = reqId)
+            } finally {
+                try {
+                    if (!capturedBitmap.isRecycled) capturedBitmap.recycle()
+                } catch (_: Exception) {}
+                isAnalyzingDraft = false
+            }
+        }
+    }
+
+    private fun fetchStrategyGuideAsync(
+        loadout: DraftMathEngine.VisualLoadoutResult,
+        expectedReqId: Long
+    ) {
+        val currentBase = baseUrl
+        val currentToken = sessionToken
+        if (currentBase.isNullOrBlank() || currentToken.isNullOrBlank()) {
+            currentStrategyText = loadout.offlineGuide
+            isStrategyLoading = false
+            renderVisualBuildOnUI(expectedReqId)
+            return
+        }
+
+        thread(name = "DraftStrategyFetcher") {
+            var conn: HttpURLConnection? = null
+            try {
+                val url = URL("$currentBase/api/v1/draft/strategy")
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer $currentToken")
+                    connectTimeout = 8000
+                    readTimeout = 15000
+                    doOutput = true
+                }
+                val payload = JSONObject().apply {
+                    put("my_pick", loadout.myPick)
+                    put("role", loadout.role)
+                    put("allies", org.json.JSONArray(loadout.allies))
+                    put("enemies", org.json.JSONArray(loadout.enemies))
+                    put("bans", org.json.JSONArray(loadout.bans))
+                    put("language", getCurrentLang())
+                }
+                OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
+
+                if (conn.responseCode in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val json = JSONObject(body)
+                    val guide = json.optString("strategy", "").trim()
+                    val voice = json.optString("voice_script", "").trim()
+                    if (guide.isNotEmpty()) {
+                        currentStrategyText = guide
+                        lastRecommendationText = guide
+                        if (voice.isNotEmpty()) lastVoiceScriptText = voice
+                    } else {
+                        currentStrategyText = loadout.offlineGuide
+                    }
+                } else {
+                    currentStrategyText = loadout.offlineGuide
+                }
+            } catch (_: Exception) {
+                currentStrategyText = loadout.offlineGuide
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
+                isStrategyLoading = false
+                renderVisualBuildOnUI(expectedReqId)
+            }
+        }
+    }
+
+    private fun renderVisualBuildOnUI(expectedReqId: Long) {
+        val loadout = currentVisualLoadout ?: return
+        Handler(Looper.getMainLooper()).post {
+            if (expectedReqId != analysisRequestSeq.get()) return@post
+            if (!::floatingView.isInitialized) return@post
+            updateTtsButtonState(false)
+            adjustMessageContainerPosition()
+
+            floatingView.findViewById<TextView>(R.id.messageTitle)?.text =
+                "${loadout.myPick.uppercase()} • ${loadout.role.uppercase()}"
+            floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.VISIBLE
+            floatingView.findViewById<LinearLayout>(R.id.loadingLayout)?.visibility = View.GONE
+            floatingView.findViewById<ScrollView>(R.id.resultScrollView)?.visibility = View.GONE
+            floatingView.findViewById<ImageButton>(R.id.btnTtsPlayPause)?.visibility = View.VISIBLE
+
+            val visualScroll = floatingView.findViewById<ScrollView>(R.id.visualContentScrollView)
+            val visualContainer = floatingView.findViewById<LinearLayout>(R.id.visualContentContainer)
+            if (visualScroll != null && visualContainer != null) {
+                visualScroll.visibility = View.VISIBLE
+                DraftBuildVisualRenderer.render(
+                    context = this@CaptureService,
+                    container = visualContainer,
+                    loadout = loadout,
+                    strategyText = currentStrategyText,
+                    isStrategyLoading = isStrategyLoading
+                )
+            }
+        }
     }
 
     /**
@@ -2020,6 +2339,7 @@ class CaptureService : Service() {
             lastRecommendationText = cleanText
             floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.VISIBLE
             floatingView.findViewById<LinearLayout>(R.id.loadingLayout)?.visibility = View.GONE
+            floatingView.findViewById<ScrollView>(R.id.visualContentScrollView)?.visibility = View.GONE
             floatingView.findViewById<ScrollView>(R.id.resultScrollView)?.visibility = View.VISIBLE
             floatingView.findViewById<TextView>(R.id.resultTextView)?.text = cleanText
         }
@@ -2046,6 +2366,7 @@ class CaptureService : Service() {
 
             floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.VISIBLE
             floatingView.findViewById<LinearLayout>(R.id.loadingLayout)?.visibility = View.GONE
+            floatingView.findViewById<ScrollView>(R.id.visualContentScrollView)?.visibility = View.GONE
             floatingView.findViewById<ScrollView>(R.id.resultScrollView)?.visibility = View.VISIBLE
             floatingView.findViewById<TextView>(R.id.resultTextView)?.text = cleanText
 
@@ -3253,6 +3574,8 @@ class CaptureService : Service() {
         hideSpeakerCornerBadge()
         VoiceSignalClient.disconnect()
         VoiceCallManager.disconnect(reason = "service_stopped")
+        tierGridOverlay?.destroy()
+        tierGridOverlay = null
         LocalLlmEngine.releaseModel()
         LocalBanVisionEngine.release()
         LocalVoiceEngine.release()

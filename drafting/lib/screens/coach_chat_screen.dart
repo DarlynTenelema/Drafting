@@ -8,10 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../theme/app_theme.dart';
 import '../shared/utils/app_snackbar.dart';
+import 'coach_profile_screen.dart';
 
 part '../features/coach/coach_models.dart';
 
@@ -29,6 +31,7 @@ class CoachChatScreen extends StatefulWidget {
 
 class _CoachChatScreenState extends State<CoachChatScreen> {
   static const String _historyPrefsKey = 'aureon_coach_chat_history_v2';
+  static const String _autoSpeakPrefsKey = 'aureon_auto_speak_v1';
   static const int _maxAttachments = 5;
 
   final TextEditingController _inputCtrl = TextEditingController();
@@ -37,32 +40,170 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   final ImagePicker _picker = ImagePicker();
   final List<_CoachMessage> _messages = [];
 
-  StreamSubscription<Map<dynamic, dynamic>>? _eventSub;
-
-  bool _modelDownloaded = false;
-  bool _modelDownloading = false;
-  int _downloadProgress = 0;
-  double _modelSizeMb = 0.0;
-  String _modelName = 'Aureon';
+  Timer? _typewriterTimer;
+  StreamSubscription<Map<dynamic, dynamic>>? _ttsEventSub;
 
   bool _isSending = false;
   bool _isParsingImages = false;
   String? _activeRequestId;
 
+  String? _speakingMsgId;
+  int _ttsSession = 0;
+  bool _autoSpeak = false;
+
   final List<_AttachedScreenshot> _pendingAttachments = [];
   String? _lastAnalyzedScreenshotJson;
+  String _playerProfileMemory = '';
 
   @override
   void initState() {
     super.initState();
     _loadSavedHistory();
-    _refreshModelStatus();
-    _listenNativeEvents();
+    _loadPlayerProfileMemory();
+    _loadVoicePrefs();
+    _listenTtsEvents();
+  }
+
+  Future<void> _loadVoicePrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final auto = prefs.getBool(_autoSpeakPrefsKey) ?? false;
+      if (mounted) setState(() => _autoSpeak = auto);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleAutoSpeak() async {
+    HapticFeedback.selectionClick();
+    final next = !_autoSpeak;
+    setState(() => _autoSpeak = next);
+    if (!next && _speakingMsgId != null) {
+      await _stopSpeaking();
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_autoSpeakPrefsKey, next);
+    } catch (_) {}
+    if (!mounted) return;
+    AppSnackBar.showCustom(
+      context,
+      duration: const Duration(seconds: 2),
+      message: next
+          ? _tr(
+              'Voz automática activada: Aureon leerá sus respuestas 🔊',
+              'Auto-read enabled: Aureon will read replies aloud 🔊',
+              'Voz automática ativada: Aureon lerá as respostas 🔊',
+              'Lecture auto activée : Aureon lira ses réponses 🔊',
+            )
+          : _tr(
+              'Voz automática desactivada',
+              'Auto-read disabled',
+              'Voz automática desativada',
+              'Lecture auto désactivée',
+            ),
+    );
+  }
+
+  void _listenTtsEvents() {
+    _ttsEventSub = NativeService.onEvent.listen((event) {
+      if (!mounted) return;
+      final status = event['status']?.toString() ?? '';
+      final uttId = event['utteranceId']?.toString() ?? '';
+      if (!uttId.startsWith('aureon_tts_${_ttsSession}_')) return;
+
+      if (status == 'GUIDE_TTS_DONE' || status == 'GUIDE_TTS_ERROR') {
+        if (_speakingMsgId != null) {
+          setState(() => _speakingMsgId = null);
+        }
+      }
+    });
+  }
+
+  String _sanitizeForSpeech(String raw) {
+    return raw
+        .replaceAll(RegExp(r'^#{1,4}\s*', multiLine: true), '')
+        .replaceAll('**', '')
+        .replaceAll('*', '')
+        .replaceAll('`', '')
+        .replaceAll(RegExp(r'^\s*[-•]\s*', multiLine: true), '')
+        .replaceAll(RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]', unicode: true), '')
+        .replaceAll(RegExp(r'\n{2,}'), '. ')
+        .replaceAll('\n', '. ')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+  }
+
+  Future<void> _stopSpeaking() async {
+    _ttsSession++;
+    await NativeService.stopLocalSpeech();
+    if (mounted && _speakingMsgId != null) {
+      setState(() => _speakingMsgId = null);
+    }
+  }
+
+  Future<void> _toggleSpeakMessage(_CoachMessage msg) async {
+    HapticFeedback.selectionClick();
+    if (_speakingMsgId == msg.id) {
+      await _stopSpeaking();
+      return;
+    }
+    await _speakTextForMessage(msg.id, msg.text);
+  }
+
+  Future<void> _speakTextForMessage(String msgId, String rawText) async {
+    final clean = _sanitizeForSpeech(rawText);
+    if (clean.isEmpty) return;
+
+    _ttsSession++;
+    final session = _ttsSession;
+    if (mounted) {
+      setState(() => _speakingMsgId = msgId);
+    }
+
+    final ok = await NativeService.speakLocalText(
+      text: clean,
+      language: _langCode,
+      speechRate: 1.05,
+      utteranceId: 'aureon_tts_${session}_$msgId',
+    );
+    if (!ok && mounted) {
+      setState(() => _speakingMsgId = null);
+      AppSnackBar.showError(
+        context,
+        _tr(
+          'No se pudo iniciar la voz local en este dispositivo.',
+          'Could not start local voice on this device.',
+          'Não foi possível iniciar a voz local neste dispositivo.',
+          'Impossible de démarrer la voix locale sur cet appareil.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _loadPlayerProfileMemory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final mem = prefs.getString(CoachProfileScreen.prefsMemoryKey) ?? '';
+      if (mounted) {
+        setState(() => _playerProfileMemory = mem.trim());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openProfileStatsScreen() async {
+    HapticFeedback.selectionClick();
+    await _stopSpeaking();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CoachProfileScreen()),
+    );
+    await _loadPlayerProfileMemory();
   }
 
   @override
   void dispose() {
-    _eventSub?.cancel();
+    _ttsEventSub?.cancel();
+    NativeService.stopLocalSpeech();
+    _typewriterTimer?.cancel();
     _inputCtrl.dispose();
     _inputFocus.dispose();
     _scrollCtrl.dispose();
@@ -123,6 +264,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   Future<void> _clearConversation() async {
     HapticFeedback.lightImpact();
+    await _stopSpeaking();
     setState(() {
       _messages.clear();
       _pendingAttachments.clear();
@@ -134,70 +276,66 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     } catch (_) {}
   }
 
-  Future<void> _refreshModelStatus() async {
-    final status = await NativeService.getCoachModelStatus();
-    if (!mounted) return;
-    setState(() {
-      _modelDownloaded = status['isDownloaded'] == true;
-      _modelDownloading = status['isDownloading'] == true;
-      _modelSizeMb = (status['sizeMb'] is num) ? (status['sizeMb'] as num).toDouble() : 0.0;
-      _modelName = status['modelName']?.toString() ?? 'Aureon';
-    });
-  }
+  void _animateSmoothReveal(String msgId, String fullText, {bool unlockSending = true}) {
+    _typewriterTimer?.cancel();
+    final clean = fullText.trim();
+    if (clean.isEmpty) {
+      if (mounted) {
+        setState(() {
+          final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == msgId);
+          if (idx >= 0) _messages[idx].isStreaming = false;
+          if (unlockSending) {
+            _isSending = false;
+            _activeRequestId = null;
+          }
+        });
+      }
+      return;
+    }
 
-  void _listenNativeEvents() {
-    _eventSub = NativeService.onEvent.listen((event) {
-      if (!mounted) return;
-      final status = event['status']?.toString() ?? '';
-      if (status == 'COACH_MODEL_DOWNLOADING') {
-        setState(() {
-          _modelDownloading = true;
-          _downloadProgress = (event['progress'] is int) ? event['progress'] as int : _downloadProgress;
-        });
-      } else if (status == 'COACH_MODEL_READY') {
-        setState(() {
-          _modelDownloading = false;
-          _modelDownloaded = true;
-          _downloadProgress = 100;
-        });
-        _refreshModelStatus();
-        AppSnackBar.showSuccess(
-          context,
-          _tr(
-            '¡Aureon instalado y verificado! ✨',
-            'Aureon installed and verified! ✨',
-            'Aureon instalado e verificado! ✨',
-            'Aureon installé et vérifié ! ✨',
-          ),
-        );
-      } else if (status == 'COACH_MODEL_ERROR') {
-        final msg = event['message']?.toString() ??
-            _tr(
-              'Error al descargar Aureon.',
-              'Failed to download Aureon.',
-              'Erro ao baixar o Aureon.',
-              'Erreur lors du téléchargement d\'Aureon.',
-            );
-        setState(() {
-          _modelDownloading = false;
-          _downloadProgress = 0;
-        });
-        AppSnackBar.showError(context, msg);
-      } else if (status == 'COACH_STREAM_TOKEN' || status == 'COACH_STREAM_DONE') {
-        final reqId = event['requestId']?.toString() ?? '';
-        if (reqId.isNotEmpty && reqId == _activeRequestId) {
-          final partial = event['message']?.toString() ?? '';
-          final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
-          if (idx >= 0 && partial.isNotEmpty) {
-            setState(() {
-              _messages[idx].text = partial;
-              if (status == 'COACH_STREAM_DONE') {
-                _messages[idx].isStreaming = false;
-              }
-            });
-            _scrollToBottom();
+    int cursor = 0;
+    int tick = 0;
+    // Ritmo fluido adaptado a respuestas largas de Aureon V3 (sin tirones ni demoras extra)
+    final step = clean.length > 900 ? 8 : (clean.length > 420 ? 5 : (clean.length > 220 ? 3 : 2));
+
+    _typewriterTimer = Timer.periodic(const Duration(milliseconds: 18), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      cursor = (cursor + step).clamp(0, clean.length);
+      final done = cursor >= clean.length;
+      final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == msgId);
+      if (idx < 0) {
+        timer.cancel();
+        if (unlockSending) {
+          setState(() {
+            _isSending = false;
+            _activeRequestId = null;
+          });
+        }
+        return;
+      }
+
+      setState(() {
+        _messages[idx].text = clean.substring(0, cursor);
+        if (done) {
+          _messages[idx].isStreaming = false;
+          if (unlockSending) {
+            _isSending = false;
+            _activeRequestId = null;
           }
         }
+      });
+
+      tick++;
+      if (done || tick % 4 == 0) {
+        _scrollToBottom();
+      }
+
+      if (done) {
+        timer.cancel();
+        _saveHistory();
       }
     });
   }
@@ -368,13 +506,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     _inputFocus.requestFocus();
   }
 
-  void _prefillInput(String text) {
-    HapticFeedback.selectionClick();
-    _inputCtrl.text = text;
-    _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: text.length));
-    _inputFocus.requestFocus();
-  }
-
   String? _buildCombinedScreenshotJson(List<_AttachedScreenshot> atts) {
     if (atts.isEmpty) return null;
     if (atts.length == 1) return atts.first.structuredJson;
@@ -391,20 +522,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   Future<void> _sendMessage([String? presetText]) async {
     if (_isSending || _isParsingImages) return;
-
-    if (!_modelDownloaded) {
-      AppSnackBar.showCustom(
-        context,
-        message: _tr(
-          'Instala primero el modelo local de Aureon arriba para chatear.',
-          'Install Aureon\'s local model at the top first to start chatting.',
-          'Instale primeiro o modelo local do Aureon lá em cima para conversar.',
-          'Installe d\'abord le modèle local d\'Aureon en haut pour discuter.',
-        ),
-        backgroundColor: AppTheme.hextechPurple,
-      );
-      return;
-    }
 
     final rawText = (presetText ?? _inputCtrl.text).trim();
     final hasImages = _pendingAttachments.isNotEmpty;
@@ -425,17 +542,20 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       _lastAnalyzedScreenshotJson = combinedJson;
     }
 
-    final history = _messages
+    final allHistory = _messages
         .where((m) => m.text.trim().isNotEmpty && !m.isStreaming)
         .map((m) => {
               'role': m.isUser ? 'user' : 'assistant',
               'content': m.text,
             })
         .toList();
+    final trimmedHistory =
+        allHistory.length > 6 ? allHistory.sublist(allHistory.length - 6) : allHistory;
 
     final reqId = DateTime.now().millisecondsSinceEpoch.toString();
 
     HapticFeedback.lightImpact();
+    await _stopSpeaking();
     _inputCtrl.clear();
 
     setState(() {
@@ -459,26 +579,51 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     _scrollToBottom();
 
     try {
-      final res = await NativeService.sendCoachMessage(
-        message: userText,
-        history: history,
-        screenshotJson: combinedJson,
-        language: _langCode,
-        requestId: reqId,
+      final res = await ApiClient.post(
+        '/api/v1/coach/chat',
+        authenticated: true,
+        body: {
+          'message': userText,
+          'history': trimmedHistory,
+          if (combinedJson != null && combinedJson.trim().isNotEmpty)
+            'screenshot_context': combinedJson,
+          'language': _langCode,
+        },
       );
-      if (!mounted) return;
-      final finalText = res['text']?.toString() ?? '';
-      final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
-      setState(() {
-        if (idx >= 0) {
-          _messages[idx].text = finalText;
-          _messages[idx].isStreaming = false;
+      if (!mounted || _activeRequestId != reqId) return;
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final finalText = data['text']?.toString() ?? '';
+        _animateSmoothReveal(reqId, finalText, unlockSending: true);
+        if (_autoSpeak && finalText.trim().isNotEmpty) {
+          _speakTextForMessage(reqId, finalText);
         }
-        _isSending = false;
-        _activeRequestId = null;
-      });
-      _saveHistory();
-      _scrollToBottom();
+      } else if (res.statusCode == 429) {
+        String limitMsg = _tr(
+          'Has alcanzado tu límite mensual de mensajes con Aureon. Se renovará el próximo mes.',
+          'You have reached your monthly message limit with Aureon. It resets next month.',
+          'Você atingiu seu limite mensal de mensagens com o Aureon. Ele será renovado no próximo mês.',
+          'Tu as atteint ta limite mensuelle de messages avec Aureon. Elle se renouvelle le mois prochain.',
+        );
+        try {
+          final errJson = jsonDecode(res.body);
+          if (errJson is Map && errJson['message'] != null) {
+            limitMsg = errJson['message'].toString();
+          }
+        } catch (_) {}
+        final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
+        setState(() {
+          if (idx >= 0) _messages.removeAt(idx);
+          _isSending = false;
+          _activeRequestId = null;
+        });
+        AppSnackBar.showError(context, limitMsg);
+      } else {
+        final bodyPreview = res.body.trim();
+        final detail = bodyPreview.length > 140 ? '${bodyPreview.substring(0, 140)}...' : bodyPreview;
+        throw Exception('HTTP ${res.statusCode}${detail.isNotEmpty ? ': $detail' : ''}');
+      }
     } catch (e) {
       if (!mounted) return;
       final idx = _messages.lastIndexWhere((m) => !m.isUser && m.id == reqId);
@@ -492,89 +637,73 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       AppSnackBar.showError(
         context,
         _tr(
-          'No se pudo generar respuesta ($e). Verifica la RAM libre e inténtalo de nuevo.',
-          'Could not generate response ($e). Check free RAM and try again.',
-          'Não foi possível gerar resposta ($e). Verifique a RAM livre e tente novamente.',
-          'Impossible de générer la réponse ($e). Vérifie la RAM libre et réessaie.',
+          'No se pudo conectar con Aureon ($e). Revisa tu conexión e inténtalo de nuevo.',
+          'Could not reach Aureon ($e). Check your connection and try again.',
+          'Não foi possível conectar ao Aureon ($e). Verifique sua conexão e tente novamente.',
+          'Impossible de joindre Aureon ($e). Vérifie ta connexion et réessaie.',
         ),
       );
     }
   }
 
-  Future<void> _startDownloadModel() async {
-    if (_modelDownloading) return;
-    setState(() {
-      _modelDownloading = true;
-      _downloadProgress = 0;
-    });
-    await NativeService.downloadCoachModel();
-  }
-
-  Future<void> _confirmDeleteModel() async {
-    final confirm = await HextechDialog.confirm(
-      context: context,
-      backgroundColor: AppTheme.cardDark,
-      title: _tr('Liberar espacio de Aureon', 'Free up Aureon storage', 'Liberar espaço do Aureon', 'Libérer l\'espace d\'Aureon'),
-      message: _tr(
-        'Se eliminará el modelo local de Aureon. Tu IA de Draft V3 no se verá afectada.',
-        'This will delete Aureon\'s local model. Your Draft V3 AI will not be affected.',
-        'Isso apagará o modelo local do Aureon. Sua IA de Draft V3 não será afetada.',
-        'Cela supprimera le modèle local d\'Aureon. Ton IA Draft V3 ne sera pas touchée.',
-      ),
-      cancelLabel: _tr('Cancelar', 'Cancel', 'Cancelar', 'Annuler'),
-      confirmLabel: _tr('Eliminar', 'Delete', 'Excluir', 'Supprimer'),
+  void _showAureonGuideInChat() {
+    HapticFeedback.lightImpact();
+    final nowId = DateTime.now().millisecondsSinceEpoch.toString();
+    final question = _tr(
+      'Aprende a usar "Aureon"',
+      'Learn how to use "Aureon"',
+      'Aprenda a usar o "Aureon"',
+      'Apprendre à utiliser "Aureon"',
     );
-    if (confirm) {
-      await NativeService.deleteCoachModel();
-      await _refreshModelStatus();
-    }
+    final answer = _tr(
+      '¡Hola! Así puedes aprovechar a Aureon al máximo en 4 pasos:\n\n'
+      '1. Toca el botón circular (+) Entrenar arriba a la derecha.\n'
+      '2. Sube capturas de tus estadísticas de Wild Rift en cualquiera de los 5 espacios libres, sin importar el orden (puede ser tu perfil general, campeones masterizados, historial de partidas, objetos, daño o runas).\n'
+      '3. Pulsa "Analizar y guardar perfil": el sistema leerá tus fotos automáticamente y guardará tu perfil real (rango, rol fuerte, campeones que dominas, fortalezas y debilidades).\n'
+      '4. Regresa aquí y pregúntame lo que quieras: con qué campeón subir más rápido, qué estás fallando en tus partidas, cómo mejorar tus builds o cómo corregir rachas de derrotas.\n\n'
+      'Tip: cada espacio se puede actualizar cada 30 días para que tu perfil siempre esté al día.',
+      'Hi! Here is how to get the most out of Aureon in 4 steps:\n\n'
+      '1. Tap the circular (+) Entrenar button at the top right.\n'
+      '2. Upload any Wild Rift stat screenshots into any of the 5 open slots in any order (profile, mastered champions, match history, items, damage, or runes).\n'
+      '3. Tap "Analyze & save profile": the system automatically reads your images and saves your real player profile.\n'
+      '4. Come back here and chat with me about how to climb faster, fix mistakes, and optimize your champion pool.\n\n'
+      'Tip: each slot refreshes every 30 days so you can keep your profile up to date.',
+      'Oi! Veja como aproveitar o Aureon ao máximo em 4 passos:\n\n'
+      '1. Toque no botão circular (+) Entrenar no canto superior direito.\n'
+      '2. Envie prints das suas estatísticas do Wild Rift em qualquer um dos 5 espaços livres, sem ordem obrigatória.\n'
+      '3. Toque em "Analisar e salvar perfil" para o sistema aprender como você joga.\n'
+      '4. Volte aqui e converse comigo sobre como subir de elo, melhorar builds e corrigir erros.\n\n'
+      'Dica: cada espaço pode ser atualizado a cada 30 dias.',
+      'Salut ! Voici comment profiter au maximum d\'Aureon en 4 étapes :\n\n'
+      '1. Appuie sur le bouton circulaire (+) Entrenar en haut à droite.\n'
+      '2. Envoie tes captures de stats Wild Rift dans n\'importe lequel des 5 emplacements libres, sans ordre imposé.\n'
+      '3. Appuie sur "Analyser et enregistrer" pour créer ton profil réel.\n'
+      '4. Reviens ici pour discuter avec moi sur tes champions, builds et axes de progression.\n\n'
+      'Astuce : chaque emplacement se renouvelle tous les 30 jours.',
+    );
+
+    setState(() {
+      _messages.add(_CoachMessage(id: 'u_$nowId', isUser: true, text: question));
+      _messages.add(_CoachMessage(id: 'a_$nowId', isUser: false, text: '', isStreaming: true));
+    });
+    _scrollToBottom();
+    _animateSmoothReveal('a_$nowId', answer, unlockSending: false);
   }
 
   List<_TemplateItem> _buildTemplates() => [
         _TemplateItem(
-          emoji: '📸',
-          title: _tr('Analizar hasta 5 capturas de partida', 'Analyze up to 5 match screenshots', 'Analisar até 5 prints da partida', 'Analyser jusqu\'à 5 captures'),
-          subtitle: _tr('Objetos, datos, runas, gráfica de oro y progreso', 'Items, data, runes, gold graph, and progress', 'Itens, dados, runas, gráfico de ouro e progresso', 'Objets, stats, runes, graphique d\'or et progrès'),
-          openPhotoPicker: true,
-        ),
-        _TemplateItem(
-          emoji: '📊',
-          title: _tr('Revisar mi Champion Pool', 'Review my Champion Pool', 'Revisar minha Champion Pool', 'Analyser mon Champion Pool'),
-          subtitle: _tr('Sube tu pantalla de Campeones Masterizados', 'Upload your Mastered Champions screen', 'Envie sua tela de Campeões Masterizados', 'Envoie tes Champions Maîtrisés'),
-          openPhotoPicker: true,
-          prefillPrompt: _tr(
-            'Analiza mis campeones masterizados y dime con cuáles subir más rápido.',
-            'Analyze my mastered champions and tell me which ones to climb with.',
-            'Analisa meus campeões masterizados e me diz com quais subir mais rápido.',
-            'Analyse mes champions maîtrisés et dis-moi avec lesquels monter plus vite.',
+          emoji: '✨',
+          title: _tr(
+            'Aprende a usar "Aureon"',
+            'Learn how to use "Aureon"',
+            'Aprenda a usar o "Aureon"',
+            'Apprendre à utiliser "Aureon"',
           ),
-        ),
-        _TemplateItem(
-          emoji: '🛡️',
-          title: _tr('¿Cómo hacer counter a un campeón?', 'How to counter a champion?', 'Como dar counter em um campeão?', 'Comment counter un champion ?'),
-          subtitle: _tr('Escribe el campeón y línea que te cuesta', 'Type the champion & lane giving you trouble', 'Digite o campeão e a rota que te complica', 'Indique le champion et la lane'),
-          prefillPrompt: _tr('¿Quién le hace counter a ', 'Who counters ', 'Quem dá counter no ', 'Qui counter '),
-        ),
-        _TemplateItem(
-          emoji: '⚔️',
-          title: _tr('Build y Runas de Wild Rift', 'Wild Rift Build & Runes', 'Build e Runas de Wild Rift', 'Build et Runes Wild Rift'),
-          subtitle: _tr('Objetos reales y botas nivel 3 del parche', 'Real patch items & Tier 3 boots', 'Itens reais e botas nível 3 do patch', 'Vrais objets et bottes niveau 3'),
-          prefillPrompt: _tr(
-            '¿Qué build y runas de Wild Rift me recomiendas para ',
-            'What Wild Rift build and runes do you recommend for ',
-            'Qual build e runas de Wild Rift você recomenda para ',
-            'Quel build et quelles runes Wild Rift me conseilles-tu pour ',
-          ),
-        ),
-        _TemplateItem(
-          emoji: '💙',
-          title: _tr('Modo Anti-Tilt', 'Anti-Tilt Mode', 'Modo Anti-Tilt', 'Mode Anti-Tilt'),
-          subtitle: _tr('¿Racha de derrotas? Reseteamos la mente juntos', 'Losing streak? Let\'s reset together', 'Sequência de derrotas? Vamos respirar juntos', 'Série de défaites ? On décompresse ensemble'),
-          sendPrompt: _tr(
-            'Llevo varias derrotas seguidas en clasificatoria y estoy frustrado, ayúdame a resetear la mente.',
-            'I\'m on a losing streak in ranked and feeling tilted, help me reset my mindset.',
-            'Estou numa sequência de derrotas na ranqueada e frustrado, me ajuda a resetar a mente.',
-            'Je suis sur une série de défaites en classée et frustré, aide-moi à reset mon mental.',
+          subtitle: _tr(
+            'Descubre paso a paso cómo entrenarme con tus estadísticas y aprovecharme al máximo',
+            'Step-by-step guide to train me with your stats and get the best coaching',
+            'Passo a passo para me treinar com suas estatísticas e evoluir mais rápido',
+            'Guide étape par étape pour m\'entraîner avec tes statistiques',
           ),
         ),
       ];
@@ -590,7 +719,6 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             child: Column(
               children: [
                 _buildHeader(),
-                if (!_modelDownloaded) _buildModelBanner(),
                 Expanded(
                   child: _messages.isEmpty ? _buildWelcomeState() : _buildMessageList(),
                 ),
@@ -644,16 +772,19 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
                     Container(
                       width: 6.5,
                       height: 6.5,
-                      decoration: BoxDecoration(
-                        color: _modelDownloaded ? AppTheme.hextechEmerald : AppTheme.hextechAmber,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.hextechEmerald,
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _modelDownloaded
-                          ? '$_modelName • ${_modelSizeMb.toStringAsFixed(0)} MB'
-                          : _tr('Requiere instalar modelo local', 'Install local model to start', 'Instale o modelo local', 'Installer le modèle local'),
+                      _tr(
+                        'Gemini 2.5 Flash • Coach IA',
+                        'Gemini 2.5 Flash • AI Coach',
+                        'Gemini 2.5 Flash • Coach IA',
+                        'Gemini 2.5 Flash • Coach IA',
+                      ),
                       style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   ],
@@ -661,95 +792,69 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               ],
             ),
           ),
+          InkWell(
+            onTap: _isSending ? null : _openProfileStatsScreen,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _playerProfileMemory.isNotEmpty
+                          ? AppTheme.hextechEmerald.withValues(alpha: 0.2)
+                          : AppTheme.hextechGold.withValues(alpha: 0.18),
+                      border: Border.all(
+                        color: _playerProfileMemory.isNotEmpty
+                            ? AppTheme.hextechEmerald
+                            : AppTheme.hextechGold,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 20,
+                      color: _playerProfileMemory.isNotEmpty
+                          ? AppTheme.hextechEmerald
+                          : AppTheme.hextechGold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Entrenar',
+                    style: TextStyle(
+                      color: _playerProfileMemory.isNotEmpty
+                          ? AppTheme.hextechEmerald
+                          : AppTheme.hextechGold,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: _autoSpeak
+                ? _tr('Desactivar voz automática', 'Disable auto-read', 'Desativar voz automática', 'Désactiver la lecture auto')
+                : _tr('Activar voz automática', 'Enable auto-read', 'Ativar voz automática', 'Activer la lecture auto'),
+            icon: Icon(
+              _autoSpeak ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              color: _autoSpeak ? AppTheme.hextechCyan : Colors.white54,
+              size: 21,
+            ),
+            onPressed: _toggleAutoSpeak,
+          ),
           if (_messages.isNotEmpty)
             IconButton(
               tooltip: _tr('Nueva conversación', 'New chat', 'Nova conversa', 'Nouvelle discussion'),
               icon: const Icon(Icons.edit_square, color: Colors.white70, size: 20),
               onPressed: _isSending ? null : _clearConversation,
-            ),
-          if (_modelDownloaded)
-            IconButton(
-              tooltip: _tr('Eliminar modelo local', 'Delete local model', 'Excluir modelo local', 'Supprimer le modèle local'),
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54, size: 20),
-              onPressed: _isSending ? null : _confirmDeleteModel,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModelBanner() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.hextechPurple.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.hextechPurple.withValues(alpha: 0.42)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.download_for_offline_rounded, color: AppTheme.hextechCyan, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _modelDownloading
-                      ? _tr(
-                          'Descargando Aureon ($_downloadProgress%)...',
-                          'Downloading Aureon ($_downloadProgress%)...',
-                          'Baixando Aureon ($_downloadProgress%)...',
-                          'Téléchargement d\'Aureon ($_downloadProgress%)...',
-                        )
-                      : _tr(
-                          'Instala Aureon Local (100% offline)',
-                          'Install Aureon Local (100% offline)',
-                          'Instale o Aureon Local (100% offline)',
-                          'Installe Aureon Local (100% hors ligne)',
-                        ),
-                  style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 3),
-                if (_modelDownloading)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: _downloadProgress / 100.0,
-                      minHeight: 5,
-                      backgroundColor: Colors.white12,
-                      valueColor: const AlwaysStoppedAnimation(AppTheme.hextechCyan),
-                    ),
-                  )
-                else
-                  Text(
-                    _tr(
-                      'Gratis, independiente de tu IA de Draft V3.',
-                      'Free, independent from your Draft V3 AI.',
-                      'Grátis, independente da sua IA de Draft V3.',
-                      'Gratuit, indépendant de ton IA Draft V3.',
-                    ),
-                    style: const TextStyle(color: Colors.white60, fontSize: 11),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (!_modelDownloading)
-            ElevatedButton(
-              onPressed: _startDownloadModel,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.hextechPurple,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                minimumSize: Size.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: Text(
-                _tr('Instalar', 'Install', 'Instalar', 'Installer'),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
             ),
         ],
       ),
@@ -804,15 +909,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               padding: const EdgeInsets.only(bottom: 9),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () {
-                  if (t.openPhotoPicker) {
-                    _showPhotoSourceSheet(prefillAfterPick: t.prefillPrompt);
-                  } else if (t.sendPrompt != null) {
-                    _sendMessage(t.sendPrompt);
-                  } else if (t.prefillPrompt != null) {
-                    _prefillInput(t.prefillPrompt!);
-                  }
-                },
+                onTap: _showAureonGuideInChat,
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -982,6 +1079,52 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               Row(
                 children: [
                   InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _toggleSpeakMessage(msg),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _speakingMsgId == msg.id
+                            ? AppTheme.hextechCyan.withValues(alpha: 0.16)
+                            : Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _speakingMsgId == msg.id
+                              ? AppTheme.hextechCyan.withValues(alpha: 0.6)
+                              : Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _speakingMsgId == msg.id
+                                ? Icons.stop_circle_rounded
+                                : Icons.volume_up_rounded,
+                            color: _speakingMsgId == msg.id
+                                ? AppTheme.hextechCyan
+                                : Colors.white60,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _speakingMsgId == msg.id
+                                ? _tr('Detener', 'Stop', 'Parar', 'Arrêter')
+                                : _tr('Escuchar', 'Listen', 'Ouvir', 'Écouter'),
+                            style: TextStyle(
+                              color: _speakingMsgId == msg.id
+                                  ? AppTheme.hextechCyan
+                                  : Colors.white60,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: msg.text));
@@ -1016,13 +1159,30 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
         widgets.add(const SizedBox(height: 8));
         continue;
       }
-      if (line.startsWith('### ') || line.startsWith('## ')) {
-        final heading = line.replaceFirst(RegExp(r'^#{2,3}\s+'), '');
+      if (line.startsWith('#### ') || line.startsWith('### ') || line.startsWith('## ')) {
+        final heading = line.replaceFirst(RegExp(r'^#{2,4}\s+'), '').replaceAll('*', '');
         widgets.add(Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 4),
           child: Text(
             heading,
             style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
+          ),
+        ));
+      } else if (line.trimLeft().startsWith('- ') ||
+          line.trimLeft().startsWith('* ') ||
+          line.trimLeft().startsWith('• ')) {
+        final bulletBody = line.trimLeft().substring(2);
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(left: 6, bottom: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '• ',
+                style: TextStyle(color: AppTheme.hextechCyan, fontSize: 15, fontWeight: FontWeight.w800, height: 1.55),
+              ),
+              Expanded(child: _buildInlineSpans(bulletBody)),
+            ],
           ),
         ));
       } else {
@@ -1037,27 +1197,29 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
   Widget _buildInlineSpans(String line) {
     final spans = <TextSpan>[];
-    final regex = RegExp(r'\*\*(.+?)\*\*|\*(.+?)\*');
+    final regex = RegExp(r'\*\*(.+?)\*\*|\*([^\*\n]+?)\*');
     int lastEnd = 0;
     for (final m in regex.allMatches(line)) {
       if (m.start > lastEnd) {
-        spans.add(TextSpan(text: line.substring(lastEnd, m.start)));
+        final plain = line.substring(lastEnd, m.start).replaceAll('*', '');
+        if (plain.isNotEmpty) spans.add(TextSpan(text: plain));
       }
       if (m.group(1) != null) {
         spans.add(TextSpan(
-          text: m.group(1),
+          text: m.group(1)!.replaceAll('*', ''),
           style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
         ));
       } else if (m.group(2) != null) {
         spans.add(TextSpan(
-          text: m.group(2),
+          text: m.group(2)!.replaceAll('*', ''),
           style: const TextStyle(fontStyle: FontStyle.italic, color: Color(0xFFCBD5E1)),
         ));
       }
       lastEnd = m.end;
     }
     if (lastEnd < line.length) {
-      spans.add(TextSpan(text: line.substring(lastEnd)));
+      final tail = line.substring(lastEnd).replaceAll('*', '');
+      if (tail.isNotEmpty) spans.add(TextSpan(text: tail));
     }
     return RichText(
       text: TextSpan(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/config/app_config.dart';
 import '../../core/constants/storage_keys.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,7 @@ import '../../core/models/user_profile.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/native_service.dart';
 import '../../theme/app_theme.dart';
+import '../utils/app_snackbar.dart';
 import 'hextech_ui.dart';
 
 /// Modales y diálogos desacoplados de `IndexScreen` (SRP - Single Responsibility Principle).
@@ -471,6 +473,138 @@ class HomeModals {
             child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
+      ),
+    );
+  }
+
+  static void showSupportSheet(
+    BuildContext context, {
+    String? userEmail,
+    VoidCallback? onOpenAppGuide,
+  }) {
+    HapticFeedback.selectionClick();
+    const supportEmail = AppConfig.authorizedAdminEmail;
+
+    HextechModalSheet.show<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => HextechBottomSheetContainer(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        borderAlpha: 0.3,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const HextechSheetHandle(),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(
+                  Icons.support_agent_rounded,
+                  color: AppTheme.hextechCyan,
+                  size: 24,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Soporte Drafting',
+                  style: AppTypography.display(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white60),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '¿Tienes algún problema, duda con tu cuenta o sugerencia? Escríbenos y te responderemos lo antes posible.',
+              style: AppTypography.body(
+                fontSize: 13,
+                color: Colors.white70,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              leading: const Icon(Icons.mail_outline_rounded, color: AppTheme.hextechCyan),
+              title: Text(
+                'Enviar correo a Soporte',
+                style: AppTypography.display(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              subtitle: Text(
+                supportEmail,
+                style: AppTypography.body(fontSize: 12, color: Colors.white54),
+              ),
+              trailing: const Icon(Icons.open_in_new_rounded, color: Colors.white54, size: 18),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                final body = userEmail != null && userEmail.isNotEmpty
+                    ? '&body=Cuenta:%20${Uri.encodeComponent(userEmail)}%0A%0ADescribe%20tu%20consulta:'
+                    : '';
+                NativeService.openExternalUrl(
+                  'mailto:$supportEmail?subject=Soporte%20Drafting$body',
+                );
+              },
+            ),
+            Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              leading: const Icon(Icons.copy_rounded, color: AppTheme.hextechGold),
+              title: Text(
+                'Copiar correo de soporte',
+                style: AppTypography.display(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              subtitle: Text(
+                'Copia la dirección para escribir desde tu app favorita',
+                style: AppTypography.body(fontSize: 12, color: Colors.white54),
+              ),
+              onTap: () {
+                Clipboard.setData(const ClipboardData(text: supportEmail));
+                Navigator.of(ctx).pop();
+                AppSnackBar.showSuccess(context, 'Correo de soporte copiado: $supportEmail');
+              },
+            ),
+            if (onOpenAppGuide != null) ...[
+              Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                leading: const Icon(Icons.school_rounded, color: AppTheme.hextechEmerald),
+                title: Text(
+                  'Ver Guía de uso',
+                  style: AppTypography.display(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                subtitle: Text(
+                  'Tutorial paso a paso del asistente y chat de voz',
+                  style: AppTypography.body(fontSize: 12, color: Colors.white54),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onOpenAppGuide();
+                },
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

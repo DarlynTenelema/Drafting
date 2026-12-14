@@ -1498,3 +1498,448 @@ STRICT RULES:
 	}
 	return out, tokens, nil
 }
+
+// GenerateDraftStrategyGuide genera la Mini-Guía Estratega para Botón 2 (solo texto/JSON, sin imagen).
+func GenerateDraftStrategyGuide(
+	ctx context.Context,
+	myPick string,
+	role string,
+	allies []string,
+	enemies []string,
+	bans []string,
+	lang string,
+) (string, string, int32, error) {
+	if aiClient == nil {
+		return "", "", 0, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+
+	selectedLang := NormalizeLanguage(lang)
+	alliesStr := strings.Join(allies, ", ")
+	if alliesStr == "" {
+		alliesStr = "desconocidos"
+	}
+	enemiesStr := strings.Join(enemies, ", ")
+	if enemiesStr == "" {
+		enemiesStr = "desconocidos"
+	}
+	bansStr := strings.Join(bans, ", ")
+	if bansStr == "" {
+		bansStr = "ninguno"
+	}
+
+	var prompt string
+	switch selectedLang {
+	case "en":
+		prompt = fmt.Sprintf(`You are a Challenger Wild Rift strategic coach.
+My champion: %s (Role: %s) | Allies: %s | Enemies: %s | Bans: %s
+Write a concise mini-guide (NO asterisks **, NO #, NO rune/item lists since icons are already shown):
+WHERE %s SHINES:
+[1-2 concrete sentences]
+TARGET & HELP:
+• Focus: [Enemy to target and why]
+• Help: [Ally to protect/play with and how]
+EARLY GAME:
+[2 concise sentences]
+MID / LATE GAME:
+[2 concise sentences]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	case "pt":
+		prompt = fmt.Sprintf(`Você é um coach estratégico Challenger de Wild Rift.
+Meu campeão: %s (Rota: %s) | Aliados: %s | Inimigos: %s | Bans: %s
+Escreva um mini-guia direto (SEM asteriscos **, SEM #, SEM listar runas ou itens):
+ONDE %s BRILHA:
+[1-2 frases concretas]
+QUEM ATACAR E AJUDAR:
+• Foco: [Qual inimigo atacar e por quê]
+• Ajudar: [Qual aliado proteger/apoiar e como]
+EARLY GAME:
+[2 frases objetivas]
+MID / LATE GAME:
+[2 frases objetivas]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	case "fr":
+		prompt = fmt.Sprintf(`Tu es un coach stratégique Challenger de Wild Rift.
+Mon champion : %s (Rôle : %s) | Alliés : %s | Ennemis : %s | Bans : %s
+Écris un mini-guide concret (SANS astérisques **, SANS #, SANS lister runes ni objets) :
+OÙ %s BRILLE :
+[1-2 phrases concrètes]
+QUI CIBLER ET AIDER :
+• Cible : [Ennemi à viser et pourquoi]
+• Aider : [Allié à protéger/aider et comment]
+EARLY GAME :
+[2 phrases directes]
+MID / LATE GAME :
+[2 phrases directes]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	default:
+		prompt = fmt.Sprintf(`Eres un coach estratégico Challenger de League of Legends: Wild Rift.
+Mi campeón: %s (Rol: %s) | Aliados: %s | Enemigos: %s | Baneados: %s
+Escribe una mini-guía directa y concreta (SIN asteriscos **, SIN #, SIN mencionar runas ni objetos porque el jugador ya los ve en imágenes):
+DÓNDE BRILLA %s:
+[1-2 frases concretas de lo que mejor hace tu campeón en ESTA partida]
+A QUIÉN ATACAR Y AYUDAR:
+• Atacar: [A qué enemigo concreto focusear/anular y por qué]
+• Ayudar: [A qué aliado concreto ayudar o proteger y cómo]
+EARLY GAME:
+[2 frases concretas de fase de líneas y primeros objetivos]
+MID / LATE GAME:
+[2 frases concretas de peleas 5v5 y cierre de partida]`, myPick, role, alliesStr, enemiesStr, bansStr, strings.ToUpper(myPick))
+	}
+
+	contents := []*genai.Content{{Role: "user", Parts: []*genai.Part{{Text: prompt}}}}
+	thinkingBudget := int32(0)
+	modelsToTry := []string{"gemini-2.5-flash-lite", "gemini-2.5-flash"}
+	var resp *genai.GenerateContentResponse
+	var lastErr error
+	for _, m := range modelsToTry {
+		cfg := &genai.GenerateContentConfig{MaxOutputTokens: 450}
+		if m == "gemini-2.5-flash" {
+			cfg.ThinkingConfig = &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget}
+		}
+		resp, lastErr = aiClient.Models.GenerateContent(ctx, m, contents, cfg)
+		if lastErr == nil && resp != nil && strings.TrimSpace(resp.Text()) != "" {
+			break
+		}
+	}
+	if lastErr != nil || resp == nil {
+		return "", "", 0, fmt.Errorf("falló generación de mini-guía: %w", lastErr)
+	}
+
+	var tokens int32 = 0
+	if resp.UsageMetadata != nil {
+		tokens = resp.UsageMetadata.TotalTokenCount
+	}
+	clean := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(resp.Text(), "**", ""), "###", ""), "##", ""))
+	voiceScript := strings.ReplaceAll(strings.ReplaceAll(clean, "•", ""), "\n", ". ")
+	return clean, voiceScript, tokens, nil
+}
+
+type CoachProfileImageInput struct {
+	SlotID      string
+	SlotLabel   string
+	ImageBase64 string
+}
+
+const (
+	Gemini25FlashInputCostPerMillion  = 0.30
+	Gemini25FlashOutputCostPerMillion = 2.50
+)
+
+// EstimateGemini25FlashCostUSD calcula el costo real en USD de una llamada a gemini-2.5-flash.
+func EstimateGemini25FlashCostUSD(promptTokens, outputTokens int32) float64 {
+	inCost := (float64(promptTokens) / 1_000_000.0) * Gemini25FlashInputCostPerMillion
+	outCost := (float64(outputTokens) / 1_000_000.0) * Gemini25FlashOutputCostPerMillion
+	return inCost + outCost
+}
+
+type CoachProfileAnalysisResult struct {
+	VisibleSummary string
+	LocalAiMemory  string
+	TokensUsed     int32
+	CostUSD        float64
+}
+
+// AnalyzeCoachProfileImages analiza de 1 a 5 capturas de estadísticas de Wild Rift en una sola llamada
+// a gemini-2.5-flash y genera:
+//  1. visible_summary: diagnóstico claro y estructurado para mostrar en pantalla al jugador.
+//  2. local_ai_memory: ficha compacta (~180-250 tokens) para inyectar en Aureon Chat
+//     con el contexto real del usuario.
+func AnalyzeCoachProfileImages(
+	ctx context.Context,
+	images []CoachProfileImageInput,
+	previousMemory string,
+	lang string,
+) (CoachProfileAnalysisResult, error) {
+	if aiClient == nil {
+		return CoachProfileAnalysisResult{}, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+	if len(images) == 0 {
+		return CoachProfileAnalysisResult{}, fmt.Errorf("se requiere al menos 1 imagen")
+	}
+
+	selectedLang := NormalizeLanguage(lang)
+	var slotDesc strings.Builder
+	parts := make([]*genai.Part, 0, len(images)+1)
+
+	for i, img := range images {
+		rawB64 := strings.TrimSpace(img.ImageBase64)
+		if idx := strings.Index(rawB64, ","); idx != -1 {
+			rawB64 = rawB64[idx+1:]
+		}
+		decoded, err := base64.StdEncoding.DecodeString(rawB64)
+		if err != nil || len(decoded) == 0 {
+			return CoachProfileAnalysisResult{}, fmt.Errorf("imagen inválida en campo %s", img.SlotID)
+		}
+		slotDesc.WriteString(fmt.Sprintf("%d) %s (%s)\n", i+1, img.SlotLabel, img.SlotID))
+		parts = append(parts, &genai.Part{
+			InlineData: &genai.Blob{Data: decoded, MIMEType: "image/jpeg"},
+		})
+	}
+
+	prevBlock := ""
+	if strings.TrimSpace(previousMemory) != "" {
+		prevBlock = fmt.Sprintf("\nMEMORIA PREVIA DEL JUGADOR (intégrala y actualízala con las nuevas capturas sin perder datos válidos):\n%s\n", strings.TrimSpace(previousMemory))
+	}
+
+	langInstr := "Responde en español claro."
+	switch selectedLang {
+	case "en":
+		langInstr = "Reply in clear English."
+	case "pt":
+		langInstr = "Responda em português do Brasil claro."
+	case "fr":
+		langInstr = "Réponds en français clair."
+	}
+
+	prompt := fmt.Sprintf(`Eres un Analista Challenger de League of Legends: Wild Rift.
+El usuario subió libremente %d captura(s) de sus estadísticas personales en cualquier orden (pueden ser perfil general/radar, campeones masterizados, historial de partidas con objetos/KDA, datos de daño, impacto de runas, gráfica de oro o progreso de línea).
+Identifica automáticamente qué muestra cada imagen.
+%s%s
+%s
+Analiza con precisión todo lo que veas: rango, rol principal (niveles de calle), campeones más jugados/dominados y su winrate, gráfico radar (oro, daño, supervivencia, participación, objetivos), builds/objetos usados en partidas, daño de runas y patrones de victorias/derrotas.
+
+Devuelve ÚNICAMENTE un JSON válido (sin markdown, sin bloques de código, sin asteriscos **) con estas 2 claves exactas:
+{
+  "visible_summary": "Diagnóstico estructurado para el jugador (máx 180 palabras): Rango y Rol fuerte, Campeones clave, 2 Fortalezas reales y 2 Debilidades concretas a corregir.",
+  "local_ai_memory": "Ficha ultra-compacta de máximo 180 palabras con hechos numéricos exactos (rango, rol, pool, WR, builds, errores recurrentes y prioridades de mejora) lista para que un coach local pequeño responda preguntas personalizadas sobre este jugador."
+}`, len(images), slotDesc.String(), prevBlock, langInstr)
+
+	allParts := make([]*genai.Part, 0, len(parts)+1)
+	allParts = append(allParts, &genai.Part{Text: prompt})
+	allParts = append(allParts, parts...)
+
+	contents := []*genai.Content{{Role: "user", Parts: allParts}}
+	thinkingBudget := int32(0)
+	cfg := &genai.GenerateContentConfig{
+		MaxOutputTokens:  1100,
+		ResponseMIMEType: "application/json",
+		ThinkingConfig:   &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
+	}
+
+	resp, err := aiClient.Models.GenerateContent(ctx, "gemini-2.5-flash", contents, cfg)
+	if err != nil || resp == nil {
+		return CoachProfileAnalysisResult{}, fmt.Errorf("falló análisis de perfil con Gemini: %w", err)
+	}
+
+	var tokens int32 = 0
+	var costUSD float64 = 0
+	if resp.UsageMetadata != nil {
+		tokens = resp.UsageMetadata.TotalTokenCount
+		outTokens := resp.UsageMetadata.CandidatesTokenCount + resp.UsageMetadata.ThoughtsTokenCount
+		costUSD = EstimateGemini25FlashCostUSD(resp.UsageMetadata.PromptTokenCount, outTokens)
+		log.Printf("📊 [coach-profile / gemini-2.5-flash] Images=%d | Prompt=%d | Output=%d | Total=%d | Cost=$%.5f",
+			len(images),
+			resp.UsageMetadata.PromptTokenCount,
+			outTokens,
+			resp.UsageMetadata.TotalTokenCount,
+			costUSD,
+		)
+	} else {
+		// Fallback conservador si no viene UsageMetadata
+		costUSD = EstimateGemini25FlashCostUSD(int32(len(images)*1100+500), 600)
+	}
+
+	raw := strings.TrimSpace(resp.Text())
+	raw = strings.TrimPrefix(raw, "```json")
+	raw = strings.TrimPrefix(raw, "```")
+	raw = strings.TrimSuffix(raw, "```")
+	raw = strings.TrimSpace(raw)
+
+	var parsed struct {
+		VisibleSummary string `json:"visible_summary"`
+		LocalAiMemory  string `json:"local_ai_memory"`
+	}
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		cleanFallback := strings.ReplaceAll(raw, "**", "")
+		return CoachProfileAnalysisResult{
+			VisibleSummary: cleanFallback,
+			LocalAiMemory:  cleanFallback,
+			TokensUsed:     tokens,
+			CostUSD:        costUSD,
+		}, nil
+	}
+
+	return CoachProfileAnalysisResult{
+		VisibleSummary: strings.TrimSpace(strings.ReplaceAll(parsed.VisibleSummary, "**", "")),
+		LocalAiMemory:  strings.TrimSpace(strings.ReplaceAll(parsed.LocalAiMemory, "**", "")),
+		TokensUsed:     tokens,
+		CostUSD:        costUSD,
+	}, nil
+}
+
+type CoachChatTurn struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type CoachChatResult struct {
+	Text         string
+	PromptTokens int32
+	OutputTokens int32
+	TokensUsed   int32
+	CostUSD      float64
+}
+
+// CoachChatReply genera la respuesta conversacional de Aureon Coach usando gemini-2.5-flash estándar
+// (con ThinkingBudget=0 y MaxOutputTokens calibrado para respuestas útiles y ligeramente extensas
+// en un rango de ~$0.001 a $0.002 por consulta).
+func CoachChatReply(
+	ctx context.Context,
+	message string,
+	history []CoachChatTurn,
+	playerMemory string,
+	screenshotContext string,
+	lang string,
+) (CoachChatResult, error) {
+	if aiClient == nil {
+		return CoachChatResult{}, fmt.Errorf("el cliente de IA no ha sido inicializado")
+	}
+	msg := strings.TrimSpace(message)
+	if msg == "" {
+		return CoachChatResult{}, fmt.Errorf("el mensaje no puede estar vacío")
+	}
+
+	selectedLang := NormalizeLanguage(lang)
+	langInstr := "Responde siempre en español natural, cercano y claro."
+	switch selectedLang {
+	case "en":
+		langInstr = "Always reply in natural, warm, clear English."
+	case "pt":
+		langInstr = "Responda sempre em português do Brasil natural, amigável e claro."
+	case "fr":
+		langInstr = "Réponds toujours en français naturel, bienveillant et clair."
+	}
+
+	var sysBuilder strings.Builder
+	sysBuilder.WriteString("Eres Aureon, el Coach experto y amigo de League of Legends: Wild Rift dentro de la app Drafting.\n")
+	sysBuilder.WriteString("Tu objetivo es ayudar al jugador a reflexionar sobre sus partidas, detectar errores concretos, mejorar su toma de decisiones (macro, oleadas, objetivos, builds, runas, matchups) y mantener una mentalidad sólida sin tilt.\n")
+	sysBuilder.WriteString(langInstr + "\n")
+	sysBuilder.WriteString("Reglas estrictas:\n")
+	sysBuilder.WriteString("- Usa SOLO datos reales de Wild Rift (no confundas ítems de LoL PC; recuerda que en Wild Rift actual Reloj de arena de Zhonya y Cimitarra mercurial son objetos completos y las botas evolucionan a Nivel 3; jamás confundas objetos de tienda con runas).\n")
+	sysBuilder.WriteString("- Sé conciso, directo y completo: responde en 120 a 200 palabras máximo (nunca te extiendas demasiado), siempre cerrando tus ideas por completo.\n")
+	sysBuilder.WriteString("- Formato limpio: usa encabezados cortos (###), viñetas ÚNICAMENTE con guion (- ) y **negritas** para resaltar nombres o ideas clave. NO uses asteriscos simples (*) para listas ni cursivas.\n")
+	sysBuilder.WriteString("- Cierra con 1 pregunta breve o mini-misión práctica para ayudar al jugador a reflexionar sobre su próxima partida.\n")
+
+	if mem := strings.TrimSpace(playerMemory); mem != "" {
+		if len(mem) > 1200 {
+			mem = mem[:1200]
+		}
+		sysBuilder.WriteString("\n[PERFIL_DEL_JUGADOR]\n")
+		sysBuilder.WriteString(mem)
+		sysBuilder.WriteString("\nUsa este perfil de forma natural cuando sea relevante para personalizar tus consejos.\n")
+	}
+
+	// Mantener solo los últimos 6 turnos (3 intercambios) truncados para acotar el costo de input
+	const maxHistoryTurns = 6
+	const maxTurnChars = 600
+	startIdx := 0
+	if len(history) > maxHistoryTurns {
+		startIdx = len(history) - maxHistoryTurns
+	}
+
+	contents := make([]*genai.Content, 0, (len(history)-startIdx)+1)
+	for _, h := range history[startIdx:] {
+		c := strings.TrimSpace(h.Content)
+		if c == "" {
+			continue
+		}
+		if len(c) > maxTurnChars {
+			c = c[:maxTurnChars] + "..."
+		}
+		role := "user"
+		if strings.EqualFold(h.Role, "assistant") || strings.EqualFold(h.Role, "model") {
+			role = "model"
+		}
+		// Garantizar alternancia estricta user/model (Gemini rechaza turnos consecutivos del mismo rol)
+		if len(contents) == 0 && role == "model" {
+			continue
+		}
+		if len(contents) > 0 && contents[len(contents)-1].Role == role {
+			contents[len(contents)-1].Parts[0].Text += "\n" + c
+			continue
+		}
+		contents = append(contents, &genai.Content{
+			Role:  role,
+			Parts: []*genai.Part{{Text: c}},
+		})
+	}
+
+	var userPrompt strings.Builder
+	if shot := strings.TrimSpace(screenshotContext); shot != "" {
+		if len(shot) > 1600 {
+			shot = shot[:1600]
+		}
+		userPrompt.WriteString("[DATOS_DE_CAPTURAS_OCR]\n")
+		userPrompt.WriteString(shot)
+		userPrompt.WriteString("\n\n")
+	}
+	userPrompt.WriteString(msg)
+
+	if len(contents) > 0 && contents[len(contents)-1].Role == "user" {
+		contents[len(contents)-1].Parts[0].Text += "\n" + userPrompt.String()
+	} else {
+		contents = append(contents, &genai.Content{
+			Role:  "user",
+			Parts: []*genai.Part{{Text: userPrompt.String()}},
+		})
+	}
+
+	thinkingBudget := int32(0)
+	temp := float32(0.45)
+	cfg := &genai.GenerateContentConfig{
+		SystemInstruction: &genai.Content{
+			Parts: []*genai.Part{{Text: sysBuilder.String()}},
+		},
+		Temperature:     &temp,
+		MaxOutputTokens: 650,
+		ThinkingConfig:  &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
+	}
+
+	resp, err := aiClient.Models.GenerateContent(ctx, "gemini-2.5-flash", contents, cfg)
+	if err != nil || resp == nil {
+		return CoachChatResult{}, fmt.Errorf("error generando respuesta de Aureon: %w", err)
+	}
+
+	var promptTok, outTok, totalTok int32
+	var costUSD float64
+	if resp.UsageMetadata != nil {
+		promptTok = resp.UsageMetadata.PromptTokenCount
+		outTok = resp.UsageMetadata.CandidatesTokenCount + resp.UsageMetadata.ThoughtsTokenCount
+		totalTok = resp.UsageMetadata.TotalTokenCount
+		costUSD = EstimateGemini25FlashCostUSD(promptTok, outTok)
+		log.Printf("📊 [coach-chat / gemini-2.5-flash] Prompt=%d | Output=%d | Total=%d | Cost=$%.5f",
+			promptTok, outTok, totalTok, costUSD,
+		)
+	} else {
+		costUSD = 0.0015
+	}
+
+	replyText := strings.TrimSpace(resp.Text())
+	if replyText == "" {
+		return CoachChatResult{}, fmt.Errorf("Aureon devolvió una respuesta vacía")
+	}
+	replyText = trimIncompleteCoachEnding(replyText)
+
+	return CoachChatResult{
+		Text:         replyText,
+		PromptTokens: promptTok,
+		OutputTokens: outTok,
+		TokensUsed:   totalTok,
+		CostUSD:      costUSD,
+	}, nil
+}
+
+// trimIncompleteCoachEnding evita que una respuesta se muestre cortada a mitad de palabra/oración
+// si alguna vez llega al techo de MaxOutputTokens.
+func trimIncompleteCoachEnding(text string) string {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return t
+	}
+	last := t[len(t)-1]
+	if last == '.' || last == '!' || last == '?' || last == ')' || last == '*' {
+		return t
+	}
+	lastPunct := max(strings.LastIndex(t, "."), max(strings.LastIndex(t, "!"), strings.LastIndex(t, "?")))
+	if lastPunct > int(float64(len(t))*0.55) {
+		return strings.TrimSpace(t[:lastPunct+1])
+	}
+	return t
+}

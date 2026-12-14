@@ -82,7 +82,12 @@ func GetMyUploadedReels(w http.ResponseWriter, r *http.Request) {
 		Scan(&agg)
 
 	var reels []models.Reel
-	if err := database.DB.Where("creator_id = ?", user.ID).
+	myReelsQuery := database.DB.Where("creator_id = ?", user.ID)
+	if searchQ := strings.TrimSpace(r.URL.Query().Get("q")); searchQ != "" {
+		likePattern := "%" + searchQ + "%"
+		myReelsQuery = myReelsQuery.Where("title ILIKE ? OR description ILIKE ? OR champion_name ILIKE ?", likePattern, likePattern, likePattern)
+	}
+	if err := myReelsQuery.
 		Order("created_at DESC").
 		Limit(120).
 		Find(&reels).Error; err != nil {
@@ -364,6 +369,14 @@ func ToggleFollowCreator(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, `{"error":"Error al actualizar seguimiento"}`, http.StatusInternalServerError)
 		return
+	}
+
+	if following {
+		notifyBriefInteraction(briefInteractionInput{
+			RecipientID: targetUserID,
+			Actor:       user,
+			Type:        "follow",
+		})
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

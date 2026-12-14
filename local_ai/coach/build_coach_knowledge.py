@@ -94,8 +94,33 @@ def describe_style(dims: List[str], vec: List[float], tags: List[str]) -> Dict[s
 
     return {
         "damage_type": damage_type,
+        "damage_class": (
+            "tank"
+            if d.get("tank", 0) >= 3 and d.get("ad", 0) < 3 and d.get("ap", 0) < 3
+            else "ap"
+            if d.get("ap", 0) >= 2 and d.get("ad", 0) < 2
+            else "ad_carry"
+            if d.get("ad", 0) >= 2 and d.get("poke_range", 0) >= 2 and d.get("tank", 0) <= 1
+            else "ad_bruiser"
+            if d.get("ad", 0) >= 2
+            else "support"
+        ),
         "power_spike": spike,
         "traits": traits[:5],
+    }
+
+
+def parse_core_runes(raw_runes: str) -> Dict[str, Any]:
+    """Descompone 'Keystone | Rama Primaria: a, b, c | Secundaria: d' en estructura limpia."""
+    parts = [p.strip() for p in raw_runes.split("|") if p.strip()]
+    keystone = parts[0] if len(parts) >= 1 else ""
+    primary = parts[1] if len(parts) >= 2 else ""
+    secondary = parts[2] if len(parts) >= 3 else ""
+    return {
+        "keystone": keystone,
+        "primary": primary,
+        "secondary": secondary,
+        "full": raw_runes.strip(),
     }
 
 
@@ -124,40 +149,54 @@ def main() -> None:
         vec = cdata.get("vec", [0] * len(dims))
         tags = cdata.get("tags", [])
 
-        # Top counters por misma línea (combinando hard_counters + matriz bilineal)
-        scored_counters: List[tuple[float, str]] = []
+        # Counters ESTRICTAMENTE separados por línea (0% junglas recomendados en Top)
         hard_set = set(hard_countered_by.get(name, []))
-        for cand_name, cand_data in champions.items():
-            if cand_name == name:
-                continue
-            shared_role = any(r in cand_data.get("roles", []) for r in roles)
-            if not shared_role and cand_name not in hard_set:
-                continue
-            sc = compute_counter_score(dims, w_cnt, cand_data["vec"], vec)
-            if cand_name in hard_set:
-                sc += 6.0
-            if shared_role:
-                sc += 1.5
-            if sc > 1.8:
-                scored_counters.append((sc, cand_name))
+        countered_by_by_lane: Dict[str, List[str]] = {}
+        strong_against_by_lane: Dict[str, List[str]] = {}
 
-        scored_counters.sort(key=lambda x: (-x[0], x[1]))
-        top_counters = [c for _, c in scored_counters[:5]]
+        for lane in roles:
+            lane_scored: List[tuple[float, str]] = []
+            for cand_name, cand_data in champions.items():
+                if cand_name == name:
+                    continue
+                if lane not in cand_data.get("roles", []):
+                    continue
+                sc = compute_counter_score(dims, w_cnt, cand_data["vec"], vec)
+                if cand_name in hard_set:
+                    sc += 6.0
+                if sc > 1.2:
+                    lane_scored.append((sc, cand_name))
+            lane_scored.sort(key=lambda x: (-x[0], x[1]))
+            countered_by_by_lane[lane] = [c for _, c in lane_scored[:5]]
 
-        # Top matchups favorables
-        strong_against = list(hard_counters.get(name, []))[:5]
+            # Matchups favorables en esa misma línea
+            lane_strong = [
+                t for t in hard_counters.get(name, [])
+                if t in champions and lane in champions[t].get("roles", [])
+            ]
+            strong_against_by_lane[lane] = lane_strong[:5]
+
+        # Compatibilidad: lista principal usa la línea primaria del campeón
+        primary_lane = roles[0] if roles else ""
+        top_counters = countered_by_by_lane.get(primary_lane, [])
+        strong_against = strong_against_by_lane.get(primary_lane, []) or list(hard_counters.get(name, []))[:5]
 
         style = describe_style(dims, vec, tags)
+        raw_runes = cdata.get("runes", "")
         kb_champions[name] = {
             "roles": roles,
             "damage_type": style["damage_type"],
+            "damage_class": style["damage_class"],
             "power_spike": style["power_spike"],
             "traits": style["traits"],
             "tags": tags,
             "countered_by": top_counters,
+            "countered_by_by_lane": countered_by_by_lane,
             "strong_against": strong_against,
+            "strong_against_by_lane": strong_against_by_lane,
             "best_duos": duos.get(name, [])[:4],
-            "core_runes": cdata.get("runes", ""),
+            "core_runes": raw_runes,
+            "runes_parsed": parse_core_runes(raw_runes),
             "core_items": cdata.get("items", []),
         }
 
@@ -219,6 +258,13 @@ def main() -> None:
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with OUT_PATH.open("w", encoding="utf-8") as f:
         json.dump(kb, f, ensure_ascii=False, separators=(",", ":"))
+
+    # Copiar automáticamente a assets de Android para mantener 100% sincronía
+    android_asset = ROOT / "drafting" / "android" / "app" / "src" / "main" / "assets" / "wr_coach_kb.json"
+    if android_asset.parent.exists():
+        with android_asset.open("w", encoding="utf-8") as f:
+            json.dump(kb, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"OK: Sincronizado en Android assets -> {android_asset}")
 
     size_kb = OUT_PATH.stat().st_size / 1024.0
     print(f"OK: Base de conocimiento generada en {OUT_PATH} ({size_kb:.1f} KB, {len(kb_champions)} campeones)")

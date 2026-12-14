@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/config/app_config.dart';
 import '../core/models/event_models.dart';
 import '../core/models/social_platform.dart';
 import '../core/services/api_client.dart';
@@ -33,10 +34,8 @@ class EventsScreen extends StatefulWidget {
 
 class EventsScreenState extends State<EventsScreen>
     with LocalizedStateMixin<EventsScreen> {
-  static const String _authorizedAdminEmail = '0805409802d@gmail.com';
-
   bool get _isAuthorizedAdmin =>
-      (widget.userEmail ?? '').trim().toLowerCase() == _authorizedAdminEmail;
+      AppConfig.isAuthorizedAdmin(widget.userEmail);
   bool _isLoading = true;
   bool _notificationsEnabled = true;
   EventItem? _liveNow;

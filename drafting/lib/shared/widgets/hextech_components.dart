@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 
 /// Tarjeta estándar Hextech reutilizable.
@@ -402,6 +403,368 @@ class HextechEmptyState extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Caja o círculo translúcido con ícono y borde de acento Hextech.
+/// Evita repetir `Container(padding: ..., decoration: BoxDecoration(...))` en cada pantalla.
+class HextechIconBox extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double iconSize;
+  final double padding;
+  final double borderRadius;
+  final bool isCircular;
+  final bool showBorder;
+  final double fillAlpha;
+  final double borderAlpha;
+
+  const HextechIconBox({
+    super.key,
+    required this.icon,
+    this.color = AppColors.hextechCyan,
+    this.iconSize = 20,
+    this.padding = 9,
+    this.borderRadius = 13,
+    this.isCircular = false,
+    this.showBorder = true,
+    this.fillAlpha = 0.14,
+    this.borderAlpha = 0.35,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(
+        shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
+        color: color.withValues(alpha: fillAlpha),
+        borderRadius: isCircular ? null : BorderRadius.circular(borderRadius),
+        border: showBorder
+            ? Border.all(color: color.withValues(alpha: borderAlpha))
+            : null,
+      ),
+      child: Icon(icon, color: color, size: iconSize),
+    );
+  }
+}
+
+/// Cabecera unificada para las pantallas y pestañas principales (Tienda, Games, Comunidad, etc.).
+class HextechScreenHeader extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  const HextechScreenHeader({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.iconColor = AppColors.hextechCyan,
+    this.subtitle,
+    this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(18, 16, 18, 12),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          HextechIconBox(
+            icon: icon,
+            color: iconColor,
+            iconSize: 22,
+            padding: 9,
+            borderRadius: 13,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.display(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(
+                      color: Colors.white60,
+                      fontSize: 12.5,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Scaffold estándar de Drafting con gradiente de fondo, SafeArea y cabecera opcional.
+class HextechScreenScaffold extends StatelessWidget {
+  final Widget body;
+  final PreferredSizeWidget? appBar;
+  final Widget? header;
+  final Widget? floatingActionButton;
+  final Color backgroundColor;
+  final bool safeAreaTop;
+  final bool safeAreaBottom;
+
+  const HextechScreenScaffold({
+    super.key,
+    required this.body,
+    this.appBar,
+    this.header,
+    this.floatingActionButton,
+    this.backgroundColor = AppColors.darkScaffold,
+    this.safeAreaTop = true,
+    this.safeAreaBottom = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      appBar: appBar,
+      floatingActionButton: floatingActionButton,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: AppTheme.screenBackgroundGradient,
+        ),
+        child: SafeArea(
+          top: safeAreaTop,
+          bottom: safeAreaBottom,
+          child: header != null
+              ? Column(
+                  children: [
+                    header!,
+                    Expanded(child: body),
+                  ],
+                )
+              : body,
+        ),
+      ),
+    );
+  }
+}
+
+/// Fila/Tarjeta clicable reutilizable para menús, ajustes y accesos rápidos.
+/// Centraliza el patrón: ícono + título + badge opcional + subtítulo + trailing/chevron.
+class HextechMenuTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+  final String? badge;
+  final Color? badgeColor;
+  final Widget? trailing;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final double borderRadius;
+  final EdgeInsetsGeometry padding;
+  final bool circularIcon;
+  final bool haptic;
+
+  const HextechMenuTile({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.badge,
+    this.badgeColor,
+    this.trailing,
+    this.backgroundColor,
+    this.borderColor,
+    this.borderRadius = 16,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    this.circularIcon = true,
+    this.haptic = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedBadgeColor = badgeColor ?? AppColors.hextechCrimson;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          if (haptic) HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: backgroundColor ?? AppColors.cardDark.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(
+              color: borderColor ?? Colors.white.withValues(alpha: 0.08),
+            ),
+          ),
+          child: Row(
+            children: [
+              HextechIconBox(
+                icon: icon,
+                color: iconColor,
+                iconSize: 20,
+                padding: 8,
+                borderRadius: 12,
+                isCircular: circularIcon,
+                showBorder: false,
+                fillAlpha: 0.15,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.display(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: resolvedBadgeColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              badge!,
+                              style: AppTypography.display(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          fontSize: 11.8,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              trailing ??
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white38,
+                    size: 20,
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Envoltorio reutilizable con micro-animación táctil de escala (rebote suave al presionar).
+/// Ideal para botones, píldoras, avatares y acciones rápidas en toda la app.
+class HextechPressableScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double pressedScale;
+  final Duration duration;
+  final bool haptic;
+
+  const HextechPressableScale({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.pressedScale = 0.92,
+    this.duration = const Duration(milliseconds: 120),
+    this.haptic = false,
+  });
+
+  @override
+  State<HextechPressableScale> createState() => _HextechPressableScaleState();
+}
+
+class _HextechPressableScaleState extends State<HextechPressableScale> {
+  bool _isPressed = false;
+
+  void _setPressed(bool value) {
+    if (_isPressed == value) return;
+    setState(() => _isPressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              if (widget.haptic) HapticFeedback.selectionClick();
+              widget.onTap!();
+            },
+      onLongPress: widget.onLongPress,
+      child: AnimatedScale(
+        scale: _isPressed ? widget.pressedScale : 1.0,
+        duration: widget.duration,
+        curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
+        child: widget.child,
       ),
     );
   }

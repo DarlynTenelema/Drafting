@@ -34,6 +34,7 @@ func ToggleLikeReel(w http.ResponseWriter, r *http.Request) {
 
 	var liked bool
 	var currentLikes int
+	var reelCreatorID uuid.UUID
 
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
 		var existingLike models.ReelLike
@@ -61,16 +62,27 @@ func ToggleLikeReel(w http.ResponseWriter, r *http.Request) {
 		}
 
 		var updatedReel models.Reel
-		if errGet := tx.Select("likes_count").First(&updatedReel, "id = ?", reelID).Error; errGet != nil {
+		if errGet := tx.Select("creator_id, likes_count").First(&updatedReel, "id = ?", reelID).Error; errGet != nil {
 			return errGet
 		}
 		currentLikes = updatedReel.LikesCount
+		reelCreatorID = updatedReel.CreatorID
 		return nil
 	})
 
 	if err != nil {
 		http.Error(w, `{"error":"Error al procesar el like"}`, http.StatusInternalServerError)
 		return
+	}
+
+	if liked && reelCreatorID != uuid.Nil {
+		idCopy := reelID
+		notifyBriefInteraction(briefInteractionInput{
+			RecipientID: reelCreatorID,
+			Actor:       user,
+			Type:        "like",
+			ReelID:      &idCopy,
+		})
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -96,6 +108,7 @@ func ToggleSaveReel(w http.ResponseWriter, r *http.Request) {
 
 	var saved bool
 	var currentSaves int
+	var reelCreatorID uuid.UUID
 
 	err = database.DB.Transaction(func(tx *gorm.DB) error {
 		var existingSave models.ReelSave
@@ -123,16 +136,27 @@ func ToggleSaveReel(w http.ResponseWriter, r *http.Request) {
 		}
 
 		var updatedReel models.Reel
-		if errGet := tx.Select("saves_count").First(&updatedReel, "id = ?", reelID).Error; errGet != nil {
+		if errGet := tx.Select("creator_id, saves_count").First(&updatedReel, "id = ?", reelID).Error; errGet != nil {
 			return errGet
 		}
 		currentSaves = updatedReel.SavesCount
+		reelCreatorID = updatedReel.CreatorID
 		return nil
 	})
 
 	if err != nil {
 		http.Error(w, `{"error":"Error al procesar el guardado"}`, http.StatusInternalServerError)
 		return
+	}
+
+	if saved && reelCreatorID != uuid.Nil {
+		idCopy := reelID
+		notifyBriefInteraction(briefInteractionInput{
+			RecipientID: reelCreatorID,
+			Actor:       user,
+			Type:        "save",
+			ReelID:      &idCopy,
+		})
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -307,11 +331,36 @@ func GetReelComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Cargar en lote las calificaciones (1..100%) de los autores que comentaron en este Brief
+	// para mostrar su barra de calificación debajo de su comentario (50% opacidad en frontend)
+	authorRatingMap := make(map[uuid.UUID]int)
+	if len(comments) > 0 {
+		authorIDs := make([]uuid.UUID, 0, len(comments))
+		seenAuthors := make(map[uuid.UUID]bool, len(comments))
+		for _, c := range comments {
+			if !seenAuthors[c.UserID] {
+				seenAuthors[c.UserID] = true
+				authorIDs = append(authorIDs, c.UserID)
+			}
+		}
+		var ratings []models.ReelRating
+		database.DB.Model(&models.ReelRating{}).
+			Select("user_id, score").
+			Where("reel_id = ? AND user_id IN ?", reelID, authorIDs).
+			Find(&ratings)
+		for _, rt := range ratings {
+			authorRatingMap[rt.UserID] = rt.Score
+		}
+	}
+
+	weeklyRanks := getWeeklyTopCreatorRanks()
 	nowUTC := time.Now().UTC()
 	for i := range comments {
 		comments[i].Username = comments[i].User.Username
 		comments[i].ProfilePic = comments[i].User.ProfilePic
 		comments[i].IsPro = comments[i].User.HasActivePass(nowUTC)
+		comments[i].AuthorRating = authorRatingMap[comments[i].UserID]
+		comments[i].WeeklyRank = weeklyRanks[comments[i].UserID]
 	}
 
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -360,6 +409,7 @@ func CreateReelComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var resolvedParentID *uuid.UUID
+	var replyTargetUserID uuid.UUID
 	replyToUsername := ""
 	if trimmedParent := strings.TrimSpace(req.ParentID); trimmedParent != "" {
 		parsedParentID, errParse := uuid.Parse(trimmedParent)
@@ -379,6 +429,7 @@ func CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		} else {
 			resolvedParentID = &targetComment.ID
 		}
+		replyTargetUserID = targetComment.UserID
 		replyToUsername = strings.TrimSpace(targetComment.User.Username)
 	}
 
@@ -403,9 +454,41 @@ func CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Notificaciones inteligentes de comentario y respuesta
+	reelIDCopy := reelID
+	commentIDCopy := comment.ID
+	if replyTargetUserID != uuid.Nil {
+		notifyBriefInteraction(briefInteractionInput{
+			RecipientID: replyTargetUserID,
+			Actor:       user,
+			Type:        "reply",
+			ReelID:      &reelIDCopy,
+			CommentID:   &commentIDCopy,
+			Snippet:     req.Content,
+		})
+	}
+	var targetReel models.Reel
+	if errReel := database.DB.Select("creator_id").First(&targetReel, "id = ?", reelID).Error; errReel == nil {
+		if targetReel.CreatorID != uuid.Nil && targetReel.CreatorID != replyTargetUserID {
+			notifyBriefInteraction(briefInteractionInput{
+				RecipientID: targetReel.CreatorID,
+				Actor:       user,
+				Type:        "comment",
+				ReelID:      &reelIDCopy,
+				CommentID:   &commentIDCopy,
+				Snippet:     req.Content,
+			})
+		}
+	}
+
 	comment.Username = user.Username
 	comment.ProfilePic = user.ProfilePic
 	comment.IsPro = user.HasActivePass(time.Now().UTC())
+	comment.WeeklyRank = getWeeklyTopCreatorRanks()[user.ID]
+	var userRating models.ReelRating
+	if errRt := database.DB.Select("score").Where("reel_id = ? AND user_id = ?", reelID, user.ID).First(&userRating).Error; errRt == nil {
+		comment.AuthorRating = userRating.Score
+	}
 
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(comment)

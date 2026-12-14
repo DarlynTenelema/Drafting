@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../config/app_config.dart';
 import '../../core/constants/storage_keys.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -52,6 +53,22 @@ class PushNotificationService {
   VoidCallback? _onOpenIosLaunch;
   Map<String, dynamic>? _pendingBriefPayload;
   void Function({String? challengeId, String? challengeTag, bool openUpload})? _onOpenBrief;
+  Map<String, dynamic>? _pendingBriefInteractionPayload;
+  void Function({String? reelId})? _onOpenBriefInteraction;
+  VoidCallback? _onBriefInteractionForeground;
+
+  void setBriefInteractionHandlers({
+    required void Function({String? reelId}) onOpen,
+    required VoidCallback onForegroundReceived,
+  }) {
+    _onOpenBriefInteraction = onOpen;
+    _onBriefInteractionForeground = onForegroundReceived;
+    if (_pendingBriefInteractionPayload != null) {
+      final p = _pendingBriefInteractionPayload!;
+      _pendingBriefInteractionPayload = null;
+      onOpen(reelId: p['reel_id']?.toString());
+    }
+  }
 
   void setBriefHandler(
     void Function({String? challengeId, String? challengeTag, bool openUpload}) handler,
@@ -99,6 +116,15 @@ class PushNotificationService {
             hostNickname: (data['host_nickname'] ?? 'Un aliado').toString(),
             hostCardColor: (data['host_card_color'] ?? 'blue').toString(),
           );
+          return;
+        }
+        // Las notificaciones de Brief NUNCA molestan al usuario cuando ya está dentro de la app.
+        if (msgType == 'brief_challenge' || msgType == 'brief_upload') {
+          return;
+        }
+        if (msgType == 'brief_interaction') {
+          // Solo actualizar silenciosamente el contador de la campanita dentro de Brief
+          _onBriefInteractionForeground?.call();
           return;
         }
         final title = message.notification?.title ?? data['title'] ?? '🔴 ¡Drafting está en Directo!';
@@ -180,6 +206,15 @@ class PushNotificationService {
       }
       return;
     }
+    if (msgType == 'brief_interaction') {
+      final reelId = (data['reel_id'] ?? '').toString().trim();
+      if (_onOpenBriefInteraction != null) {
+        _onOpenBriefInteraction!.call(reelId: reelId.isEmpty ? null : reelId);
+      } else {
+        _pendingBriefInteractionPayload = {'reel_id': reelId};
+      }
+      return;
+    }
     final actionUrl = (data['action_url'] ?? data['url'] ?? '').toString().trim();
     if (actionUrl.isNotEmpty) {
       NativeService.openExternalUrl(actionUrl);
@@ -192,8 +227,10 @@ class PushNotificationService {
       await FirebaseMessaging.instance.subscribeToTopic(topicAllUsers);
       final prefs = await SharedPreferences.getInstance();
       final hasDonated = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
-      if (!hasDonated) {
+      if (AppConfig.showIosLaunchCampaign && !hasDonated) {
         await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
+      } else {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(topicIosLaunch);
       }
     } catch (_) {}
   }
@@ -227,8 +264,10 @@ class PushNotificationService {
 
       final prefs = await SharedPreferences.getInstance();
       final hasDonated = prefs.getBool(StorageKeys.hasDonatedIosLaunch) ?? false;
-      if (!hasDonated) {
+      if (AppConfig.showIosLaunchCampaign && !hasDonated) {
         await FirebaseMessaging.instance.subscribeToTopic(topicIosLaunch);
+      } else {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(topicIosLaunch);
       }
       await prefs.setBool(StorageKeys.notificationsPushEnabled, true);
       await prefs.setBool(StorageKeys.hasShownEventsNotifModal, true);

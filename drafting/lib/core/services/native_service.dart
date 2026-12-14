@@ -246,6 +246,24 @@ class NativeService {
     }
   }
 
+  /// Activa el programador nativo de notificaciones de Brief (Lunes/Miércoles/Viernes, 1/día, solo fuera de la app)
+  static Future<void> enableBriefNotificationSchedule() async {
+    try {
+      await _channel.invokeMethod('enableBriefNotificationSchedule');
+    } catch (e) {
+      debugPrint("Failed to enable Brief notification schedule: $e");
+    }
+  }
+
+  /// Desactiva el programador nativo de notificaciones de Brief
+  static Future<void> disableBriefNotificationSchedule() async {
+    try {
+      await _channel.invokeMethod('disableBriefNotificationSchedule');
+    } catch (e) {
+      debugPrint("Failed to disable Brief notification schedule: $e");
+    }
+  }
+
   /// Ejecuta el análisis de Draft 100% local (Motor Matemático + SLM GGUF si está descargado)
   static Future<Map<String, dynamic>> analyzeLocalDraft({
     required String role,

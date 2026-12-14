@@ -183,6 +183,7 @@ func Me(w http.ResponseWriter, r *http.Request) {
 		"is_premium":               isPremium,
 		"plan_tier":                activePlan,
 		"has_active_pass":          hasActivePass,
+		"has_paid_pass":            user.HasPaidPass(now),
 		"has_donated_ios_launch":   hasDonatedIosLaunch,
 		"pass_status":              user.PassStatus,
 		"pass_plan":                user.PassPlan,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import '../shared/widgets/hextech_ui.dart';
 import 'dart:math';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_compress/video_compress.dart';
 import 'package:video_player/video_player.dart';
 
+import '../core/config/app_config.dart';
 import '../core/services/api_client.dart';
 import '../core/services/brief_engagement_service.dart';
 import '../core/services/language_service.dart';
@@ -29,6 +31,9 @@ part '../features/reels/reels_creator_profile_sheet.dart';
 part '../features/reels/reels_video_players.dart';
 part '../features/reels/reels_creator_tools.dart';
 part '../features/reels/reels_moderation_sheets.dart';
+part '../features/reels/reels_notifications_sheet.dart';
+part '../features/reels/reels_leaderboard_sheet.dart';
+part '../features/reels/reels_video_replies_sheet.dart';
 
 class ReelsScreen extends StatefulWidget {
   final bool isTab;
@@ -36,6 +41,7 @@ class ReelsScreen extends StatefulWidget {
   final String? userPhotoUrl;
   final String? userEmail;
   final String? currentUserId;
+  final ValueChanged<int>? onUnreadNotificationsChanged;
 
   const ReelsScreen({
     super.key,
@@ -44,6 +50,7 @@ class ReelsScreen extends StatefulWidget {
     this.userPhotoUrl,
     this.userEmail,
     this.currentUserId,
+    this.onUnreadNotificationsChanged,
   });
 
   @override
@@ -52,11 +59,10 @@ class ReelsScreen extends StatefulWidget {
 
 class ReelsScreenState extends State<ReelsScreen>
     with WidgetsBindingObserver, LocalizedStateMixin<ReelsScreen> {
-  static const String _authorizedAdminEmail = '0805409802d@gmail.com';
   static const int _promoInterval = 6;
 
   bool get _isAuthorizedAdmin =>
-      (widget.userEmail ?? '').trim().toLowerCase() == _authorizedAdminEmail;
+      AppConfig.isAuthorizedAdmin(widget.userEmail);
 
   late PageController _pageController;
   final List<ReelModel> _reels = [];
@@ -72,6 +78,7 @@ class ReelsScreenState extends State<ReelsScreen>
   int _currentPageIndex = 0;
   bool _isLoading = true;
   bool _hasError = false;
+  bool _isMuted = false;
   bool _isLoadingMore = false;
   bool _isOpeningLandscape = false;
   bool _isOfflineMode = false;
@@ -102,6 +109,51 @@ class ReelsScreenState extends State<ReelsScreen>
     _openUploadReel(challenge: challenge ?? BriefEngagementService.instance.getTodayChallenge());
   }
 
+  /// Abre la bandeja de actividad/notificaciones de Brief (o un video específico si viene en el push).
+  Future<void> openNotificationsInbox({String? reelId}) async {
+    if (!mounted) return;
+    if (reelId != null && reelId.trim().isNotEmpty) {
+      final reel = await ReelsService.getReelById(reelId.trim());
+      if (mounted && reel != null) {
+        HextechModalSheet.show(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.black,
+          builder: (_) => _SingleReelPlayerSheet(reel: reel),
+        );
+        _refreshUnreadNotificationsCount();
+        return;
+      }
+    }
+    _openNotificationsSheet();
+  }
+
+  /// Refresca silenciosamente el contador de notificaciones sin leer (sin molestar al usuario).
+  Future<void> refreshUnreadNotificationsBadge() => _refreshUnreadNotificationsCount();
+
+  Future<void> _refreshUnreadNotificationsCount() async {
+    try {
+      final page = await ReelsService.getMyNotifications();
+      if (mounted) {
+        widget.onUnreadNotificationsChanged?.call(page.unreadCount);
+      }
+    } catch (_) {}
+  }
+
+  void _openNotificationsSheet() {
+    HapticFeedback.selectionClick();
+    HextechModalSheet.show(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ReelsNotificationsBottomSheet(
+        onUnreadChanged: (count) {
+          if (mounted) widget.onUnreadNotificationsChanged?.call(count);
+        },
+      ),
+    );
+  }
+
   String _generateFeedSeed() {
     final rand = Random().nextInt(1 << 30);
     return '${DateTime.now().microsecondsSinceEpoch}-$rand';
@@ -113,6 +165,7 @@ class ReelsScreenState extends State<ReelsScreen>
     WidgetsBinding.instance.addObserver(this);
     _pageController = PageController();
     _fetchReels();
+    _refreshUnreadNotificationsCount();
   }
 
   @override
@@ -123,6 +176,7 @@ class ReelsScreenState extends State<ReelsScreen>
       _controllers[_currentIndex]?.pause();
       _restorePortraitOrientation();
     } else if (!oldWidget.isActive && widget.isActive) {
+      _refreshUnreadNotificationsCount();
       if (!_isPromoPage(_currentPageIndex)) {
         final ctrl = _controllers[_currentIndex];
         if (ctrl != null && ctrl.value.isInitialized) {
@@ -415,7 +469,7 @@ class ReelsScreenState extends State<ReelsScreen>
     controller.initialize().then((_) {
       if (!mounted) return;
       controller.setLooping(true);
-      controller.setVolume(1.0);
+      controller.setVolume(_isMuted ? 0.0 : 1.0);
       if (index == _currentIndex && widget.isActive) {
         controller.play();
         if (!_isOfflineMode) {
@@ -541,6 +595,55 @@ class ReelsScreenState extends State<ReelsScreen>
         });
       }
     }
+  }
+
+  Future<void> _handleRate(ReelModel reel, int score) async {
+    final prevRating = reel.myRating;
+    setState(() {
+      reel.myRating = score;
+    });
+    try {
+      final res = await ReelsService.rateReel(reel.id, score);
+      if (mounted) {
+        setState(() {
+          reel.myRating = (res['my_rating'] as num?)?.toInt() ?? score;
+          reel.currentRatingAvg = (res['rating_avg'] as num?)?.toDouble() ?? reel.currentRatingAvg;
+          reel.currentRatingCount = (res['rating_count'] as num?)?.toInt() ?? reel.currentRatingCount;
+        });
+        AppSnackBar.showSuccess(context, '⚡ Calificaste esta jugada con ${reel.myRating}%');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => reel.myRating = prevRating);
+      }
+    }
+  }
+
+  void _openVideoReplies(ReelModel reel) {
+    HextechModalSheet.show(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ReelsVideoRepliesBottomSheet(
+        parentReel: reel,
+        currentUserId: widget.currentUserId,
+        isAdmin: _isAuthorizedAdmin,
+        onCountChanged: () {
+          if (mounted) setState(() {});
+        },
+        onRequestUploadNew: () => _openUploadReel(),
+      ),
+    );
+  }
+
+  void _openWeeklyLeaderboard() {
+    HapticFeedback.selectionClick();
+    HextechModalSheet.show(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _ReelsWeeklyLeaderboardSheet(),
+    );
   }
 
   void _openComments(ReelModel reel) {
@@ -1294,6 +1397,7 @@ class ReelsScreenState extends State<ReelsScreen>
       builder: (context) => _ReelsProfileBottomSheet(
         userPhotoUrl: widget.userPhotoUrl,
         onReelDeleted: () => _fetchReels(),
+        onUploadTap: () => _openUploadReel(),
       ),
     );
   }
@@ -1307,6 +1411,62 @@ class ReelsScreenState extends State<ReelsScreen>
       backgroundColor: Colors.transparent,
       builder: (context) => _ReelsAdminBottomSheet(
         onFeedChanged: () => _fetchReels(),
+      ),
+    );
+  }
+
+  void _toggleMute() {
+    setState(() => _isMuted = !_isMuted);
+    final targetVolume = _isMuted ? 0.0 : 1.0;
+    for (final ctrl in _controllers.values) {
+      if (ctrl.value.isInitialized) {
+        ctrl.setVolume(targetVolume);
+      }
+    }
+  }
+
+  Widget _buildTopBarIconButton({
+    required IconData icon,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+    bool highlighted = false,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: HextechPressableScale(
+        pressedScale: 0.86,
+        haptic: true,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: highlighted
+                ? color.withValues(alpha: 0.22)
+                : AppColors.hudDark.withValues(alpha: 0.68),
+            border: Border.all(
+              color: highlighted
+                  ? color.withValues(alpha: 0.7)
+                  : Colors.white.withValues(alpha: 0.14),
+              width: 1.1,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            transitionBuilder: (child, anim) =>
+                ScaleTransition(scale: anim, child: child),
+            child: Icon(
+              icon,
+              key: ValueKey('${icon.codePoint}_${color.toARGB32()}'),
+              color: color,
+              size: 19,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1346,6 +1506,8 @@ class ReelsScreenState extends State<ReelsScreen>
                   onLike: () => _handleLike(reel),
                   onSave: () => _handleSave(reel),
                   onComments: () => _openComments(reel),
+                  onVideoReplies: () => _openVideoReplies(reel),
+                  onRate: (score) => _handleRate(reel, score),
                   onReport: () => _handleReport(reel),
                   onFollow: () => _handleFollow(reel),
                   onOpenCreatorProfile: () => _openCreatorProfile(reel),
@@ -1417,81 +1579,73 @@ class ReelsScreenState extends State<ReelsScreen>
                       ),
                       Row(
                         children: [
-                          if (BriefEngagementService.enableMockNotificationsEvery10s)
-                            IconButton(
-                              icon: Icon(
-                                BriefEngagementService.instance.isMockRunning
-                                    ? Icons.notifications_active_rounded
-                                    : Icons.notifications_off_outlined,
-                                color: BriefEngagementService.instance.isMockRunning
-                                    ? AppTheme.hextechGold
-                                    : Colors.white54,
-                                size: 21,
-                              ),
-                              tooltip: BriefEngagementService.instance.isMockRunning
-                                  ? 'Pruebas cada 10s ACTIVAS (toca para pausar)'
-                                  : 'Pruebas cada 10s PAUSADAS (toca para activar)',
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                final active = BriefEngagementService.instance.toggleMockTimer();
-                                setState(() {});
-                                AppSnackBar.showInfo(
-                                  context,
-                                  active
-                                      ? '🔔 Pruebas MOCK activas: 1 notificación cada 10s'
-                                      : '🔕 Pruebas MOCK pausadas',
-                                );
-                              },
-                            ),
-                          if (_isAuthorizedAdmin)
-                            IconButton(
-                              icon: const Icon(
-                                Icons.admin_panel_settings_rounded,
-                                color: AppTheme.hextechGold,
-                                size: 22,
-                              ),
+                          if (_isAuthorizedAdmin) ...[
+                            _buildTopBarIconButton(
+                              icon: Icons.admin_panel_settings_rounded,
+                              color: AppTheme.hextechGold,
                               tooltip: 'Panel Admin',
-                              onPressed: _openAdminPanel,
+                              onTap: _openAdminPanel,
                             ),
-                          IconButton(
-                            icon: Icon(
-                              Icons.offline_pin_rounded,
-                              color: _isOfflineMode ? AppTheme.hextechEmerald : Colors.white70,
-                              size: 22,
-                            ),
+                            const SizedBox(width: 7),
+                          ],
+                          _buildTopBarIconButton(
+                            icon: _isMuted
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            color: _isMuted ? AppTheme.hextechCrimson : Colors.white,
+                            tooltip: _isMuted ? 'Activar sonido' : 'Silenciar',
+                            highlighted: _isMuted,
+                            onTap: _toggleMute,
+                          ),
+                          const SizedBox(width: 7),
+                          _buildTopBarIconButton(
+                            icon: Icons.offline_pin_rounded,
+                            color: _isOfflineMode ? AppTheme.hextechEmerald : Colors.white70,
                             tooltip: 'Reels sin conexión',
-                            onPressed: _openOfflineSettingsSheet,
+                            highlighted: _isOfflineMode,
+                            onTap: _openOfflineSettingsSheet,
                           ),
-                          // Botón Subir Breif
-                          IconButton(
-                            onPressed: () => _openUploadReel(),
-                            tooltip: tr('breif_upload_tooltip'),
-                            icon: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTheme.hextechCyan.withValues(alpha: 0.2),
-                                border: Border.all(color: AppTheme.hextechCyan, width: 1.5),
-                              ),
-                              child: const Icon(Icons.add_rounded, color: AppTheme.hextechCyan, size: 20),
-                            ),
+                          const SizedBox(width: 7),
+                          // Botón Ranking Semanal (Top 10 Brief + Corona)
+                          _buildTopBarIconButton(
+                            icon: Icons.emoji_events_rounded,
+                            color: AppTheme.hextechGold,
+                            tooltip: 'Ranking Semanal Brief',
+                            onTap: _openWeeklyLeaderboard,
                           ),
-                          const SizedBox(width: 4),
-                          // Botón Mi Perfil con foto del usuario
-                          GestureDetector(
+                          const SizedBox(width: 8),
+                          // Botón Mi Perfil con foto del usuario (dentro está el botón + Subir)
+                          HextechPressableScale(
+                            pressedScale: 0.88,
+                            haptic: true,
                             onTap: _openProfile,
-                            child: _buildUserAvatar(widget.userPhotoUrl, size: 34),
+                            child: _buildUserAvatar(widget.userPhotoUrl, size: 35),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                if (_showChallengeBanner && !_isPromoPage(_currentPageIndex))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                    child: _buildDailyChallengePill(),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SizeTransition(
+                      sizeFactor: CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: child,
+                    ),
                   ),
+                  child: (_showChallengeBanner && !_isPromoPage(_currentPageIndex))
+                      ? Padding(
+                          key: const ValueKey('daily_challenge_visible'),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                          child: _buildDailyChallengePill(),
+                        )
+                      : const SizedBox.shrink(key: ValueKey('daily_challenge_hidden')),
+                ),
               ],
             ),
           ),
@@ -1505,7 +1659,7 @@ class ReelsScreenState extends State<ReelsScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xCC0B1220),
+        color: AppColors.hudDark.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.55)),
         boxShadow: [

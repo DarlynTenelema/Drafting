@@ -10,20 +10,22 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Motor de Inferencia Local exclusivo de Aureon Coach (separado del Draft V3).
+ * Motor de Inferencia Local V3 Multi-Agente exclusivo de Aureon Coach.
  *
- * Optimizaciones:
- *  - 0% respuestas mock/hardcodeadas: requiere modelo real descargado.
- *  - Temperatura calibrada (0.42) + tope 180 tokens para respuestas más precisas y ágiles.
- *  - Exclusión mutua segura en RAM: libera `LocalLlmEngine` antes de cargar Aureon.
- *  - Soporta hasta 5 capturas analizadas en un mismo turno (`screenshotJson`).
+ * Arquitectura:
+ *  - Enrutador determinista (`CoachAgentRouter`) selecciona 1 de 5 agentes especializados en <1 ms.
+ *  - Mini-RAG aislado por agente (`CoachKnowledgeBase.buildAgentContext`) evita mezclar runas/objetos/roles.
+ *  - Presupuesto de calidad calibrado: hasta 420 tokens y timeout de 120s para respuestas completas,
+ *    profundas y bien estructuradas dentro de la ventana de 1-2 minutos.
+ *  - Exclusión mutua segura en RAM: libera `LocalLlmEngine` (Draft V3) antes de cargar Aureon.
+ *  - Guardrail post-generación para impedir que el Agente de Runas confunda objetos con runas.
  */
 object CoachLlmEngine {
 
     private const val TAG = "CoachLlmEngine"
     private const val MIN_FREE_RAM_MB_FOR_COACH = 1150L
-    private const val COACH_MAX_TOKENS = 180
-    private const val STREAM_TIMEOUT_SECONDS = 35L
+    private const val COACH_MAX_TOKENS = 420
+    private const val STREAM_TIMEOUT_SECONDS = 120L
 
     private val lock = Any()
 
@@ -40,23 +42,39 @@ object CoachLlmEngine {
         "<|im_start|>system"
     )
 
-    private fun systemPromptFor(lang: String): String = when (lang.lowercase().take(2)) {
-        "en" ->
-            "You are Aureon, the friendly Wild Rift Coach inside Drafting. Always reply in English with a warm, empathetic, " +
-                "supportive personality (like a great duo friend). Never judge or hurt confidence: first validate what went well, " +
-                "then give 1 or 2 concrete, accurate improvements using ONLY real Wild Rift mechanics, items, and runes. Be concise."
-        "pt" ->
-            "Você é Aureon, o Coach amigo de Wild Rift no Drafting. Fale sempre em português do Brasil com uma personalidade " +
-                "calorosa, próxima e motivadora (como um amigo de duo). Nunca julgue: primeiro valide o que foi bom, depois dê " +
-                "1 ou 2 ajustes concretos e precisos usando APENAS mecânicas, itens e runas reais do Wild Rift. Seja direto."
-        "fr" ->
-            "Tu es Aureon, le Coach ami de Wild Rift dans Drafting. Réponds toujours en français avec une personnalité chaleureuse " +
-                "et bienveillante (comme un ami duo). Ne juge jamais : valorise d'abord le positif, puis propose 1 ou 2 conseils " +
-                "concrets et précis avec UNIQUEMENT de vraies mécaniques, objets et runes de Wild Rift. Sois concis."
-        else ->
-            "Eres Aureon, el Coach amigo de Wild Rift en Drafting. Hablas siempre en español con una personalidad cálida, " +
-                "cercana y motivadora (como un gran amigo dúo). Nunca juzgas ni hieres la autoestima: primero validas lo bueno, " +
-                "luego das 1 o 2 correcciones concretas y precisas usando SOLO mecánicas, objetos y runas reales de Wild Rift. Sé claro y conciso."
+    private fun systemPromptFor(lang: String, agent: CoachAgentRouter.CoachAgent): String {
+        val code = lang.lowercase().take(2)
+        if (code == "en") {
+            val base = "You are Aureon, a warm, expert Wild Rift Coach in Drafting. Reply in natural English with clear, structured, actionable advice using ONLY real Wild Rift data."
+            val specialty = when (agent) {
+                CoachAgentRouter.CoachAgent.COUNTERS ->
+                    " Specialist: COUNTERS. Recommend ONLY lane-matched counters from [MATCHUP_WR]. Explain why the #1 pick works and how to play the lane."
+                CoachAgentRouter.CoachAgent.RUNES ->
+                    " Specialist: RUNES. Use ONLY real Wild Rift runes from [RUNAS_OFICIALES_WR] (Keystone, Primary, Secondary). NEVER mention shop items as runes."
+                CoachAgentRouter.CoachAgent.BUILDS ->
+                    " Specialist: BUILDS. Use ONLY real Wild Rift items from [OBJETOS_OFICIALES_WR] matching the champion's damage type, plus Tier 3 boots and situational buys."
+                CoachAgentRouter.CoachAgent.STATS_PROFILE ->
+                    " Specialist: STATS. Highlight 1-2 strengths, then 2 actionable improvements and a next-game mini-mission."
+                CoachAgentRouter.CoachAgent.MACRO_COACH ->
+                    " Specialist: MACRO & MINDSET. Give practical Wild Rift advice on waves, objectives, closing leads, and staying tilt-free."
+            }
+            return base + specialty
+        }
+
+        val baseEs = "Eres Aureon, el Coach experto y amigo de Wild Rift en Drafting. Responde en español natural, cálido y bien estructurado usando SOLO datos reales de Wild Rift."
+        val specialtyEs = when (agent) {
+            CoachAgentRouter.CoachAgent.COUNTERS ->
+                " Especialista: COUNTERS. Recomienda SOLO los counters de la línea indicada en [MATCHUP_WR]. Explica por qué funciona el counter #1 y cómo jugar la línea."
+            CoachAgentRouter.CoachAgent.RUNES ->
+                " Especialista: RUNAS. Usa ÚNICAMENTE las runas reales de [RUNAS_OFICIALES_WR] (Runa Clave, Rama Primaria y Secundaria). JAMÁS menciones objetos de tienda como runas."
+            CoachAgentRouter.CoachAgent.BUILDS ->
+                " Especialista: BUILDS. Usa SOLO los objetos reales de [OBJETOS_OFICIALES_WR] acordes al tipo de daño, botas nivel 3 y situacionales."
+            CoachAgentRouter.CoachAgent.STATS_PROFILE ->
+                " Especialista: ESTADÍSTICAS. Destaca 1-2 fortalezas, da 2 mejoras concretas y cierra con una mini-misión."
+            CoachAgentRouter.CoachAgent.MACRO_COACH ->
+                " Especialista: MACRO Y COACHING. Da consejos prácticos de Wild Rift sobre oleadas, objetivos, cerrar ventajas y mentalidad."
+        }
+        return baseEs + specialtyEs
     }
 
     fun hasEnoughRamForCoach(context: Context): Boolean {
@@ -103,11 +121,11 @@ object CoachLlmEngine {
             val t0 = System.nanoTime()
             return try {
                 LlamaBridge.updateGenerateParams(
-                    temperature = 0.42f,
+                    temperature = 0.38f,
                     maxTokens = COACH_MAX_TOKENS,
                     topP = 0.88f,
                     topK = 35,
-                    repeatPenalty = 1.10f
+                    repeatPenalty = 1.12f
                 )
                 val ok = LlamaBridge.initGenerateModel(file.absolutePath)
                 loaded = ok
@@ -140,17 +158,40 @@ object CoachLlmEngine {
         onPartial: (String) -> Unit
     ): CoachReply {
         val t0 = System.nanoTime()
+        val effectiveLang = lang.takeIf { it.isNotBlank() } ?: CoachModelManager.getActiveLanguage(context)
 
-        if (!CoachModelManager.isModelDownloaded(context, lang)) {
+        if (!CoachModelManager.isModelDownloaded(context, effectiveLang)) {
             throw IllegalStateException("MODEL_NOT_DOWNLOADED")
         }
-        if (!ensureLoaded(context, lang)) {
+        if (!ensureLoaded(context, effectiveLang)) {
             throw IllegalStateException("INSUFFICIENT_RAM_OR_LOAD_ERROR")
         }
 
-        val kbContext = CoachKnowledgeBase.buildRelevantContext(context, userMessage, screenshotJson)
+        // 1. Enrutamiento Multi-Agente determinista (<1 ms)
+        val knownChamps = CoachKnowledgeBase.getKnownChampionsMap(context)
+        val decision = CoachAgentRouter.route(
+            userMessage = userMessage,
+            history = history,
+            screenshotJson = screenshotJson,
+            knownChampions = knownChamps
+        )
+        Log.i(
+            TAG,
+            "Agente=${decision.agent.tag} | Lane=${decision.requestedLane ?: "auto"} | Champs=${decision.matchedChampions}"
+        )
+
+        // 2. Contexto RAG estrictamente aislado para el agente activo
+        val kbContext = CoachKnowledgeBase.buildAgentContext(
+            context = context,
+            decision = decision,
+            userText = userMessage,
+            screenshotJson = screenshotJson,
+            lang = effectiveLang
+        )
+
         val prompt = buildChatMlPrompt(
-            systemPrompt = systemPromptFor(lang),
+            systemPrompt = systemPromptFor(effectiveLang, decision.agent),
+            agent = decision.agent,
             history = history,
             userMessage = userMessage,
             kbContext = kbContext,
@@ -207,14 +248,84 @@ object CoachLlmEngine {
             }
         }
 
-        val finalText = sb.toString().trim()
+        var finalText = sb.toString().trim()
         if (finalText.isEmpty()) {
             throw IllegalStateException("EMPTY_GENERATION")
         }
+
+        // 3. Guardrail determinista + limpieza de cortes a mitad de palabra
+        finalText = applyPostGuardrails(context, decision, finalText, effectiveLang)
+        finalText = trimIncompleteEnding(finalText)
+
         onPartial(finalText)
         val ms = (System.nanoTime() - t0) / 1_000_000L
-        Log.i(TAG, "Respuesta Aureon generada en ${ms}ms (${finalText.length} chars)")
-        return CoachReply(text = finalText, latencyMs = ms, engineMode = "aureon_local_gguf")
+        Log.i(TAG, "Respuesta Aureon [${decision.agent.tag}] generada en ${ms}ms (${finalText.length} chars)")
+        return CoachReply(
+            text = finalText,
+            latencyMs = ms,
+            engineMode = "aureon_v3_${decision.agent.tag.lowercase()}"
+        )
+    }
+
+    private fun applyPostGuardrails(
+        context: Context,
+        decision: CoachAgentRouter.RoutingDecision,
+        rawText: String,
+        lang: String
+    ): String {
+        if (decision.agent == CoachAgentRouter.CoachAgent.RUNES) {
+            val badItem = CoachKnowledgeBase.findShopItemMentioned(context, rawText)
+            val champ = decision.primaryChampion
+            val officialRunes = CoachKnowledgeBase.getOfficialRunesFor(context, champ)
+            if (badItem != null && !champ.isNullOrBlank() && !officialRunes.isNullOrBlank()) {
+                Log.w(TAG, "Guardrail RUNES activado: se detectó ítem '$badItem' en respuesta de runas para $champ")
+                val parts = officialRunes.split("|").map { it.trim() }.filter { it.isNotEmpty() }
+                val keystone = parts.getOrNull(0) ?: officialRunes
+                val primary = parts.getOrNull(1) ?: ""
+                val secondary = parts.getOrNull(2) ?: ""
+                return if (lang.lowercase().startsWith("en")) {
+                    buildString {
+                        append("Great question! Here is the verified Wild Rift rune page for **$champ**:\n\n")
+                        append("### Recommended Runes for $champ\n")
+                        append("- **Keystone:** **$keystone**\n")
+                        if (primary.isNotEmpty()) append("- **Primary Tree:** $primary\n")
+                        if (secondary.isNotEmpty()) append("- **Secondary Tree:** $secondary\n")
+                        append("\n**Why it works:** **$keystone** maximizes $champ's combat value in trades and skirmishes, while the minor runes reinforce your early laning and scaling. ")
+                        append("If you tell me who you're facing in lane, I can also suggest whether to adjust your defensive secondary rune!")
+                    }
+                } else {
+                    buildString {
+                        append("¡Excelente pregunta! Para **$champ** en Wild Rift, esta es la página de runas verificada que mejor rinde:\n\n")
+                        append("### Runas recomendadas para $champ\n")
+                        append("- **Runa Clave:** **$keystone**\n")
+                        if (primary.isNotEmpty()) append("- **Rama Primaria:** $primary\n")
+                        if (secondary.isNotEmpty()) append("- **Rama Secundaria:** $secondary\n")
+                        append("\n**Por qué funciona:** **$keystone** potencia al máximo los intercambios y peleas de $champ, mientras que las runas menores te dan estabilidad en fase de líneas y mejor escalado al mid/late game. ")
+                        append("¿Quieres que también revisemos los objetos núcleo o cómo adaptar la runa secundaria según tu rival de línea?")
+                    }
+                }
+            }
+        }
+        return rawText
+    }
+
+    /**
+     * Si el modelo alcanzó el límite de contexto/tokens a mitad de una palabra (ej. "alta mo"),
+     * recorta limpiamente hasta el último cierre de oración completo para que nunca se vea cortado.
+     */
+    private fun trimIncompleteEnding(text: String): String {
+        val t = text.trim()
+        if (t.isEmpty()) return t
+        val lastChar = t.last()
+        if (lastChar == '.' || lastChar == '!' || lastChar == '?' || lastChar == ')' || lastChar == '*') {
+            return t
+        }
+        val lastPunct = maxOf(t.lastIndexOf('.'), t.lastIndexOf('!'), t.lastIndexOf('?'))
+        return if (lastPunct > (t.length * 0.55).toInt()) {
+            t.substring(0, lastPunct + 1).trim()
+        } else {
+            t
+        }
     }
 
     private fun tryCancelNative() {
@@ -228,6 +339,7 @@ object CoachLlmEngine {
 
     private fun buildChatMlPrompt(
         systemPrompt: String,
+        agent: CoachAgentRouter.CoachAgent,
         history: List<Map<String, String>>,
         userMessage: String,
         kbContext: String,
@@ -237,23 +349,30 @@ object CoachLlmEngine {
         append(systemPrompt)
         append("<|im_end|>\n")
 
-        // Solo últimos 2 turnos previos para mantener velocidad alta y baja latencia en CPU
-        val recent = history.takeLast(2)
-        for (turn in recent) {
-            val role = turn["role"] ?: continue
-            val content = turn["content"]?.trim() ?: continue
-            if (content.isEmpty() || (role != "user" && role != "assistant")) continue
-            append("<|im_start|>").append(role).append("\n")
-            append(content.take(320))
-            append("<|im_end|>\n")
+        // Aislamiento de historial por agente:
+        // En agentes de consulta puntual (COUNTERS, RUNAS, BUILDS), CoachAgentRouter ya heredó
+        // el campeón/línea del turno previo si hizo falta. No inyectar ensayos largos anteriores
+        // evita que el SLM 1.5B repita el turno anterior y preserva toda la ventana de contexto.
+        val includeHistory = agent == CoachAgentRouter.CoachAgent.MACRO_COACH ||
+            agent == CoachAgentRouter.CoachAgent.STATS_PROFILE
+        if (includeHistory) {
+            val recent = history.takeLast(2)
+            for (turn in recent) {
+                val role = turn["role"] ?: continue
+                val content = turn["content"]?.trim() ?: continue
+                if (content.isEmpty() || (role != "user" && role != "assistant")) continue
+                append("<|im_start|>").append(role).append("\n")
+                append(content.take(240))
+                append("<|im_end|>\n")
+            }
         }
 
         append("<|im_start|>user\n")
         if (kbContext.isNotEmpty()) {
-            append(kbContext).append("\n")
+            append(kbContext).append("\n\n")
         }
         if (!screenshotJson.isNullOrBlank()) {
-            append("[SCREENSHOT_DATA] ").append(screenshotJson.take(1500)).append("\n")
+            append("[SCREENSHOT_DATA] ").append(screenshotJson.take(1200)).append("\n\n")
         }
         append(userMessage.trim())
         append("<|im_end|>\n<|im_start|>assistant\n")

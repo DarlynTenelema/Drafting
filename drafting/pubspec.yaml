@@ -2,7 +2,7 @@ name: drafting
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.9+48
+version: 1.0.9+49
 
 environment:
   sdk: ^3.12.1
@@ -42,6 +42,11 @@ flutter:
     - assets/images/
     - assets/campeones/
     - assets/champions/
+    - assets/data/wr_vectors.json
+    - assets/icons/icon_manifest.json
+    - assets/icons/items/
+    - assets/icons/runes/
+    - assets/icons/tiers/
 
 flutter_launcher_icons:
   android: true

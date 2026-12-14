@@ -85,7 +85,7 @@ class InAppPurchaseService {
     donateIosLaunch,
   };
 
-  // IDs de Suscripciones Drafting Pass ($0.99/mes y $9.99/año)
+  // IDs de Suscripciones Drafting Pass ($4.99/mes [intro $2.99] y $49.99/año)
   static const String draftingPassMonthly = 'drafting_pass_monthly';
   static const String draftingPassAnnual = 'drafting_pass_annual';
 
@@ -195,7 +195,7 @@ class InAppPurchaseService {
           }
         }
 
-        // 2. Consultar suscripciones de forma independiente y detectar ofertas introductorias (ej. $0.25 -> $0.99)
+        // 2. Consultar suscripciones de forma independiente y detectar ofertas introductorias (ej. $2.99 -> $4.99)
         try {
           final ProductDetailsResponse subResponse = await _iap.queryProductDetails(subscriptionIds);
           if (subResponse.error == null) {

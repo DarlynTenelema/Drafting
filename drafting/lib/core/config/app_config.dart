@@ -8,14 +8,24 @@ class AppConfig {
 
   /// Feature flags de lanzamiento.
   /// Cambiar a `true` cuando cada módulo esté listo para producción.
-  static const bool enableCoachChat = false;
+  static const bool enableCoachChat = true;
   static const bool enablePaymentPlans = true;
+  /// Oculta la tarjeta y popup de "Salida a iOS" en UI manteniendo intacta
+  /// toda la lógica interna de recompensas para quienes ya donaron.
+  static const bool showIosLaunchCampaign = false;
 
   /// URLs y credenciales públicas centralizadas.
   static const String playStoreUrl =
       'https://play.google.com/store/apps/details?id=com.drafting.app';
   static const String googleServerClientId =
       '373092520666-e4ltfq0ed1b3scgcc2v3hj7aqno7rkut.apps.googleusercontent.com';
+
+  /// Correo de administrador autorizado y correo fallback de UI.
+  static const String authorizedAdminEmail = '0805409802d@gmail.com';
+  static const String fallbackUserEmail = 'invocador@riot.com';
+
+  static bool isAuthorizedAdmin(String? email) =>
+      (email ?? '').trim().toLowerCase() == authorizedAdminEmail;
 
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',

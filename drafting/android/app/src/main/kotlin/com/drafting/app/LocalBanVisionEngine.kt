@@ -50,6 +50,8 @@ object LocalBanVisionEngine {
 
     data class NeuralDraftScan(
         val bans: List<String> = emptyList(),
+        val topLeft: List<String> = emptyList(),
+        val topRight: List<String> = emptyList(),
         val leftPicks: Map<Int, String> = emptyMap(),
         val rightPicks: Map<Int, String> = emptyMap(),
         val latencyMs: Long = 0L
@@ -208,6 +210,8 @@ object LocalBanVisionEngine {
             val logitsBatch = result[0].value as Array<FloatArray>
 
             val bans = LinkedHashSet<String>()
+            val topLeft = LinkedHashSet<String>()
+            val topRight = LinkedHashSet<String>()
             val leftPicks = LinkedHashMap<Int, String>()
             val rightPicks = LinkedHashMap<Int, String>()
             val debugInfo = ArrayList<String>(20)
@@ -216,6 +220,7 @@ object LocalBanVisionEngine {
                 val (champ, prob) = top1Softmax(logitsBatch[i])
                 if (champ != EMPTY_LABEL && prob >= MIN_PROB_BAN) {
                     bans.add(champ)
+                    if (i < 5) topLeft.add(champ) else topRight.add(champ)
                     val tag = if (i < 5) "L${i + 1}" else "R${i - 4}"
                     debugInfo.add("$tag=$champ(${(prob * 100).toInt()}%)")
                 }
@@ -239,6 +244,8 @@ object LocalBanVisionEngine {
             Log.i(TAG, "WR-VisionNet ONNX (${elapsedMs}ms) | bans=${bans.toList()} | A=$leftPicks | E=$rightPicks | det=$debugInfo")
             NeuralDraftScan(
                 bans = bans.toList(),
+                topLeft = topLeft.toList(),
+                topRight = topRight.toList(),
                 leftPicks = leftPicks,
                 rightPicks = rightPicks,
                 latencyMs = elapsedMs

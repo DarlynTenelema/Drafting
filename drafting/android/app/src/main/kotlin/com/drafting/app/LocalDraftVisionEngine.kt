@@ -33,6 +33,25 @@ object LocalDraftVisionEngine {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
+    enum class DraftScreenType {
+        PRE_SELECT,
+        DRAFT_PICKING,
+        PICKED_IN_DRAFT,
+        PREPARATION_PHASE,
+        LOADING_SCREEN,
+        UNKNOWN
+    }
+
+    /**
+     * Coordenadas normalizadas (0..1) de un campeón visible en la grilla central 5x4 de Wild Rift
+     * para pintar el badge PNG de Tier directamente en la esquina superior derecha de su cuadrito.
+     */
+    data class GridChampionBox(
+        val name: String,
+        val normLabelCx: Float,
+        val normLabelCy: Float
+    )
+
     data class LocalVisionResult(
         val isConfident: Boolean,
         val needsBanVision: Boolean,
@@ -45,7 +64,10 @@ object LocalDraftVisionEngine {
         val allies: List<String>,
         val enemies: List<String>,
         val bans: List<String> = emptyList(),
-        val latencyMs: Long = 0L
+        val latencyMs: Long = 0L,
+        val screenType: DraftScreenType = DraftScreenType.DRAFT_PICKING,
+        val enemyByRole: Map<String, String> = emptyMap(),
+        val gridChampions: List<GridChampionBox> = emptyList()
     )
 
     // Nombres oficiales de los 5 roles en la pantalla de selección de campeones de Wild Rift
@@ -398,7 +420,7 @@ object LocalDraftVisionEngine {
         val slotH = (bottomY - topY) / 5f
         val slotStartY = topY + (slot - 1) * slotH
         val relInSlot = (centerY - slotStartY) / slotH
-        return relInSlot <= 0.56f
+        return relInSlot <= 0.65f
     }
 
     private fun slotIndexForY(centerY: Float, height: Int): Int {
@@ -416,13 +438,16 @@ object LocalDraftVisionEngine {
         val cleaned = lineText.replace("`", "'").replace("’", "'").replace("|", "I").replace("0", "O").trim()
         DraftMathEngine.normalizeChamp(cleaned)?.let { return it }
 
-        // Intentar si la línea tiene nombre + texto extra (ej. "LEE SIN")
+        // Intentar prefijos de 3, 2 o 1 palabra (ej. "Nunu y Willump ...", "Miss Fortune guardiana...", "Evelynn K/DA...")
         val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.size >= 3) {
+            DraftMathEngine.normalizeChamp("${words[0]} ${words[1]} ${words[2]}")?.let { return it }
+        }
         if (words.size >= 2) {
             DraftMathEngine.normalizeChamp("${words[0]} ${words[1]}")?.let { return it }
-            if (words.size >= 3) {
-                DraftMathEngine.normalizeChamp("${words[0]} ${words[1]} ${words[2]}")?.let { return it }
-            }
+        }
+        if (words.size >= 2 && words[0].length >= 2) {
+            DraftMathEngine.normalizeChamp(words[0])?.let { return it }
         }
         // Fallback fuzzy (distancia <= 1 para nombres largos)
         return DraftMathEngine.normalizeChampFuzzy(cleaned)
@@ -472,11 +497,25 @@ object LocalDraftVisionEngine {
 
             val goldSlotFromPixels = detectGoldSlot(workingBitmap)
             var confirmButtonVisible = false
+            var isPreSelectHeader = false
+            var isPickingHeader = false
+            var isPrepPhaseHeader = false
+            var hasPercentIndicator = false
 
             val leftSlotChamps = mutableMapOf<Int, String>()
             val leftSlotRoles = mutableMapOf<Int, String>()
             val leftSlotGoldText = IntArray(6)
             val rightSlotChamps = mutableMapOf<Int, String>()
+
+            // Campeones visibles en la grilla central 5x4 (para pintar badges S+..D directamente en su esquina)
+            val centerGridChamps = LinkedHashMap<String, GridChampionBox>()
+
+            // Estructuras auxiliares para Pantalla 4 (Fase de Preparación) y Pantalla 5 (Carga)
+            val prepBottomChamps = mutableMapOf<Int, String>()
+            val prepBottomGold = IntArray(5)
+            val loadTopChamps = mutableMapOf<Int, String>()
+            val loadTopGold = IntArray(5)
+            val loadBottomChamps = mutableMapOf<Int, String>()
 
             for (block in visionText.textBlocks) {
                 for (line in block.lines) {
@@ -486,6 +525,40 @@ object LocalDraftVisionEngine {
                     val raw = line.text.trim()
                     if (raw.isEmpty()) continue
                     val normLine = normalizeToken(raw)
+
+                    // Encabezados superiores de pantalla (y < 12%)
+                    if (cy < h * 0.12f && cx > w * 0.25f && cx < w * 0.75f) {
+                        if (normLine.contains("preseleccion") ||
+                            normLine.contains("pre pick") ||
+                            normLine.contains("prepick") ||
+                            normLine.contains("declare") ||
+                            normLine.contains("pre selec")
+                        ) {
+                            isPreSelectHeader = true
+                        }
+                        if (normLine.contains("elige") ||
+                            normLine.contains("eligiendo") ||
+                            normLine.contains("choose") ||
+                            normLine.contains("picking") ||
+                            normLine.contains("escolha") ||
+                            normLine.contains("escolhendo") ||
+                            normLine.contains("chois")
+                        ) {
+                            isPickingHeader = true
+                        }
+                        if (normLine.contains("preparaci") ||
+                            normLine.contains("preparation") ||
+                            normLine.contains("finalize") ||
+                            normLine.contains("loadout") ||
+                            normLine.contains("preparacao")
+                        ) {
+                            isPrepPhaseHeader = true
+                        }
+                    }
+
+                    if (raw.contains("%") && cy > h * 0.30f) {
+                        hasPercentIndicator = true
+                    }
 
                     // Detectar botón CONFIRMAR / FIJAR PRESELECCIÓN / CONFIRM / LOCK IN
                     if (cy > h * 0.72f && cx > w * 0.30f) {
@@ -502,7 +575,43 @@ object LocalDraftVisionEngine {
                         }
                     }
 
-                    // Columna izquierda: aliados + rol asignado por slot (sin sobrescribir el rol del usuario)
+                    // Grilla central 5x4 de campeones en Pantalla 2 (x in 31%..69%, y in 24%..86%)
+                    if (cx in (w * 0.31f)..(w * 0.69f) && cy in (h * 0.24f)..(h * 0.86f)) {
+                        val gridChamp = matchChampionFromLine(raw)
+                        if (gridChamp != null && !centerGridChamps.containsKey(gridChamp)) {
+                            val nx = if (wasRotated) 1f - (cx / w.toFloat()) else (cx / w.toFloat())
+                            val ny = if (wasRotated) 1f - (cy / h.toFloat()) else (cy / h.toFloat())
+                            centerGridChamps[gridChamp] = GridChampionBox(gridChamp, nx, ny)
+                        }
+                    }
+
+                    // Pantalla 4 (barra inferior horizontal de 5 aliados: y in 65%..79%)
+                    if (cy in (h * 0.65f)..(h * 0.79f) && cx in (w * 0.14f)..(w * 0.86f)) {
+                        val col = (((cx - w * 0.14f) / (w * 0.72f)) * 5f).toInt().coerceIn(0, 4)
+                        val gPx = countGoldPixelsInBox(workingBitmap, box)
+                        if (gPx >= 3) prepBottomGold[col] += gPx
+                        if (!prepBottomChamps.containsKey(col)) {
+                            matchChampionFromLine(raw)?.let { prepBottomChamps[col] = it }
+                        }
+                    }
+
+                    // Pantalla 5 (Pantalla de Carga: 5 tarjetas arriba aliados, 5 abajo enemigos)
+                    if (cx in (w * 0.16f)..(w * 0.84f)) {
+                        val col = (((cx - w * 0.16f) / (w * 0.68f)) * 5f).toInt().coerceIn(0, 4)
+                        if (cy in (h * 0.24f)..(h * 0.44f)) {
+                            val gPx = countGoldPixelsInBox(workingBitmap, box)
+                            if (gPx >= 3) loadTopGold[col] += gPx
+                            if (!loadTopChamps.containsKey(col)) {
+                                matchChampionFromLine(raw)?.let { loadTopChamps[col] = it }
+                            }
+                        } else if (cy in (h * 0.70f)..(h * 0.92f)) {
+                            if (!loadBottomChamps.containsKey(col)) {
+                                matchChampionFromLine(raw)?.let { loadBottomChamps[col] = it }
+                            }
+                        }
+                    }
+
+                    // Columna izquierda: aliados + rol asignado por slot
                     if (cx < w * 0.30f && cy > h * 0.11f && cy < h * 0.85f) {
                         val slot = slotIndexForY(cy, h)
                         if (slot in 1..5) {
@@ -517,9 +626,6 @@ object LocalDraftVisionEngine {
                                 continue
                             }
 
-                            // En Wild Rift, el nombre del campeón siempre está en la mitad superior del slot
-                            // (en MAYÚSCULAS), mientras el nickname del jugador va debajo.
-                            // Filtrar por mitad superior evita falsos positivos con nicks como "Sett Zed y Zeri".
                             if (isUpperHalfOfSlot(cy, h, slot) && !leftSlotChamps.containsKey(slot)) {
                                 val champ = matchChampionFromLine(raw)
                                 if (champ != null) {
@@ -547,10 +653,100 @@ object LocalDraftVisionEngine {
                 }
             }
 
-            // Visión Neuronal WR-VisionNet (ONNX 144 clases, 1 solo batch para 10 bans + 10 picks/hovers):
-            // Rellena automáticamente cualquier slot sin texto (hovers como Lux, Akali, Pyke, K'Sante, Swain)
-            // y obtiene los 10 bans con >94% de precisión.
+            // PANTALLA 5: PANTALLA DE CARGA
+            val isLoadingScreen = !isPrepPhaseHeader && !isPreSelectHeader && !confirmButtonVisible &&
+                leftSlotRoles.isEmpty() &&
+                ((loadTopChamps.size >= 3 && loadBottomChamps.size >= 3) ||
+                    (hasPercentIndicator && (loadTopChamps.size >= 2 || loadBottomChamps.size >= 2)))
+
+            if (isLoadingScreen) {
+                var myCol = -1
+                var bestGold = 0
+                for (c in 0..4) {
+                    if (loadTopGold[c] > bestGold) {
+                        bestGold = loadTopGold[c]
+                        myCol = c
+                    }
+                }
+                val myPickLoad = if (myCol in 0..4) loadTopChamps[myCol] ?: "" else ""
+                val alliesLoad = loadTopChamps.filterKeys { it != myCol }.toSortedMap().values.distinct()
+                val enemiesLoad = loadBottomChamps.toSortedMap().values.distinct()
+                val roleOrder = listOf("Baron", "Jungle", "Mid", "Dragon", "Support")
+                val enemyRoleMap = linkedMapOf<String, String>()
+                for ((col, ch) in loadBottomChamps.toSortedMap()) {
+                    if (col in roleOrder.indices) enemyRoleMap[roleOrder[col]] = ch
+                }
+                val roleLoad = when {
+                    myCol in roleOrder.indices -> roleOrder[myCol]
+                    !rememberedRole.isNullOrBlank() && !rememberedRole.equals("Auto", true) ->
+                        DraftMathEngine.normalizeRole(rememberedRole)
+                    else -> "Mid"
+                }
+                val latencyMs = (System.nanoTime() - t0) / 1_000_000L
+                Log.i(TAG, "Visión PANTALLA DE CARGA (${latencyMs}ms) | role=$roleLoad | myPick=$myPickLoad | allies=$alliesLoad | enemies=$enemiesLoad")
+                return LocalVisionResult(
+                    isConfident = enemiesLoad.isNotEmpty() && (myPickLoad.isNotEmpty() || alliesLoad.isNotEmpty()),
+                    needsBanVision = false,
+                    role = roleLoad,
+                    roleConfirmed = myCol in roleOrder.indices,
+                    roleSource = if (myCol in roleOrder.indices) "loading_screen_col" else "fallback",
+                    mySlot = if (myCol in 0..4) myCol + 1 else 0,
+                    draftPhase = "full_locked",
+                    myPick = myPickLoad,
+                    allies = alliesLoad,
+                    enemies = enemiesLoad,
+                    bans = emptyList(),
+                    latencyMs = latencyMs,
+                    screenType = DraftScreenType.LOADING_SCREEN,
+                    enemyByRole = enemyRoleMap
+                )
+            }
+
+            // Visión Neuronal WR-VisionNet (ONNX 144 clases, 1 solo batch para 10 bans + 10 picks/hovers)
             val neuralScan = LocalBanVisionEngine.scanDraft(context, workingBitmap)
+
+            // PANTALLA 4: FASE DE PREPARACIÓN (arriba-izq=aliados, arriba-der=ENEMIGOS, no bans)
+            val isPrepPhase = isPrepPhaseHeader ||
+                (!confirmButtonVisible && !isPickingHeader && leftSlotRoles.isEmpty() && rightSlotChamps.isEmpty() &&
+                    (prepBottomChamps.size >= 2 || (centerGridChamps.isEmpty() && neuralScan.topRight.size >= 3)))
+
+            if (isPrepPhase) {
+                var myCol = -1
+                var bestGold = 0
+                for (c in 0..4) {
+                    if (prepBottomGold[c] > bestGold) {
+                        bestGold = prepBottomGold[c]
+                        myCol = c
+                    }
+                }
+                if (myCol !in 0..4 && prepBottomChamps.containsKey(2)) myCol = 2
+                val myPickPrep = if (myCol in 0..4) prepBottomChamps[myCol] ?: "" else ""
+                val enemiesPrep = neuralScan.topRight.distinct()
+                val alliesPrep = (prepBottomChamps.filterKeys { it != myCol }.toSortedMap().values + neuralScan.topLeft)
+                    .filter { it != myPickPrep && it !in enemiesPrep }
+                    .distinct()
+                val rolePrep = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", true) }
+                    ?.let { DraftMathEngine.normalizeRole(it) } ?: "Mid"
+                val latencyMs = (System.nanoTime() - t0) / 1_000_000L
+                Log.i(TAG, "Visión FASE DE PREPARACIÓN (${latencyMs}ms) | role=$rolePrep | myPick=$myPickPrep | allies=$alliesPrep | enemies=$enemiesPrep")
+                return LocalVisionResult(
+                    isConfident = enemiesPrep.isNotEmpty() || myPickPrep.isNotEmpty(),
+                    needsBanVision = false,
+                    role = rolePrep,
+                    roleConfirmed = !rememberedRole.isNullOrBlank(),
+                    roleSource = "prep_phase",
+                    mySlot = if (myCol in 0..4) myCol + 1 else 0,
+                    draftPhase = "full_locked",
+                    myPick = myPickPrep,
+                    allies = alliesPrep,
+                    enemies = enemiesPrep,
+                    bans = emptyList(),
+                    latencyMs = latencyMs,
+                    screenType = DraftScreenType.PREPARATION_PHASE
+                )
+            }
+
+            // PANTALLAS 1, 2 Y 3: DRAFT ESTÁNDAR
             for (s in 1..5) {
                 if (!leftSlotChamps.containsKey(s)) {
                     neuralScan.leftPicks[s]?.let { leftSlotChamps[s] = it }
@@ -641,12 +837,19 @@ object LocalDraftVisionEngine {
             // 100% Visión Local (Capa D):
             // - Si hay enemigos o bans visibles y rol confirmado/contexto -> 100% offline.
             val hasRoleContext = roleConfirmed || allies.isNotEmpty() || !fallbackRole.equals("Auto", ignoreCase = true)
-            val hasEnoughContext = (enemies.isNotEmpty() || bans.isNotEmpty()) && hasRoleContext
+            val isPreSelectScreen = isPreSelectHeader ||
+                (!isPickingHeader && !isPrepPhaseHeader && enemies.isEmpty() && bans.isEmpty() && allies.isEmpty() && myPick.isEmpty())
+            val screenType = when {
+                isPreSelectScreen -> DraftScreenType.PRE_SELECT
+                myPick.isNotEmpty() && !confirmButtonVisible -> DraftScreenType.PICKED_IN_DRAFT
+                else -> DraftScreenType.DRAFT_PICKING
+            }
+            val hasEnoughContext = !isPreSelectScreen && (enemies.isNotEmpty() || bans.isNotEmpty()) && hasRoleContext
             val needsBans = enemies.isEmpty() && bans.isEmpty()
 
             Log.i(
                 TAG,
-                "Visión 100% local (${latencyMs}ms) | rotated180=$wasRotated | confident=$hasEnoughContext | " +
+                "Visión 100% local (${latencyMs}ms) | rotated180=$wasRotated | screen=$screenType | grid=${centerGridChamps.size} | confident=$hasEnoughContext | " +
                     "role=$finalRole ($roleSource) | slot=$mySlot (ocrGold=$goldTextSlot:$bestGoldText, pxGold=$goldSlotFromPixels) | " +
                     "slotRoles=$leftSlotRoles | phase=$draftPhase | confirm=$confirmButtonVisible | " +
                     "myPick=$myPick | bans=$bans | allies=$allies | enemies=$enemies"
@@ -664,7 +867,9 @@ object LocalDraftVisionEngine {
                 allies = allies,
                 enemies = enemies,
                 bans = bans,
-                latencyMs = latencyMs
+                latencyMs = latencyMs,
+                screenType = screenType,
+                gridChampions = centerGridChamps.values.toList()
             )
         } catch (e: Exception) {
             val latencyMs = (System.nanoTime() - t0) / 1_000_000L

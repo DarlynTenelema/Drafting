@@ -42,6 +42,9 @@ func main() {
 	// Iniciar worker periódico en lote para trend_score de Reels (evita sobrecarga por vista)
 	handlers.StartReelsTrendWorker()
 
+	// Iniciar worker orgánico de publicaciones para el feed de Debates
+	handlers.StartDebatesBotWorker()
+
 	// Initialize Vertex AI (Agent Platform) Client
 	if err := gemini.InitVertexClient(); err != nil {
 		log.Fatalf("Failed to initialize Vertex AI client: %v", err)
@@ -124,13 +127,23 @@ func main() {
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.OptionalAuth)
 			r.Get("/reels/feed", handlers.GetReelsFeed)
+			r.Get("/reels/leaderboard/weekly", handlers.GetWeeklyReelsLeaderboard)
 			r.Get("/reels/{id}", handlers.GetReelByID)
 			r.Get("/reels/{id}/comments", handlers.GetReelComments)
+			r.Get("/reels/{id}/video-replies", handlers.GetReelVideoReplies)
 			r.Get("/reels/users/{user_id}", handlers.GetUserReelsProfile)
 			r.Group(func(r chi.Router) {
 				r.Use(reelsViewRateLimit)
 				r.Post("/reels/{id}/view/start", handlers.StartReelViewSession)
 				r.Post("/reels/{id}/view", handlers.RecordReelView)
+			})
+
+			// Debates / Polémicas estilo X-Facebook (Lectura pública con estado de likes si hay sesión)
+			r.Get("/debates", handlers.GetDebatesFeed)
+			r.Get("/debates/{id}/comments", handlers.GetDebateComments)
+			r.Group(func(r chi.Router) {
+				r.Use(reelsViewRateLimit)
+				r.Post("/debates/{id}/share", handlers.ShareDebatePost)
 			})
 		})
 
@@ -146,6 +159,12 @@ func main() {
 			r.Post("/draft/chat", handlers.ChatDraft)
 			r.Post("/draft/manual", handlers.AnalyzeManualDraft)
 			r.Post("/draft/extract-vision", handlers.ExtractDraftVision)
+			r.Post("/draft/strategy", handlers.DraftStrategyGuide)
+
+			// Aureon Coach: Perfil de Estadísticas (5 campos con cooldown de 30 días) y Chat con Gemini 2.5 Flash (tope $1.50/mes)
+			r.Get("/coach/profile", handlers.GetCoachProfile)
+			r.Post("/coach/analyze-profile", handlers.AnalyzeCoachProfile)
+			r.Post("/coach/chat", handlers.CoachChat)
 
 			// Store, Packs, Subscriptions & Drafting Pass
 			r.Get("/store/catalog", handlers.GetStoreCatalog)
@@ -182,7 +201,9 @@ func main() {
 				r.Post("/reels/presign-upload", handlers.PresignReelUpload)
 				r.Post("/reels/upload", handlers.UploadReelMedia)
 				r.Post("/reels/{id}/like", handlers.ToggleLikeReel)
+				r.Post("/reels/{id}/rate", handlers.RateReel)
 				r.Post("/reels/{id}/save", handlers.ToggleSaveReel)
+				r.Post("/reels/{id}/video-replies", handlers.CreateReelVideoReply)
 				r.Post("/reels/{id}/report", handlers.ReportReel)
 				r.Post("/reels/{id}/boost", handlers.BoostReel)
 				r.Post("/reels/{id}/comments", handlers.CreateReelComment)
@@ -192,8 +213,20 @@ func main() {
 				r.Post("/reels/me/payouts", handlers.RequestCreatorPayout)
 			})
 			r.Delete("/reels/comments/{comment_id}", handlers.DeleteReelComment)
+			r.Delete("/reels/{id}/video-replies/{reply_reel_id}", handlers.DeleteReelVideoReply)
 			r.Delete("/reels/{id}", handlers.DeleteMyReel)
 			r.Get("/reels/me/blocked", handlers.GetBlockedUsers)
+
+			// Debates / Polémicas estilo X-Facebook (Publicar, Citar al compartir, Me encanta y Comentar/Responder)
+			r.Group(func(r chi.Router) {
+				r.Use(reelsWriteRateLimit)
+				r.Post("/debates", handlers.CreateDebatePost)
+				r.Post("/debates/{id}/like", handlers.ToggleLikeDebatePost)
+				r.Post("/debates/{id}/comments", handlers.CreateDebateComment)
+				r.Post("/debates/comments/{comment_id}/like", handlers.ToggleLikeDebateComment)
+			})
+			r.Delete("/debates/{id}", handlers.DeleteDebatePost)
+			r.Delete("/debates/comments/{comment_id}", handlers.DeleteDebateComment)
 
 			// Moderación Admin de Reels reportados y retiros de creadores
 			r.Get("/reels/admin/reported", handlers.AdminListReportedReels)
@@ -201,11 +234,13 @@ func main() {
 			r.Get("/reels/admin/payouts", handlers.AdminListPayoutRequests)
 			r.Post("/reels/admin/payouts/{id}/review", handlers.AdminReviewPayoutRequest)
 
-			// Perfil de Reels del Usuario (Videos subidos con métricas, retiros, likes y guardados)
+			// Perfil de Reels del Usuario (Videos subidos con métricas, retiros, likes, guardados y notificaciones)
 			r.Get("/reels/me/uploaded", handlers.GetMyUploadedReels)
 			r.Get("/reels/me/liked", handlers.GetMyLikedReels)
 			r.Get("/reels/me/saved", handlers.GetMySavedReels)
 			r.Get("/reels/me/payouts", handlers.GetMyPayoutRequests)
+			r.Get("/reels/me/notifications", handlers.GetMyReelNotifications)
+			r.Post("/reels/me/notifications/read", handlers.MarkMyReelNotificationsRead)
 
 			// Chat de Voz para Wild Rift (Match desde Draft, Salas LiveKit, Reputación de Tarjetas y Moderación IA)
 			r.Get("/voice/profile", handlers.GetVoiceProfile)

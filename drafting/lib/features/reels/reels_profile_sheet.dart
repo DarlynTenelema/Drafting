@@ -4,10 +4,12 @@ part of '../../screens/reels_screen.dart';
 class _ReelsProfileBottomSheet extends StatefulWidget {
   final String? userPhotoUrl;
   final VoidCallback? onReelDeleted;
+  final VoidCallback? onUploadTap;
 
   const _ReelsProfileBottomSheet({
     this.userPhotoUrl,
     this.onReelDeleted,
+    this.onUploadTap,
   });
 
   @override
@@ -278,6 +280,38 @@ class _ReelsProfileBottomSheetState extends State<_ReelsProfileBottomSheet>
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: _SocialLinksRow(profile: social),
+                  ),
+                ],
+                if (widget.onUploadTap != null) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 40,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.pop(context);
+                          widget.onUploadTap?.call();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.hextechCyan,
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: Text(
+                          'Subir Brief',
+                          style: AppTypography.display(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 8),

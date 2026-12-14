@@ -267,6 +267,41 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
+                  // Insignia de Seguridad visible antes del login (reduce miedo al ban)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 18, 32, 0),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.hextechEmerald.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppTheme.hextechEmerald.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_user_rounded,
+                            color: AppTheme.hextechEmerald,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '100% Seguro · Solo lectura visual · No modifica Wild Rift ni banea. Incluye modo Manual sin permisos.',
+                              style: AppTypography.body(
+                                fontSize: 11.5,
+                                color: AppColors.hextechEmeraldLight,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   const Spacer(flex: 1),
                 ],
               ),

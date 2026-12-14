@@ -6,6 +6,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
@@ -32,40 +33,41 @@ object CoachModelManager {
     private const val HF_BASE = "https://huggingface.co/DarlynTenelema/model_draft_V3/resolve/main"
 
     /**
-     * Catálogo de especialistas de Aureon por idioma.
-     * - Cuando subas `wr_coach_local_v2_es_q4_0.gguf`, `en`, `pt` o `fr` a Hugging Face,
-     *   actualiza su `filename`, `url`, `sha256` y `ready = true`.
+     * Catálogo de especialistas de Aureon por idioma (mismo sistema que Index / LocalModelManager).
+     * - Prioridad V3: Español (`es`) primero, luego Inglés (`en`).
+     * - Cuando entrenes y subas `wr_coach_local_v3_es_q4_0.gguf` y `wr_coach_local_v3_en_q4_0.gguf`
+     *   a Hugging Face, actualiza su `filename`, `url`, `sha256` y `ready = true`.
      */
     private val modelCatalog: Map<String, CoachLanguageSpec> = mapOf(
         "es" to CoachLanguageSpec(
             lang = "es",
-            filename = "wr_coach_local_v1_multi_q4_k_m.gguf",
-            displayName = "Aureon Coach ES",
-            url = "$HF_BASE/wr_coach_local_v1_multi_q4_k_m.gguf",
-            sha256 = "03ef43f59811699f47c024f7459eddf128d91ede210c0d92993b4193d45eb6df",
+            filename = "wr_coach_local_v3_es_q4_0.gguf",
+            displayName = "Aureon Coach ES (V3)",
+            url = "$HF_BASE/wr_coach_local_v3_es_q4_0.gguf",
+            sha256 = "6b629bf053876d13610a0aa6e63ceb61ea7fb3740cc50e177122f5352c909339",
             ready = true
         ),
         "en" to CoachLanguageSpec(
             lang = "en",
-            filename = "wr_coach_local_v2_en_q4_0.gguf",
-            displayName = "Aureon Coach EN (Q4_0)",
-            url = "$HF_BASE/wr_coach_local_v2_en_q4_0.gguf",
-            sha256 = "",
-            ready = false
+            filename = "wr_coach_local_v3_en_q4_0.gguf",
+            displayName = "Aureon Coach EN (V3)",
+            url = "$HF_BASE/wr_coach_local_v3_en_q4_0.gguf",
+            sha256 = "b2a94b5b6744f1e6e7846733b6c72da68667ba5452e937a915441ed1e4c046e6",
+            ready = true
         ),
         "pt" to CoachLanguageSpec(
             lang = "pt",
-            filename = "wr_coach_local_v2_pt_q4_0.gguf",
-            displayName = "Aureon Coach PT (Q4_0)",
-            url = "$HF_BASE/wr_coach_local_v2_pt_q4_0.gguf",
+            filename = "wr_coach_local_v3_pt_q4_0.gguf",
+            displayName = "Aureon Coach PT (V3 Q4_0)",
+            url = "$HF_BASE/wr_coach_local_v3_pt_q4_0.gguf",
             sha256 = "",
             ready = false
         ),
         "fr" to CoachLanguageSpec(
             lang = "fr",
-            filename = "wr_coach_local_v2_fr_q4_0.gguf",
-            displayName = "Aureon Coach FR (Q4_0)",
-            url = "$HF_BASE/wr_coach_local_v2_fr_q4_0.gguf",
+            filename = "wr_coach_local_v3_fr_q4_0.gguf",
+            displayName = "Aureon Coach FR (V3 Q4_0)",
+            url = "$HF_BASE/wr_coach_local_v3_fr_q4_0.gguf",
             sha256 = "",
             ready = false
         )
@@ -75,13 +77,20 @@ object CoachModelManager {
     var isDownloading: Boolean = false
         private set
 
+    /**
+     * Detecta el idioma óptimo para el usuario igual que Index (`LocalModelManager`):
+     * 1) Preferencia explícita en `drafting_prefs["language"]`
+     * 2) Si aún no está definida, detecta automáticamente el idioma del dispositivo (`Locale.getDefault()`).
+     * 3) Fallback seguro a `"es"` (o `"en"` si está listo y coincide).
+     */
     fun getActiveLanguage(context: Context): String {
-        val raw = try {
+        val saved = try {
             context.getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE)
-                .getString("language", "es")
+                .getString("language", null)
         } catch (_: Exception) {
-            "es"
+            null
         }
+        val raw = if (!saved.isNullOrBlank()) saved else Locale.getDefault().language
         val code = (raw ?: "es").lowercase().take(2)
         return if (code in modelCatalog) code else "es"
     }
