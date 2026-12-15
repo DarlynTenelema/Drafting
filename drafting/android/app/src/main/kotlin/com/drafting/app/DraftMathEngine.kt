@@ -277,6 +277,11 @@ object DraftMathEngine {
 
     fun getAllChampionNames(): Set<String> = champions.keys
 
+    fun primaryRoleFor(champion: String?): String? {
+        val canonical = normalizeChamp(champion) ?: return null
+        return champions[canonical]?.roles?.firstOrNull()
+    }
+
     /**
      * Tolerancia OCR de distancia de edición <= 1 para nombres >= 5 caracteres
      * (evita fallos cuando ML Kit confunde I/L, 0/O o apóstrofes en Wild Rift).

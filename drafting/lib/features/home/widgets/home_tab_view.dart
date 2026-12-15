@@ -13,7 +13,6 @@ class HomeTabView extends StatelessWidget {
   final bool isActive;
   final bool isPro;
   final String selectedGameMode;
-  final String selectedMainRole;
   final String selectedOtpChampion;
   final bool localModelDownloaded;
   final bool localModelDownloading;
@@ -26,7 +25,6 @@ class HomeTabView extends StatelessWidget {
   final VoidCallback onOpenAppGuide;
   final VoidCallback onOpenBriefNotifications;
   final VoidCallback onOpenStore;
-  final ValueChanged<String> onMainRoleChanged;
   final VoidCallback onOpenSecurityInfo;
   final VoidCallback onOpenEvents;
   final VoidCallback onLocalModelTap;
@@ -40,7 +38,6 @@ class HomeTabView extends StatelessWidget {
     required this.isActive,
     required this.isPro,
     required this.selectedGameMode,
-    required this.selectedMainRole,
     required this.selectedOtpChampion,
     required this.localModelDownloaded,
     required this.localModelDownloading,
@@ -52,7 +49,6 @@ class HomeTabView extends StatelessWidget {
     required this.onOpenAppGuide,
     required this.onOpenBriefNotifications,
     required this.onOpenStore,
-    required this.onMainRoleChanged,
     required this.onOpenSecurityInfo,
     required this.onOpenEvents,
     required this.onLocalModelTap,

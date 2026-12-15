@@ -1309,21 +1309,26 @@ func ExtractDraftVision(ctx context.Context, base64Image string, fallbackRole ..
 		return DraftVisionState{}, 0, fmt.Errorf("invalid image format")
 	}
 
-	const visionPrompt = `Extract the Wild Rift champion select state from this screenshot.
+	const visionPrompt = `Extract the Wild Rift champion select, preparation phase, or loading screen state from this screenshot.
 Return ONLY valid JSON with this exact schema:
 {"role":"Baron|Jungle|Mid|Dragon|Support","draft_phase":"first_pick|mid_draft|last_pick|full_locked","my_slot":0,"my_pick":"","bans":[],"allies":[],"enemies":[]}
-CRITICAL TEAM IDENTIFICATION RULES (BLUE vs RED):
-- The BLUE team column (blue borders/vertical blue bars, normally on the left) is ALWAYS the local player's team (allies + my_pick).
-- The RED team column (red borders/vertical red bars, normally on the right, labeled "Jugador 1..5" / "Player 1..5") is ALWAYS the enemy team (enemies).
-- Even if the screenshot appears rotated or cropped, ALWAYS identify allies/my_pick strictly from the BLUE column and enemies strictly from the RED column. NEVER place a RED-column champion in allies or my_pick.
+CRITICAL TEAM & LOCAL PLAYER IDENTIFICATION RULES:
+- The BLUE team column (blue borders/vertical blue bars, normally on the left; or TOP row on Loading Screen) is ALWAYS the local player's team (allies + my_pick).
+- The RED team column (red borders/vertical red bars, normally on the right, labeled "Jugador 1..5" / "Player 1..5"; or BOTTOM row on Loading Screen) is ALWAYS the enemy team (enemies).
+- LOCAL PLAYER GOLD/ORANGE HIGHLIGHT: Wild Rift ALWAYS highlights the local player in GOLD / YELLOW-ORANGE:
+  * Champion Select: gold left bar + gold role/champion text + gold username on one BLUE slot.
+  * Preparation Phase ("FASE DE PREPARACIÓN"): the local player's champion name AND username at the bottom center are painted GOLD/YELLOW-ORANGE (others are white/gray).
+  * Loading Screen: the local player's username on one of the 5 TOP allied cards is painted GOLD/YELLOW-ORANGE (others are white/gray), and the 5 cards are ordered left-to-right as Baron, Jungle, Mid, Dragon, Support.
+- CRITICAL ANTI-NICKNAME RULE: NEVER confuse a player's username/nickname (always printed BELOW the champion or role name) with a champion name, even if the username contains champion names (e.g., username "Sett Zed y Zeri" below "K'Sante" or below "CALLE DEL BARÓN" means the champion is K'Sante or unpicked, NOT Sett!).
+- Even if the screenshot appears rotated or cropped, ALWAYS identify allies/my_pick strictly from the BLUE/allied side and enemies strictly from the RED/enemy side. NEVER place an enemy champion in allies or my_pick.
 Rules:
-- role: the local player's assigned lane (highlighted in gold on the BLUE team column: Solo/Barón=Baron, Jungla=Jungle, Central/Mid=Mid, Dúo/Dragón=Dragon, Apoyo/Soporte=Support).
-- my_slot: 1 to 5 indicating which row (top=1, bottom=5) on the BLUE ally column belongs to the local player (gold highlight). 0 if unclear.
-- draft_phase: "first_pick" if 0 enemies picked yet; "last_pick" if my_slot==5 or 4-5 enemies picked and local player hasn't locked (CONFIRMAR/CONFIRM/FIJAR PRESELECCIÓN button visible); "full_locked" if the local player already locked their champion or all 10 champions are locked; otherwise "mid_draft".
-- my_pick: champion name already LOCKED by the local player on the BLUE column ("" if still hovering/selecting with CONFIRMAR/CONFIRM/FIJAR visible).
-- bans: 0 to 10 banned champion names (top-left and top-right squares).
-- allies: 0 to 4 other allied picked champion names from the BLUE column (read the uppercase text labels next to the BLUE circles, excluding my_pick).
-- enemies: 0 to 5 enemy picked champion names from the RED column (read the uppercase text labels next to the RED circles).
+- role: the local player's assigned lane detected from the GOLD highlight (Solo/Barón/Calle del Barón=Baron, Jungla=Jungle, Central/Mid=Mid, Dúo/Dragón=Dragon, Apoyo/Soporte=Support; or Loading Screen card position 1..5 = Baron, Jungle, Mid, Dragon, Support).
+- my_slot: 1 to 5 indicating which row/column belongs to the local player (gold highlight). 0 if unclear.
+- draft_phase: "first_pick" if 0 enemies picked yet; "last_pick" if my_slot==5 or 4-5 enemies picked and local player hasn't locked (CONFIRMAR/CONFIRM/FIJAR PRESELECCIÓN button visible); "full_locked" if the local player already locked their champion, or on Preparation Phase / Loading Screen; otherwise "mid_draft".
+- my_pick: champion name from the UPPER label of the GOLD-highlighted slot/card if locked ("" if still showing only a role like "CALLE DEL BARÓN" or hovering with CONFIRMAR/CONFIRM/FIJAR visible).
+- bans: 0 to 10 banned champion names (top-left and top-right squares; empty [] on Preparation/Loading screens).
+- allies: 0 to 4 other allied picked champion names from the BLUE/allied side (read UPPER champion labels only, excluding my_pick and excluding usernames).
+- enemies: 0 to 5 enemy picked champion names from the RED/enemy side (read UPPER champion labels only, excluding usernames).
 - Use official Wild Rift champion names only. No explanations.`
 
 	contents := []*genai.Content{

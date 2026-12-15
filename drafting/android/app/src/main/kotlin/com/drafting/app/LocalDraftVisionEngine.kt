@@ -172,11 +172,27 @@ object LocalDraftVisionEngine {
             .trim()
     }
 
+    private data class OcrSlotLine(
+        val raw: String,
+        val norm: String,
+        val cy: Float,
+        val cx: Float,
+        val box: android.graphics.Rect,
+        val goldPx: Int
+    )
+
+    /**
+     * Detecta el color naranja / amarillo dorado con el que Wild Rift resalta SIEMPRE
+     * al jugador local (barra vertical dorada, nombre de rol, campeón en Preparación y
+     * nickname dorado en Draft / Preparación / Pantalla de Carga).
+     * Calibrado contra capturas reales (16:9..21:9) rechazando beige/piel, blanco y azul/rojo.
+     */
     private fun isWarmGoldPixel(px: Int): Boolean {
         val r = Color.red(px)
         val g = Color.green(px)
         val b = Color.blue(px)
-        return r >= 165 && g >= 125 && b <= 115 && (r - b) >= 58 && (g - b) >= 28
+        return r >= 135 && g >= 100 && b <= 135 && r >= g &&
+            (r - b) >= 48 && (g - b) >= 24 && (r - g) <= 75
     }
 
     private fun isAllyBluePixel(px: Int): Boolean {
@@ -282,9 +298,10 @@ object LocalDraftVisionEngine {
         if (w < 200 || h < 100) return 0
 
         val slotScores = IntArray(5)
-        val barX0 = (w * 0.035f).toInt().coerceIn(0, w - 1)
-        val barX1 = (w * 0.052f).toInt().coerceIn(barX0 + 1, w)
-        val textX0 = (w * 0.138f).toInt().coerceIn(0, w - 1)
+        // Soporta relaciones de aspecto desde 16:9 hasta 21:9 (barra dorada ~3.0%..5.6%, texto ~10.5%..27.5%)
+        val barX0 = (w * 0.030f).toInt().coerceIn(0, w - 1)
+        val barX1 = (w * 0.056f).toInt().coerceIn(barX0 + 1, w)
+        val textX0 = (w * 0.105f).toInt().coerceIn(0, w - 1)
         val textX1 = (w * 0.275f).toInt().coerceIn(textX0 + 1, w)
 
         val topY = (h * 0.12f).toInt()
@@ -292,8 +309,8 @@ object LocalDraftVisionEngine {
         val slotHeight = ((bottomY - topY) / 5).coerceAtLeast(1)
 
         for (slot in 0 until 5) {
-            val y0 = (topY + slot * slotHeight + slotHeight * 0.10f).toInt().coerceIn(0, h - 1)
-            val y1 = (topY + (slot + 1) * slotHeight - slotHeight * 0.10f).toInt().coerceIn(y0 + 1, h)
+            val y0 = (topY + slot * slotHeight + slotHeight * 0.08f).toInt().coerceIn(0, h - 1)
+            val y1 = (topY + (slot + 1) * slotHeight - slotHeight * 0.08f).toInt().coerceIn(y0 + 1, h)
             var barGold = 0
             var textGold = 0
 
@@ -302,14 +319,14 @@ object LocalDraftVisionEngine {
                 var x = barX0
                 while (x < barX1) {
                     if (isWarmGoldPixel(bitmap.getPixel(x, y))) barGold++
-                    x += 2
+                    x += 1
                 }
                 x = textX0
                 while (x < textX1) {
                     if (isWarmGoldPixel(bitmap.getPixel(x, y))) textGold++
-                    x += 3
+                    x += 2
                 }
-                y += 3
+                y += 2
             }
             slotScores[slot] = textGold * 3 + barGold * 2
         }
@@ -327,7 +344,7 @@ object LocalDraftVisionEngine {
                 secondScore = s
             }
         }
-        return if (bestScore >= 18 && bestScore >= (secondScore * 1.25).toInt().coerceAtLeast(secondScore + 6)) {
+        return if (bestScore >= 12 && bestScore >= (secondScore * 1.25).toInt().coerceAtLeast(secondScore + 5)) {
             bestSlot
         } else {
             0
@@ -407,11 +424,74 @@ object LocalDraftVisionEngine {
             var x = x0
             while (x < x1) {
                 if (isWarmGoldPixel(bitmap.getPixel(x, y))) count++
-                x += 2
+                x += 1
             }
-            y += 2
+            y += 1
         }
         return count
+    }
+
+    /**
+     * Escanea la franja del nickname en cada tarjeta superior de la Pantalla de Carga (y=33.5%..38.0%)
+     * para detectar el nombre dorado/naranja del jugador local incluso si el OCR no lo leyó.
+     */
+    private fun detectLoadingGoldColFromPixels(bitmap: Bitmap): IntArray {
+        val w = bitmap.width
+        val h = bitmap.height
+        val scores = IntArray(5)
+        if (w < 300 || h < 150) return scores
+        val y0 = (h * 0.335f).toInt().coerceIn(0, h - 1)
+        val y1 = (h * 0.380f).toInt().coerceIn(y0 + 1, h)
+        for (col in 0..4) {
+            val cardX0 = w * (0.185f + col * 0.630f / 5f)
+            val cardW = w * (0.630f / 5f)
+            val x0 = (cardX0 + cardW * 0.14f).toInt().coerceIn(0, w - 1)
+            val x1 = (cardX0 + cardW * 0.86f).toInt().coerceIn(x0 + 1, w)
+            var count = 0
+            var y = y0
+            while (y < y1) {
+                var x = x0
+                while (x < x1) {
+                    if (isWarmGoldPixel(bitmap.getPixel(x, y))) count++
+                    x += 1
+                }
+                y += 1
+            }
+            scores[col] = count
+        }
+        return scores
+    }
+
+    /**
+     * Escanea la zona de texto (excluyendo hechizos amarillos a la izquierda) de las 5 columnas
+     * inferiores de la Fase de Preparación para detectar al jugador local resaltado en dorado.
+     */
+    private fun detectPrepGoldColFromPixels(bitmap: Bitmap): IntArray {
+        val w = bitmap.width
+        val h = bitmap.height
+        val scores = IntArray(5)
+        if (w < 300 || h < 150) return scores
+        val y0 = (h * 0.685f).toInt().coerceIn(0, h - 1)
+        val y1 = (h * 0.775f).toInt().coerceIn(y0 + 1, h)
+        for (col in 0..4) {
+            val colX0 = w * (0.14f + col * 0.72f / 5f)
+            val colW = w * (0.72f / 5f)
+            // Evitar el 26% izquierdo de cada caja donde están Destello/Barrera/Prender
+            val x0 = (colX0 + colW * 0.26f).toInt().coerceIn(0, w - 1)
+            val x1 = (colX0 + colW * 0.86f).toInt().coerceIn(x0 + 1, w)
+            var count = 0
+            var y = y0
+            while (y < y1) {
+                var x = x0
+                while (x < x1) {
+                    if (isWarmGoldPixel(bitmap.getPixel(x, y))) count++
+                    x += 1
+                }
+                y += 1
+            }
+            scores[col] = count
+        }
+        return scores
     }
 
     private fun isUpperHalfOfSlot(centerY: Float, height: Int, slot: Int): Boolean {
@@ -420,7 +500,7 @@ object LocalDraftVisionEngine {
         val slotH = (bottomY - topY) / 5f
         val slotStartY = topY + (slot - 1) * slotH
         val relInSlot = (centerY - slotStartY) / slotH
-        return relInSlot <= 0.65f
+        return relInSlot <= 0.56f
     }
 
     private fun slotIndexForY(centerY: Float, height: Int): Int {
@@ -507,12 +587,20 @@ object LocalDraftVisionEngine {
             val leftSlotGoldText = IntArray(6)
             val rightSlotChamps = mutableMapOf<Int, String>()
 
+            // Líneas OCR agrupadas por slot/columna para ordenarlas estrictamente de arriba hacia abajo (cy)
+            // y evitar confundir el nickname del jugador (línea inferior, ej. "Sett Zed y Zeri") con un campeón.
+            val leftSlotLines = Array(6) { mutableListOf<OcrSlotLine>() }
+            val rightSlotLines = Array(6) { mutableListOf<OcrSlotLine>() }
+
             // Campeones visibles en la grilla central 5x4 (para pintar badges S+..D directamente en su esquina)
             val centerGridChamps = LinkedHashMap<String, GridChampionBox>()
 
             // Estructuras auxiliares para Pantalla 4 (Fase de Preparación) y Pantalla 5 (Carga)
+            val prepBottomLines = Array(5) { mutableListOf<OcrSlotLine>() }
             val prepBottomChamps = mutableMapOf<Int, String>()
             val prepBottomGold = IntArray(5)
+            val loadTopLines = Array(5) { mutableListOf<OcrSlotLine>() }
+            val loadBottomLines = Array(5) { mutableListOf<OcrSlotLine>() }
             val loadTopChamps = mutableMapOf<Int, String>()
             val loadTopGold = IntArray(5)
             val loadBottomChamps = mutableMapOf<Int, String>()
@@ -585,29 +673,21 @@ object LocalDraftVisionEngine {
                         }
                     }
 
-                    // Pantalla 4 (barra inferior horizontal de 5 aliados: y in 65%..79%)
-                    if (cy in (h * 0.65f)..(h * 0.79f) && cx in (w * 0.14f)..(w * 0.86f)) {
+                    // Pantalla 4 (barra inferior horizontal de 5 aliados: y in 65%..80%)
+                    if (cy in (h * 0.65f)..(h * 0.80f) && cx in (w * 0.14f)..(w * 0.86f)) {
                         val col = (((cx - w * 0.14f) / (w * 0.72f)) * 5f).toInt().coerceIn(0, 4)
                         val gPx = countGoldPixelsInBox(workingBitmap, box)
-                        if (gPx >= 3) prepBottomGold[col] += gPx
-                        if (!prepBottomChamps.containsKey(col)) {
-                            matchChampionFromLine(raw)?.let { prepBottomChamps[col] = it }
-                        }
+                        prepBottomLines[col].add(OcrSlotLine(raw, normLine, cy, cx, box, gPx))
                     }
 
                     // Pantalla 5 (Pantalla de Carga: 5 tarjetas arriba aliados, 5 abajo enemigos)
                     if (cx in (w * 0.16f)..(w * 0.84f)) {
                         val col = (((cx - w * 0.16f) / (w * 0.68f)) * 5f).toInt().coerceIn(0, 4)
-                        if (cy in (h * 0.24f)..(h * 0.44f)) {
+                        if (cy in (h * 0.24f)..(h * 0.43f)) {
                             val gPx = countGoldPixelsInBox(workingBitmap, box)
-                            if (gPx >= 3) loadTopGold[col] += gPx
-                            if (!loadTopChamps.containsKey(col)) {
-                                matchChampionFromLine(raw)?.let { loadTopChamps[col] = it }
-                            }
-                        } else if (cy in (h * 0.70f)..(h * 0.92f)) {
-                            if (!loadBottomChamps.containsKey(col)) {
-                                matchChampionFromLine(raw)?.let { loadBottomChamps[col] = it }
-                            }
+                            loadTopLines[col].add(OcrSlotLine(raw, normLine, cy, cx, box, gPx))
+                        } else if (cy in (h * 0.70f)..(h * 0.91f)) {
+                            loadBottomLines[col].add(OcrSlotLine(raw, normLine, cy, cx, box, 0))
                         }
                     }
 
@@ -616,22 +696,7 @@ object LocalDraftVisionEngine {
                         val slot = slotIndexForY(cy, h)
                         if (slot in 1..5) {
                             val goldInLine = countGoldPixelsInBox(workingBitmap, box)
-                            if (goldInLine >= 3) {
-                                leftSlotGoldText[slot] += goldInLine
-                            }
-
-                            val roleHit = matchRoleFromLine(normLine)
-                            if (roleHit != null) {
-                                leftSlotRoles[slot] = roleHit
-                                continue
-                            }
-
-                            if (isUpperHalfOfSlot(cy, h, slot) && !leftSlotChamps.containsKey(slot)) {
-                                val champ = matchChampionFromLine(raw)
-                                if (champ != null) {
-                                    leftSlotChamps[slot] = champ
-                                }
-                            }
+                            leftSlotLines[slot].add(OcrSlotLine(raw, normLine, cy, cx, box, goldInLine))
                         }
                     }
 
@@ -643,13 +708,67 @@ object LocalDraftVisionEngine {
                             normLine.startsWith("joueur")
                         ) continue
                         val slot = slotIndexForY(cy, h)
-                        if (slot in 1..5 && isUpperHalfOfSlot(cy, h, slot)) {
-                            val champ = matchChampionFromLine(raw)
-                            if (champ != null && !rightSlotChamps.containsKey(slot)) {
-                                rightSlotChamps[slot] = champ
-                            }
+                        if (slot in 1..5) {
+                            rightSlotLines[slot].add(OcrSlotLine(raw, normLine, cy, cx, box, 0))
                         }
                     }
+                }
+            }
+
+            // Resolver líneas ordenadas de arriba hacia abajo (línea superior = campeón/rol; línea inferior = nickname)
+            for (slot in 1..5) {
+                val sortedLeft = leftSlotLines[slot].sortedBy { it.cy }
+                for (ln in sortedLeft) {
+                    if (ln.goldPx >= 3) leftSlotGoldText[slot] += ln.goldPx
+                    if (!leftSlotRoles.containsKey(slot)) {
+                        matchRoleFromLine(ln.norm)?.let { leftSlotRoles[slot] = it }
+                    }
+                }
+                // Si el slot muestra un nombre de rol (ej. CALLE DEL BARÓN), aún no ha fijado campeón:
+                // jamás leer la línea inferior (nickname, ej. "Sett Zed y Zeri") como campeón.
+                if (!leftSlotRoles.containsKey(slot) && sortedLeft.isNotEmpty()) {
+                    val topLine = sortedLeft.first()
+                    if (isUpperHalfOfSlot(topLine.cy, h, slot)) {
+                        matchChampionFromLine(topLine.raw)?.let { leftSlotChamps[slot] = it }
+                    }
+                }
+
+                val sortedRight = rightSlotLines[slot].sortedBy { it.cy }
+                if (sortedRight.isNotEmpty()) {
+                    val topLine = sortedRight.first()
+                    if (isUpperHalfOfSlot(topLine.cy, h, slot)) {
+                        matchChampionFromLine(topLine.raw)?.let { rightSlotChamps[slot] = it }
+                    }
+                }
+            }
+
+            for (col in 0..4) {
+                // Fase de Preparación: línea superior = nombre del campeón (ej. K'Sante), línea inferior = nickname
+                val sortedPrep = prepBottomLines[col].sortedBy { it.cy }
+                for (ln in sortedPrep) {
+                    if (ln.goldPx >= 3) prepBottomGold[col] += ln.goldPx
+                }
+                if (sortedPrep.isNotEmpty()) {
+                    // Solo evaluar la línea superior para evitar leer el nickname del jugador como campeón
+                    matchChampionFromLine(sortedPrep.first().raw)?.let { prepBottomChamps[col] = it }
+                }
+
+                // Pantalla de Carga (arriba = aliados): línea superior = campeón/skin, última línea = nickname (dorado para ti)
+                val sortedLoadTop = loadTopLines[col].sortedBy { it.cy }
+                if (sortedLoadTop.isNotEmpty()) {
+                    // Campeón siempre empieza en la línea más alta de la tarjeta
+                    matchChampionFromLine(sortedLoadTop.first().raw)?.let { loadTopChamps[col] = it }
+                    // El color dorado del jugador en Pantalla de Carga está en su nickname (línea inferior)
+                    val nickLine = sortedLoadTop.last()
+                    if (nickLine.goldPx >= 3) {
+                        loadTopGold[col] += nickLine.goldPx * 3
+                    }
+                }
+
+                // Pantalla de Carga (abajo = enemigos): línea superior = campeón/skin
+                val sortedLoadBot = loadBottomLines[col].sortedBy { it.cy }
+                if (sortedLoadBot.isNotEmpty()) {
+                    matchChampionFromLine(sortedLoadBot.first().raw)?.let { loadBottomChamps[col] = it }
                 }
             }
 
@@ -660,11 +779,13 @@ object LocalDraftVisionEngine {
                     (hasPercentIndicator && (loadTopChamps.size >= 2 || loadBottomChamps.size >= 2)))
 
             if (isLoadingScreen) {
+                val pixelGoldCols = detectLoadingGoldColFromPixels(workingBitmap)
                 var myCol = -1
                 var bestGold = 0
                 for (c in 0..4) {
-                    if (loadTopGold[c] > bestGold) {
-                        bestGold = loadTopGold[c]
+                    val combined = loadTopGold[c] + pixelGoldCols[c] * 2
+                    if (combined > bestGold) {
+                        bestGold = combined
                         myCol = c
                     }
                 }
@@ -680,10 +801,11 @@ object LocalDraftVisionEngine {
                     myCol in roleOrder.indices -> roleOrder[myCol]
                     !rememberedRole.isNullOrBlank() && !rememberedRole.equals("Auto", true) ->
                         DraftMathEngine.normalizeRole(rememberedRole)
+                    myPickLoad.isNotEmpty() -> DraftMathEngine.primaryRoleFor(myPickLoad) ?: "Mid"
                     else -> "Mid"
                 }
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000L
-                Log.i(TAG, "Visión PANTALLA DE CARGA (${latencyMs}ms) | role=$roleLoad | myPick=$myPickLoad | allies=$alliesLoad | enemies=$enemiesLoad")
+                Log.i(TAG, "Visión PANTALLA DE CARGA (${latencyMs}ms) | role=$roleLoad | myCol=$myCol (ocrGold=${loadTopGold.toList()}, pxGold=${pixelGoldCols.toList()}) | myPick=$myPickLoad | allies=$alliesLoad | enemies=$enemiesLoad")
                 return LocalVisionResult(
                     isConfident = enemiesLoad.isNotEmpty() && (myPickLoad.isNotEmpty() || alliesLoad.isNotEmpty()),
                     needsBanVision = false,
@@ -711,11 +833,13 @@ object LocalDraftVisionEngine {
                     (prepBottomChamps.size >= 2 || (centerGridChamps.isEmpty() && neuralScan.topRight.size >= 3)))
 
             if (isPrepPhase) {
+                val pixelPrepGold = detectPrepGoldColFromPixels(workingBitmap)
                 var myCol = -1
                 var bestGold = 0
                 for (c in 0..4) {
-                    if (prepBottomGold[c] > bestGold) {
-                        bestGold = prepBottomGold[c]
+                    val combined = prepBottomGold[c] + pixelPrepGold[c] * 2
+                    if (combined > bestGold) {
+                        bestGold = combined
                         myCol = c
                     }
                 }
@@ -725,16 +849,22 @@ object LocalDraftVisionEngine {
                 val alliesPrep = (prepBottomChamps.filterKeys { it != myCol }.toSortedMap().values + neuralScan.topLeft)
                     .filter { it != myPickPrep && it !in enemiesPrep }
                     .distinct()
-                val rolePrep = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", true) }
-                    ?.let { DraftMathEngine.normalizeRole(it) } ?: "Mid"
+                val cleanRememberedPrep = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", true) }
+                    ?.let { DraftMathEngine.normalizeRole(it) }
+                val deducedFromPick = if (myPickPrep.isNotEmpty()) DraftMathEngine.primaryRoleFor(myPickPrep) else null
+                val (rolePrep, roleConfPrep, roleSrcPrep) = when {
+                    cleanRememberedPrep != null -> Triple(cleanRememberedPrep, true, "prep_match_memory")
+                    deducedFromPick != null -> Triple(deducedFromPick, true, "prep_pick_role")
+                    else -> Triple("Mid", false, "prep_fallback")
+                }
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000L
-                Log.i(TAG, "Visión FASE DE PREPARACIÓN (${latencyMs}ms) | role=$rolePrep | myPick=$myPickPrep | allies=$alliesPrep | enemies=$enemiesPrep")
+                Log.i(TAG, "Visión FASE DE PREPARACIÓN (${latencyMs}ms) | role=$rolePrep ($roleSrcPrep) | myCol=$myCol (ocrGold=${prepBottomGold.toList()}, pxGold=${pixelPrepGold.toList()}) | myPick=$myPickPrep | allies=$alliesPrep | enemies=$enemiesPrep")
                 return LocalVisionResult(
                     isConfident = enemiesPrep.isNotEmpty() || myPickPrep.isNotEmpty(),
                     needsBanVision = false,
                     role = rolePrep,
-                    roleConfirmed = !rememberedRole.isNullOrBlank(),
-                    roleSource = "prep_phase",
+                    roleConfirmed = roleConfPrep,
+                    roleSource = roleSrcPrep,
                     mySlot = if (myCol in 0..4) myCol + 1 else 0,
                     draftPhase = "full_locked",
                     myPick = myPickPrep,
@@ -748,7 +878,7 @@ object LocalDraftVisionEngine {
 
             // PANTALLAS 1, 2 Y 3: DRAFT ESTÁNDAR
             for (s in 1..5) {
-                if (!leftSlotChamps.containsKey(s)) {
+                if (!leftSlotChamps.containsKey(s) && !leftSlotRoles.containsKey(s)) {
                     neuralScan.leftPicks[s]?.let { leftSlotChamps[s] = it }
                 }
                 if (!rightSlotChamps.containsKey(s)) {

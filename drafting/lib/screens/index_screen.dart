@@ -68,7 +68,6 @@ class _IndexScreenState extends State<IndexScreen>
   final UserProfile _user = UserProfile();
   String _selectedGameMode = 'wild_rift'; // 'wild_rift' o 'lol_pc'
   final String _selectedModelTier = 'local'; // Motor unificado: IA Local Híbrida + Voz Local
-  String _selectedMainRole = 'Mid';
   String _selectedOtpChampion = '';
 
   bool _localModelDownloaded = false;
@@ -273,12 +272,6 @@ class _IndexScreenState extends State<IndexScreen>
     );
   }
 
-  Future<void> _updateMainRole(String role) async {
-    setState(() => _selectedMainRole = role);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(StorageKeys.selectedMainRole, role);
-  }
-
   @override
   void onLanguageChanged() {
     _refreshLocalModelStatus();
@@ -289,7 +282,6 @@ class _IndexScreenState extends State<IndexScreen>
     if (mounted) {
       setState(() {
         _user.loadFromPrefs(prefs);
-        _selectedMainRole = prefs.getString(StorageKeys.selectedMainRole) ?? 'Mid';
         _selectedOtpChampion = prefs.getString(StorageKeys.selectedOtpChampion) ?? '';
         _selectedGameMode = prefs.getString(StorageKeys.gameMode) ?? 'wild_rift';
       });
@@ -624,7 +616,7 @@ class _IndexScreenState extends State<IndexScreen>
             availableQueries: _availableQueries,
             onDataChanged: _fetchUserData,
             onNoQueries: () {},
-            mainRole: _selectedMainRole,
+            mainRole: 'Auto',
           ),
         ),
       );
@@ -685,7 +677,7 @@ class _IndexScreenState extends State<IndexScreen>
       bool started = await NativeService.startCaptureService(
         baseUrl: AppConfig.apiBaseUrl,
         sessionToken: _sessionToken,
-        mainRole: _selectedMainRole,
+        mainRole: "Auto",
         secondaryRole: "Auto",
         autofillRole: "Auto",
         isPremium: true,
@@ -745,10 +737,8 @@ class _IndexScreenState extends State<IndexScreen>
     HapticFeedback.selectionClick();
     await Navigator.of(context).push(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => VoiceHubScreen(
-          selectedMainRole: _selectedMainRole,
-          onMainRoleChanged: _updateMainRole,
-        ),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const VoiceHubScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final slide = Tween<Offset>(
             begin: const Offset(0, 1),
@@ -839,16 +829,15 @@ class _IndexScreenState extends State<IndexScreen>
               // 0: Builds, Runas, Counters & Combos (100% offline, sin anuncios)
               _buildPrioritizedTab(
                 0,
-                () => BuildsScreen(initialRole: _selectedMainRole),
+                () => const BuildsScreen(initialRole: 'Mid'),
               ),
               // 1: Draft Manual 5v5 (incluido en mes gratuito y Drafting Pass PRO)
               _buildPrioritizedTab(
                 1,
                 () => _hasPassAccess
                     ? ManualDraftScreen(
-                        initialRole: _selectedMainRole,
+                        initialRole: 'Mid',
                         initialOtp: _selectedOtpChampion,
-                        onRoleChanged: _updateMainRole,
                       )
                     : ProFeatureLockView(
                         icon: Icons.science_rounded,
@@ -930,7 +919,6 @@ class _IndexScreenState extends State<IndexScreen>
           _user.isSubscribed ||
           _user.hasDonatedIosLaunch,
       selectedGameMode: _selectedGameMode,
-      selectedMainRole: _selectedMainRole,
       selectedOtpChampion: _selectedOtpChampion,
       localModelDownloaded: _localModelDownloaded,
       localModelDownloading: _localModelDownloading,
@@ -942,7 +930,6 @@ class _IndexScreenState extends State<IndexScreen>
       onOpenAppGuide: _openAppGuide,
       onOpenBriefNotifications: _openBriefNotificationsFromIndex,
       onOpenStore: _openStoreScreen,
-      onMainRoleChanged: _updateMainRole,
       onOpenSecurityInfo: () => HomeModals.showSecurityInfoDialog(context),
       onOpenEvents: _openEventsScreen,
       onLocalModelTap: _handleLocalModelTap,

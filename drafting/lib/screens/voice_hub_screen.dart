@@ -8,7 +8,6 @@ import '../core/services/api_client.dart';
 import '../core/services/native_service.dart';
 import '../core/services/session_service.dart';
 import '../core/services/voice_service.dart';
-import '../core/services/wr_math_engine_service.dart';
 import '../shared/utils/app_snackbar.dart';
 import '../theme/app_theme.dart';
 import '../shared/widgets/hextech_ui.dart';
@@ -18,14 +17,7 @@ import '../shared/widgets/hextech_ui.dart';
 /// - Tarjeta de Reputación en vivo (Verde / Azul / Amarillo / Naranja / Rojo)
 /// - Sincronización mutua por captura de draft (hasta 5 jugadores)
 class VoiceHubScreen extends StatefulWidget {
-  final String? selectedMainRole;
-  final ValueChanged<String>? onMainRoleChanged;
-
-  const VoiceHubScreen({
-    super.key,
-    this.selectedMainRole,
-    this.onMainRoleChanged,
-  });
+  const VoiceHubScreen({super.key});
 
   @override
   State<VoiceHubScreen> createState() => _VoiceHubScreenState();
@@ -36,7 +28,6 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
   final _aliasController = TextEditingController();
   final _manualRosterController = TextEditingController();
 
-  late String _selectedMainRole;
   VoiceProfile? _profile;
   VoiceDraftSyncResult? _lastSync;
   List<VoicePendingPing> _pendingPings = const [];
@@ -53,7 +44,6 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedMainRole = widget.selectedMainRole ?? 'Mid';
     _loadProfile();
     _refreshCallState();
   }
@@ -302,10 +292,6 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
                       _buildPendingPingsCard(),
                       const SizedBox(height: 14),
                     ],
-                    if (widget.onMainRoleChanged != null) ...[
-                      _buildMainRoleSelectorCard(),
-                      const SizedBox(height: 16),
-                    ],
                     _buildReputationCard(cardStyle),
                     const SizedBox(height: 16),
                     _buildHowSyncWorksCard(),
@@ -321,87 +307,6 @@ class _VoiceHubScreenState extends State<VoiceHubScreen> {
                   ],
                 ),
               ),
-      ),
-    );
-  }
-
-  Widget _buildMainRoleSelectorCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.cardDark.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.hextechCyan.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'TU LÍNEA PRINCIPAL',
-                style: AppTypography.display(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.9,
-                  color: Colors.white60,
-                ),
-              ),
-              Text(
-                WrMathEngineService.laneShortName(_selectedMainRole),
-                style: AppTypography.display(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.hextechCyan,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: WrMathEngineService.orderedLanes.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, idx) {
-                final lane = WrMathEngineService.orderedLanes[idx];
-                final isSelected = _selectedMainRole == lane;
-                return InkWell(
-                  onTap: () {
-                    setState(() => _selectedMainRole = lane);
-                    widget.onMainRoleChanged?.call(lane);
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppTheme.hextechCyan.withValues(alpha: 0.2)
-                          : AppTheme.background.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isSelected
-                            ? AppTheme.hextechCyan
-                            : Colors.white.withValues(alpha: 0.14),
-                        width: isSelected ? 1.3 : 1.0,
-                      ),
-                    ),
-                    child: Text(
-                      WrMathEngineService.laneShortName(lane),
-                      style: AppTypography.display(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isSelected ? AppTheme.hextechCyan : Colors.white70,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }

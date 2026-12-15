@@ -480,8 +480,8 @@ class CaptureService : Service() {
                 }
             }
         }
-        val incomingMainRole = intent.getStringExtra("mainRole")
-        mainRole = if (!incomingMainRole.isNullOrBlank()) incomingMainRole else "Auto"
+        // Detección 100% automática de rol desde pantalla (sin selección manual)
+        mainRole = "Auto"
         secondaryRole = "Auto"
         autofillRole = "Auto"
         isPremium = intent.getBooleanExtra("isPremium", false)
