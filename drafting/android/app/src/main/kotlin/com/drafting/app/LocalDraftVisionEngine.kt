@@ -533,6 +533,57 @@ object LocalDraftVisionEngine {
         return DraftMathEngine.normalizeChampFuzzy(cleaned)
     }
 
+    /**
+     * Extrae únicamente las coordenadas normalizadas (0..1) de los nombres visibles en la
+     * grilla central 5x4 de Wild Rift para pintar los badges de Tier (S+..D).
+     * Se usa junto con la Visión Cloud Híbrida (Gemini 2.5 Flash) sin ejecutar ONNX.
+     */
+    fun extractGridChampionsOnly(context: Context, bitmap: Bitmap): List<GridChampionBox> {
+        if (bitmap.height > bitmap.width) return emptyList()
+        var workingBitmap: Bitmap = bitmap
+        var ownsWorkingBitmap = false
+        return try {
+            DraftMathEngine.ensureLoaded(context)
+            val (orientedBitmap, wasRotated) = ensureNormalDraftOrientation(bitmap)
+            workingBitmap = orientedBitmap
+            ownsWorkingBitmap = wasRotated && orientedBitmap !== bitmap
+
+            val w = workingBitmap.width
+            val h = workingBitmap.height
+            val inputImage = InputImage.fromBitmap(workingBitmap, 0)
+            val visionText = Tasks.await(recognizer.process(inputImage), 2000, TimeUnit.MILLISECONDS)
+            val centerGridChamps = LinkedHashMap<String, GridChampionBox>()
+
+            for (block in visionText.textBlocks) {
+                for (line in block.lines) {
+                    val box = line.boundingBox ?: continue
+                    val cx = box.exactCenterX()
+                    val cy = box.exactCenterY()
+                    val raw = line.text.trim()
+                    if (raw.isEmpty()) continue
+                    if (cx in (w * 0.31f)..(w * 0.69f) && cy in (h * 0.24f)..(h * 0.86f)) {
+                        val gridChamp = matchChampionFromLine(raw)
+                        if (gridChamp != null && !centerGridChamps.containsKey(gridChamp)) {
+                            val nx = if (wasRotated) 1f - (cx / w.toFloat()) else (cx / w.toFloat())
+                            val ny = if (wasRotated) 1f - (cy / h.toFloat()) else (cy / h.toFloat())
+                            centerGridChamps[gridChamp] = GridChampionBox(gridChamp, nx, ny)
+                        }
+                    }
+                }
+            }
+            centerGridChamps.values.toList()
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo localizar grilla central 5x4: ${e.message}")
+            emptyList()
+        } finally {
+            if (ownsWorkingBitmap && !workingBitmap.isRecycled) {
+                try {
+                    workingBitmap.recycle()
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
     fun extractFromBitmap(
         context: Context,
         bitmap: Bitmap,

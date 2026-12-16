@@ -1223,13 +1223,15 @@ func AnalyzeManualDraft(ctx context.Context, mainRole, myChampion, enemyChampion
 
 // DraftVisionState representa el contrato DraftVisionJSON (Tarea 0.1) extraído de una captura de Wild Rift.
 type DraftVisionState struct {
-	Role       string   `json:"role"`
-	DraftPhase string   `json:"draft_phase"` // "first_pick" | "mid_draft" | "last_pick" | "full_locked"
-	MySlot     int      `json:"my_slot"`     // 1..5 (slot del jugador local en la columna izquierda)
-	MyPick     string   `json:"my_pick"`
-	Bans       []string `json:"bans"`
-	Allies     []string `json:"allies"`
-	Enemies    []string `json:"enemies"`
+	ScreenType  string            `json:"screen_type"` // "pre_select" | "draft_picking" | "picked_in_draft" | "preparation_phase" | "loading_screen"
+	Role        string            `json:"role"`
+	DraftPhase  string            `json:"draft_phase"` // "first_pick" | "mid_draft" | "last_pick" | "full_locked"
+	MySlot      int               `json:"my_slot"`     // 1..5 (slot/columna del jugador local)
+	MyPick      string            `json:"my_pick"`
+	Bans        []string          `json:"bans"`
+	Allies      []string          `json:"allies"`
+	Enemies     []string          `json:"enemies"`
+	EnemyByRole map[string]string `json:"enemy_by_role,omitempty"`
 }
 
 func normalizeVisionRole(raw string, fallbackRole ...string) string {
@@ -1249,6 +1251,55 @@ func normalizeVisionRole(raw string, fallbackRole ...string) string {
 		return normalizeVisionRole(fallbackRole[0])
 	}
 	return "Mid"
+}
+
+func normalizeVisionScreenType(raw string, myPick string, allies, enemies, bans []string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "pre_select", "preselect", "pre_pick", "prepick":
+		return "pre_select"
+	case "draft_picking", "picking", "draft":
+		return "draft_picking"
+	case "picked_in_draft", "locked_in_draft":
+		return "picked_in_draft"
+	case "preparation_phase", "preparation", "prep":
+		return "preparation_phase"
+	case "loading_screen", "loading":
+		return "loading_screen"
+	}
+	if strings.TrimSpace(myPick) != "" {
+		return "picked_in_draft"
+	}
+	if len(allies) == 0 && len(enemies) == 0 && len(bans) == 0 {
+		return "pre_select"
+	}
+	return "draft_picking"
+}
+
+func dedupVisionChampions(items []string, exclude ...string) []string {
+	blocked := make(map[string]struct{}, len(exclude))
+	for _, ex := range exclude {
+		if k := strings.ToLower(strings.TrimSpace(ex)); k != "" {
+			blocked[k] = struct{}{}
+		}
+	}
+	seen := make(map[string]struct{}, len(items))
+	out := make([]string, 0, len(items))
+	for _, raw := range items {
+		clean := strings.TrimSpace(raw)
+		if clean == "" {
+			continue
+		}
+		key := strings.ToLower(clean)
+		if _, isBlocked := blocked[key]; isBlocked {
+			continue
+		}
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, clean)
+	}
+	return out
 }
 
 func inferVisionPhase(rawPhase string, myPick string, mySlot int, allies []string, enemies []string) string {
@@ -1284,21 +1335,58 @@ func parseDraftVisionJSON(raw string, fallbackRole ...string) (DraftVisionState,
 	}
 	state.Role = normalizeVisionRole(state.Role, fallbackRole...)
 	state.MyPick = strings.TrimSpace(state.MyPick)
-	if state.Bans == nil {
+	state.Enemies = dedupVisionChampions(state.Enemies)
+
+	// Nunca permitir que my_pick sea un campeón del equipo enemigo
+	for _, en := range state.Enemies {
+		if strings.EqualFold(en, state.MyPick) {
+			state.MyPick = ""
+			break
+		}
+	}
+
+	allyExcludes := make([]string, 0, len(state.Enemies)+1)
+	allyExcludes = append(allyExcludes, state.Enemies...)
+	if state.MyPick != "" {
+		allyExcludes = append(allyExcludes, state.MyPick)
+	}
+	state.Allies = dedupVisionChampions(state.Allies, allyExcludes...)
+
+	state.ScreenType = normalizeVisionScreenType(state.ScreenType, state.MyPick, state.Allies, state.Enemies, state.Bans)
+	if state.ScreenType == "pre_select" || state.ScreenType == "preparation_phase" || state.ScreenType == "loading_screen" {
 		state.Bans = []string{}
+	} else {
+		banExcludes := make([]string, 0, len(state.Allies)+len(state.Enemies)+1)
+		banExcludes = append(banExcludes, state.Allies...)
+		banExcludes = append(banExcludes, state.Enemies...)
+		if state.MyPick != "" {
+			banExcludes = append(banExcludes, state.MyPick)
+		}
+		state.Bans = dedupVisionChampions(state.Bans, banExcludes...)
 	}
-	if state.Allies == nil {
-		state.Allies = []string{}
+
+	if len(state.EnemyByRole) > 0 {
+		normMap := make(map[string]string, len(state.EnemyByRole))
+		for k, v := range state.EnemyByRole {
+			cleanVal := strings.TrimSpace(v)
+			if cleanVal == "" {
+				continue
+			}
+			normMap[normalizeVisionRole(k)] = cleanVal
+		}
+		state.EnemyByRole = normMap
 	}
-	if state.Enemies == nil {
-		state.Enemies = []string{}
+
+	if state.ScreenType == "preparation_phase" || state.ScreenType == "loading_screen" || state.ScreenType == "picked_in_draft" {
+		state.DraftPhase = "full_locked"
+	} else {
+		state.DraftPhase = inferVisionPhase(state.DraftPhase, state.MyPick, state.MySlot, state.Allies, state.Enemies)
 	}
-	state.DraftPhase = inferVisionPhase(state.DraftPhase, state.MyPick, state.MySlot, state.Allies, state.Enemies)
 	return state, nil
 }
 
 // ExtractDraftVision extrae únicamente el JSON compacto del estado del draft desde una captura de Wild Rift
-// (~90% menos tokens que AnalyzeDraftByModel). Usa gemini-2.5-flash con fallback a gemini-2.5-flash-lite.
+// usando Gemini 2.5 Flash sin thinking (thinkingBudget=0) para máxima precisión y costo mínimo.
 func ExtractDraftVision(ctx context.Context, base64Image string, fallbackRole ...string) (DraftVisionState, int32, error) {
 	if aiClient == nil {
 		return DraftVisionState{}, 0, fmt.Errorf("el cliente de IA no ha sido inicializado")
@@ -1309,27 +1397,37 @@ func ExtractDraftVision(ctx context.Context, base64Image string, fallbackRole ..
 		return DraftVisionState{}, 0, fmt.Errorf("invalid image format")
 	}
 
-	const visionPrompt = `Extract the Wild Rift champion select, preparation phase, or loading screen state from this screenshot.
-Return ONLY valid JSON with this exact schema:
-{"role":"Baron|Jungle|Mid|Dragon|Support","draft_phase":"first_pick|mid_draft|last_pick|full_locked","my_slot":0,"my_pick":"","bans":[],"allies":[],"enemies":[]}
-CRITICAL TEAM & LOCAL PLAYER IDENTIFICATION RULES:
-- The BLUE team column (blue borders/vertical blue bars, normally on the left; or TOP row on Loading Screen) is ALWAYS the local player's team (allies + my_pick).
-- The RED team column (red borders/vertical red bars, normally on the right, labeled "Jugador 1..5" / "Player 1..5"; or BOTTOM row on Loading Screen) is ALWAYS the enemy team (enemies).
-- LOCAL PLAYER GOLD/ORANGE HIGHLIGHT: Wild Rift ALWAYS highlights the local player in GOLD / YELLOW-ORANGE:
-  * Champion Select: gold left bar + gold role/champion text + gold username on one BLUE slot.
-  * Preparation Phase ("FASE DE PREPARACIÓN"): the local player's champion name AND username at the bottom center are painted GOLD/YELLOW-ORANGE (others are white/gray).
-  * Loading Screen: the local player's username on one of the 5 TOP allied cards is painted GOLD/YELLOW-ORANGE (others are white/gray), and the 5 cards are ordered left-to-right as Baron, Jungle, Mid, Dragon, Support.
-- CRITICAL ANTI-NICKNAME RULE: NEVER confuse a player's username/nickname (always printed BELOW the champion or role name) with a champion name, even if the username contains champion names (e.g., username "Sett Zed y Zeri" below "K'Sante" or below "CALLE DEL BARÓN" means the champion is K'Sante or unpicked, NOT Sett!).
-- Even if the screenshot appears rotated or cropped, ALWAYS identify allies/my_pick strictly from the BLUE/allied side and enemies strictly from the RED/enemy side. NEVER place an enemy champion in allies or my_pick.
-Rules:
-- role: the local player's assigned lane detected from the GOLD highlight (Solo/Barón/Calle del Barón=Baron, Jungla=Jungle, Central/Mid=Mid, Dúo/Dragón=Dragon, Apoyo/Soporte=Support; or Loading Screen card position 1..5 = Baron, Jungle, Mid, Dragon, Support).
-- my_slot: 1 to 5 indicating which row/column belongs to the local player (gold highlight). 0 if unclear.
-- draft_phase: "first_pick" if 0 enemies picked yet; "last_pick" if my_slot==5 or 4-5 enemies picked and local player hasn't locked (CONFIRMAR/CONFIRM/FIJAR PRESELECCIÓN button visible); "full_locked" if the local player already locked their champion, or on Preparation Phase / Loading Screen; otherwise "mid_draft".
-- my_pick: champion name from the UPPER label of the GOLD-highlighted slot/card if locked ("" if still showing only a role like "CALLE DEL BARÓN" or hovering with CONFIRMAR/CONFIRM/FIJAR visible).
-- bans: 0 to 10 banned champion names (top-left and top-right squares; empty [] on Preparation/Loading screens).
-- allies: 0 to 4 other allied picked champion names from the BLUE/allied side (read UPPER champion labels only, excluding my_pick and excluding usernames).
-- enemies: 0 to 5 enemy picked champion names from the RED/enemy side (read UPPER champion labels only, excluding usernames).
-- Use official Wild Rift champion names only. No explanations.`
+	const visionPrompt = `Extract the exact League of Legends: Wild Rift draft/loading state from this screenshot.
+Return ONLY valid JSON matching this schema:
+{"screen_type":"pre_select|draft_picking|picked_in_draft|preparation_phase|loading_screen","role":"Baron|Jungle|Mid|Dragon|Support","draft_phase":"first_pick|mid_draft|last_pick|full_locked","my_slot":0,"my_pick":"","bans":[],"allies":[],"enemies":[],"enemy_by_role":{}}
+
+SCREEN TYPES & EXACT UI LAYOUTS:
+1. "pre_select" ("¡PRESELECCIONA A UN CAMPEÓN!" / Pre-pick): Left blue column shows roles only, right red column shows empty "Jugador 1..5", no bans yet. Return bans:[], allies:[], enemies:[], my_pick:"", plus role & my_slot from the GOLD highlight.
+2. "draft_picking" ("¡ELIGE TU CAMPEÓN!" / center 5x4 champion grid + CONFIRMAR/CONFIRM button):
+   - bans: up to 10 banned champion icons across top-left (5) and top-right (5).
+   - allies: locked/picked champions in LEFT BLUE column (excluding my_pick).
+   - enemies: locked or hovered champions in RIGHT RED column (read text names AND clearly visible circular portraits).
+   - Local player has a GOLD/ORANGE vertical bar + GOLD circle + GOLD role/nickname on the LEFT column. If showing a role name (e.g. "CALLE DEL BARÓN") or hovering before confirming, my_pick="".
+3. "picked_in_draft" (e.g. "LOS OPONENTES ESTÁN ELIGIENDO", 3D champion in center, left & right columns still visible):
+   - bans: top-left (5) + top-right (5) ban icons.
+   - my_pick: champion name in the GOLD/ORANGE highlighted LEFT slot (also shown below the 3D model).
+   - allies: other picked champions in LEFT BLUE column (excluding my_pick).
+   - enemies: champions in RIGHT RED column (read BOTH uppercase text names AND hovered portraits with no text yet, e.g. Vel'Koz).
+4. "preparation_phase" ("FASE DE PREPARACIÓN" / 5 allied 3D models standing in a row):
+   - bans MUST be [] (there are NO bans shown here).
+   - Top-left 5 blue-ring circles = 5 ALLIES. Top-right 5 red-ring circles = 5 ENEMIES (identify all 5 enemy portraits carefully!).
+   - Bottom 5 nameplates = 5 ALLIES; the local player's champion name AND nickname are painted GOLD/ORANGE (others are white/gray). Put that champion in my_pick and the other 4 in allies.
+5. "loading_screen" (2 rows of 5 vertical champion cards with % / mastery):
+   - bans MUST be [].
+   - Top 5 cards = ALLIES ordered left-to-right as Baron, Jungle, Mid, Dragon, Support. The local player's nickname is painted GOLD/ORANGE -> set my_slot (1..5), role from that column position, my_pick = that card's base champion, allies = other 4 top cards.
+   - Bottom 5 cards = ENEMIES ordered left-to-right as Baron, Jungle, Mid, Dragon, Support -> fill enemies (5) and enemy_by_role ({"Baron":"...","Jungle":"...","Mid":"...","Dragon":"...","Support":"..."}).
+
+STRICT ACCURACY RULES:
+- BLUE team = allies + my_pick. RED team = enemies. NEVER mix teams.
+- GOLD/YELLOW-ORANGE highlight ALWAYS identifies the local player (role, my_slot, my_pick).
+- NEVER confuse a player's username/nickname (printed below the champion or role, e.g. "Sett Zed y Zeri") with a champion name.
+- ALWAYS strip skin titles and return only the official base Wild Rift champion name (e.g. "Sett dragón de obsidiana" -> "Sett", "Evelynn K/DA HEATBRINGER de prestigio" -> "Evelynn", "Kai'Sa ángel de las balas" -> "Kai'Sa").
+- Official Wild Rift champion names only. No explanations.`
 
 	contents := []*genai.Content{
 		{
@@ -1342,6 +1440,7 @@ Rules:
 	}
 
 	thinkingBudget := int32(0)
+	temp := float32(0.0)
 	models := []string{"gemini-2.5-flash", "gemini-2.5-flash-lite"}
 	var resp *genai.GenerateContentResponse
 	var lastErr error
@@ -1349,13 +1448,12 @@ Rules:
 
 	for attempt, m := range models {
 		cfg := &genai.GenerateContentConfig{
-			MaxOutputTokens:  512,
+			Temperature:      &temp,
+			MaxOutputTokens:  320,
 			ResponseMIMEType: "application/json",
-		}
-		if m == "gemini-2.5-flash" {
-			cfg.ThinkingConfig = &genai.ThinkingConfig{
+			ThinkingConfig: &genai.ThinkingConfig{
 				ThinkingBudget: &thinkingBudget,
-			}
+			},
 		}
 
 		resp, lastErr = aiClient.Models.GenerateContent(ctx, m, contents, cfg)

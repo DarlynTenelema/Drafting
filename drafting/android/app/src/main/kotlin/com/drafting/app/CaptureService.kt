@@ -321,6 +321,44 @@ class CaptureService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun startForegroundSafely(includeMicrophone: Boolean = false): Boolean {
+        return try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (includeMicrophone &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    VoiceCallManager.hasMicrophonePermission(applicationContext)
+                ) {
+                    try {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            notification,
+                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                        )
+                        return true
+                    } catch (_: SecurityException) {
+                        // Fallback a solo MEDIA_PROJECTION si el SO bloquea MICROPHONE en segundo plano
+                    }
+                }
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (se: SecurityException) {
+            android.util.Log.e("CaptureService", "SecurityException en startForeground: ${se.message}", se)
+            false
+        } catch (t: Throwable) {
+            android.util.Log.e("CaptureService", "Error en startForeground: ${t.message}", t)
+            false
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         try {
@@ -329,19 +367,9 @@ class CaptureService : Service() {
         } catch (_: Exception) {}
         createNotificationChannel()
         initTts()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                VoiceCallManager.hasMicrophonePermission(applicationContext)
-            ) {
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            } else {
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            }
-            startForeground(NOTIFICATION_ID, buildNotification(), fgsType)
-        } else {
-            startForeground(NOTIFICATION_ID, buildNotification())
-        }
+        // NOTA Android 14+ (API 34+): NO llamar startForeground(MEDIA_PROJECTION) en onCreate().
+        // Si el servicio se instancia por una notificación residual o sin token válido de MediaProjection,
+        // Android 14+ lanza java.lang.SecurityException. Se inicia de forma segura en onStartCommand().
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -354,16 +382,30 @@ class CaptureService : Service() {
         // Acciones desde la tarjeta de notificación estilo Shazam (Punto 1.3)
         when (intent.action) {
             ACTION_STOP_SERVICE -> {
+                try {
+                    getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+                } catch (_: Exception) {}
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_SHOW_BUBBLE -> {
+                if (mediaProjection == null && !::floatingView.isInitialized) {
+                    try {
+                        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+                    } catch (_: Exception) {}
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 Handler(Looper.getMainLooper()).post {
                     summonBubbleFromNotification()
                 }
                 return START_NOT_STICKY
             }
             ACTION_TOGGLE_MUTE -> {
+                if (mediaProjection == null && !VoiceCallManager.isConnected) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 Handler(Looper.getMainLooper()).post {
                     val muted = VoiceCallManager.toggleMute()
                     if (::floatingView.isInitialized) {
@@ -375,6 +417,10 @@ class CaptureService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_HANGUP_VOICE -> {
+                if (mediaProjection == null && !VoiceCallManager.isConnected) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 Handler(Looper.getMainLooper()).post {
                     VoiceCallManager.disconnect(reason = "normal", targetUserId = null)
                     voiceCardsOverlay?.clearAll()
@@ -398,6 +444,19 @@ class CaptureService : Service() {
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra<Intent>("data")
+        }
+
+        // Validar permiso de MediaProjection ANTES de llamar startForeground en Android 14+
+        if (code != android.app.Activity.RESULT_OK || data == null) {
+            notifyCaptureError("Invalid capture permission data.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (!startForegroundSafely(includeMicrophone = false)) {
+            notifyCaptureError("Permiso de captura expirado o denegado. Activa el escáner nuevamente.")
+            stopSelf()
+            return START_NOT_STICKY
         }
         val incomingBaseUrl = intent.getStringExtra("baseUrl")
         if (!incomingBaseUrl.isNullOrBlank()) {
@@ -506,12 +565,6 @@ class CaptureService : Service() {
         getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE).edit().putString("model_tier", "local").apply()
 
         updateForegroundNotification()
-
-        if (code != android.app.Activity.RESULT_OK || data == null) {
-            notifyCaptureError("Invalid capture permission data.")
-            stopSelf()
-            return START_NOT_STICKY
-        }
 
         if (!Settings.canDrawOverlays(this)) {
             notifyCaptureError("Overlay permission is required to show the capture bubble.")
@@ -1516,11 +1569,12 @@ class CaptureService : Service() {
             val effW = croppedBitmap.width
             val effH = croppedBitmap.height
 
-            // Redimensionar a máx 1280px y JPEG 82%: reduce el peso de ~2.4 MB a ~140 KB (17x más rápido,
-            // evita saturación de RAM en horas pico de 1,000 usuarios y mantiene 100% precisión en Gemini Vision)
-            val maxDim = 1280
-            val finalBitmap = if (effW > maxDim || effH > maxDim) {
-                val ratio = minOf(maxDim.toFloat() / effW.toFloat(), maxDim.toFloat() / effH.toFloat())
+            // Redimensionar a máx 1536×768 y JPEG 88%: máxima nitidez en las 5 fases del draft
+            // manteniendo exactamente 2 tiles (516 tokens) en Gemini 2.5 Flash (~180 KB).
+            val maxW = 1536f
+            val maxH = 768f
+            val finalBitmap = if (effW > maxW || effH > maxH) {
+                val ratio = minOf(maxW / effW.toFloat(), maxH / effH.toFloat())
                 val targetW = (effW * ratio).toInt().coerceAtLeast(1)
                 val targetH = (effH * ratio).toInt().coerceAtLeast(1)
                 Bitmap.createScaledBitmap(croppedBitmap, targetW, targetH, true).also {
@@ -1531,14 +1585,14 @@ class CaptureService : Service() {
             }
 
             val stream = ByteArrayOutputStream()
-            finalBitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            finalBitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)
             val byteArray = stream.toByteArray()
             val base64Image = Base64.encodeToString(byteArray, Base64.NO_WRAP)
 
             if (queryType == "tier_list") {
-                runTierListOverlayFlow(finalBitmap)
+                runTierListOverlayFlow(finalBitmap, base64Image)
             } else if (queryType == "build_strategist") {
-                runBuildStrategistFlow(finalBitmap)
+                runBuildStrategistFlow(finalBitmap, base64Image)
             } else if (getCurrentModelTier() == "local") {
                 sendToBackend(base64Image, queryType, capturedBitmap = finalBitmap)
             } else {
@@ -1613,13 +1667,187 @@ class CaptureService : Service() {
         return out
     }
 
+    private class CloudVisionUnauthorizedException : Exception("401 Unauthorized")
+
     /**
-     * Botón 1: Lee el contexto del juego (rol detectado automáticamente aunque sea autofill,
-     * bans, aliados, enemigos) + los campeones visibles en la grilla 5x4 de Wild Rift,
-     * y pinta el badge PNG transparente (S+, S, A+, A, B, C, D) directamente en la esquina
-     * de cada campeón disponible sobre la pantalla del juego (sin abrir paneles extra).
+     * Modo Híbrido Cloud Vision (Gemini 2.5 Flash, thinkingBudget=0):
+     * Envía únicamente la captura 1536×768 a /api/v1/draft/extract-vision para obtener
+     * la lista exacta de Aliados, Enemigos, Bans y Jugador Local (resaltado dorado),
+     * devolviendo un LocalVisionResult compatible con todo el motor local de texto/matemáticas.
      */
-    private fun runTierListOverlayFlow(capturedBitmap: Bitmap) {
+    private fun fetchCloudDraftVision(
+        base64Image: String,
+        fallbackRole: String,
+        rememberedRole: String?
+    ): LocalDraftVisionEngine.LocalVisionResult? {
+        val prefs = getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE)
+        val base = (baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+            ?: prefs.getString("base_url", null)?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+            ?: BuildConfig.BASE_URL.trimEnd('/'))
+        if (base.isEmpty()) return null
+
+        val currentToken = sessionToken?.takeIf { it.isNotEmpty() }
+            ?: prefs.getString("session_token", null)?.takeIf { it.isNotEmpty() }
+
+        val t0 = System.nanoTime()
+        var conn: HttpURLConnection? = null
+        return try {
+            val url = URL("$base/api/v1/draft/extract-vision")
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val activeNet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) cm?.activeNetwork else null
+            val rawConn = if (activeNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                activeNet.openConnection(url)
+            } else {
+                url.openConnection()
+            }
+            conn = (rawConn as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Connection", "close")
+                if (!currentToken.isNullOrEmpty()) {
+                    setRequestProperty("Authorization", "Bearer $currentToken")
+                }
+                connectTimeout = 10000
+                readTimeout = 20000
+                doOutput = true
+                doInput = true
+            }
+            val reqPayload = JSONObject().apply {
+                put("image_base64", base64Image)
+                put("main_role", fallbackRole)
+            }
+            conn.outputStream.use { out ->
+                OutputStreamWriter(out, Charsets.UTF_8).use { w ->
+                    w.write(reqPayload.toString())
+                    w.flush()
+                }
+            }
+            val code = conn.responseCode
+            if (code == 401) {
+                throw CloudVisionUnauthorizedException()
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                val errBody = try {
+                    conn.errorStream?.bufferedReader()?.use { it.readText() }?.trim() ?: ""
+                } catch (_: Exception) {
+                    ""
+                }
+                android.util.Log.w("CaptureService", "Cloud Vision HTTP $code: ${errBody.take(140)}")
+                return null
+            }
+
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val vJson = JSONObject(body)
+            DraftMathEngine.ensureLoaded(applicationContext)
+
+            fun normChamp(raw: String): String {
+                val clean = raw.trim()
+                if (clean.isEmpty()) return ""
+                return DraftMathEngine.normalizeChamp(clean) ?: clean
+            }
+
+            fun normList(arr: org.json.JSONArray?): List<String> {
+                return jsonArrayToList(arr).map { normChamp(it) }.filter { it.isNotEmpty() }.distinct()
+            }
+
+            val rawScreen = vJson.optString("screen_type", "").trim().lowercase()
+            val screenType = when (rawScreen) {
+                "pre_select" -> LocalDraftVisionEngine.DraftScreenType.PRE_SELECT
+                "draft_picking" -> LocalDraftVisionEngine.DraftScreenType.DRAFT_PICKING
+                "picked_in_draft" -> LocalDraftVisionEngine.DraftScreenType.PICKED_IN_DRAFT
+                "preparation_phase" -> LocalDraftVisionEngine.DraftScreenType.PREPARATION_PHASE
+                "loading_screen" -> LocalDraftVisionEngine.DraftScreenType.LOADING_SCREEN
+                else -> LocalDraftVisionEngine.DraftScreenType.DRAFT_PICKING
+            }
+
+            val visionRoleRaw = vJson.optString("role", "").trim()
+            val roleConfirmed = visionRoleRaw.isNotEmpty() && !visionRoleRaw.equals("Auto", ignoreCase = true)
+            val resolvedRole = when {
+                roleConfirmed -> DraftMathEngine.normalizeRole(visionRoleRaw)
+                !rememberedRole.isNullOrBlank() && !rememberedRole.equals("Auto", ignoreCase = true) ->
+                    DraftMathEngine.normalizeRole(rememberedRole)
+                fallbackRole.isNotBlank() && !fallbackRole.equals("Auto", ignoreCase = true) ->
+                    DraftMathEngine.normalizeRole(fallbackRole)
+                else -> "Mid"
+            }
+
+            val mySlot = vJson.optInt("my_slot", 0)
+            val myPick = normChamp(vJson.optString("my_pick", ""))
+            val enemies = normList(vJson.optJSONArray("enemies"))
+            val allies = normList(vJson.optJSONArray("allies"))
+                .filter { it != myPick && it !in enemies }
+            val bans = if (screenType == LocalDraftVisionEngine.DraftScreenType.PRE_SELECT ||
+                screenType == LocalDraftVisionEngine.DraftScreenType.PREPARATION_PHASE ||
+                screenType == LocalDraftVisionEngine.DraftScreenType.LOADING_SCREEN
+            ) {
+                emptyList()
+            } else {
+                normList(vJson.optJSONArray("bans"))
+                    .filter { it != myPick && it !in allies && it !in enemies }
+            }
+
+            val enemyByRole = linkedMapOf<String, String>()
+            val ebrObj = vJson.optJSONObject("enemy_by_role")
+            if (ebrObj != null) {
+                val keys = ebrObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = normChamp(ebrObj.optString(k, ""))
+                    if (v.isNotEmpty()) {
+                        enemyByRole[DraftMathEngine.normalizeRole(k)] = v
+                    }
+                }
+            }
+
+            val draftPhase = vJson.optString("draft_phase", "").ifBlank {
+                when {
+                    myPick.isNotEmpty() || screenType == LocalDraftVisionEngine.DraftScreenType.PREPARATION_PHASE ||
+                        screenType == LocalDraftVisionEngine.DraftScreenType.LOADING_SCREEN -> "full_locked"
+                    enemies.isEmpty() -> "first_pick"
+                    mySlot >= 5 || enemies.size >= 4 -> "last_pick"
+                    else -> "mid_draft"
+                }
+            }
+            val latencyMs = (System.nanoTime() - t0) / 1_000_000L
+            val tokensUsed = vJson.optInt("tokens_used", 0)
+            android.util.Log.i(
+                "CaptureService",
+                "Visión HÍBRIDA Cloud Gemini 2.5 Flash (${latencyMs}ms, tokens=$tokensUsed) | screen=$screenType | role=$resolvedRole | slot=$mySlot | myPick=$myPick | bans=$bans | allies=$allies | enemies=$enemies"
+            )
+            LocalDraftVisionEngine.LocalVisionResult(
+                isConfident = screenType != LocalDraftVisionEngine.DraftScreenType.PRE_SELECT &&
+                    (enemies.isNotEmpty() || bans.isNotEmpty() || myPick.isNotEmpty()),
+                needsBanVision = false,
+                role = resolvedRole,
+                roleConfirmed = roleConfirmed,
+                roleSource = "cloud_gemini_2_5_flash",
+                mySlot = mySlot,
+                draftPhase = draftPhase,
+                myPick = myPick,
+                allies = allies,
+                enemies = enemies,
+                bans = bans,
+                latencyMs = latencyMs,
+                screenType = screenType,
+                enemyByRole = enemyByRole
+            )
+        } catch (u: CloudVisionUnauthorizedException) {
+            throw u
+        } catch (e: Exception) {
+            android.util.Log.w("CaptureService", "Cloud Vision no disponible, usando respaldo local: ${e.message}")
+            null
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Botón 1: Lee el contexto del juego mediante Visión Híbrida (Gemini 2.5 Flash para
+     * aliados/enemigos/bans/rol/jugador dorado) + localiza los cuadros de la grilla 5x4
+     * para pintar el badge PNG transparente (S+, S, A+, A, B, C, D) sobre la pantalla.
+     */
+    private fun runTierListOverlayFlow(capturedBitmap: Bitmap, base64Image: String) {
         val reqId = analysisRequestSeq.incrementAndGet()
         isAnalyzingDraft = true
         thread(name = "TierGridFlow") {
@@ -1627,12 +1855,30 @@ class CaptureService : Service() {
                 if (gameMode == "wild_rift") {
                     triggerVoiceDraftSyncInBackground(capturedBitmap)
                 }
-                val vision = LocalDraftVisionEngine.extractFromBitmap(
-                    context = applicationContext,
-                    bitmap = capturedBitmap,
-                    fallbackRole = mainRole,
-                    rememberedRole = lockedMatchRole
-                )
+                val cloudVision = try {
+                    fetchCloudDraftVision(base64Image, mainRole, lockedMatchRole)
+                } catch (_: CloudVisionUnauthorizedException) {
+                    tierGridOverlay?.clear()
+                    showToast(overlayTr("err_401"))
+                    sendResultToActivity("error", 401, overlayTr("err_401"))
+                    return@thread
+                }
+
+                val vision = if (cloudVision != null) {
+                    val gridBoxes = if (cloudVision.screenType != LocalDraftVisionEngine.DraftScreenType.PRE_SELECT) {
+                        LocalDraftVisionEngine.extractGridChampionsOnly(applicationContext, capturedBitmap)
+                    } else {
+                        emptyList()
+                    }
+                    cloudVision.copy(gridChampions = gridBoxes)
+                } else {
+                    LocalDraftVisionEngine.extractFromBitmap(
+                        context = applicationContext,
+                        bitmap = capturedBitmap,
+                        fallbackRole = mainRole,
+                        rememberedRole = lockedMatchRole
+                    )
+                }
                 if (vision.roleConfirmed) {
                     lockedMatchRole = vision.role
                 }
@@ -1702,17 +1948,25 @@ class CaptureService : Service() {
     }
 
     /**
-     * Botón 2: Detecta tu campeón elegido + contexto (en Pantalla 3 picks, Pantalla 4
-     * Fase de Preparación o Pantalla 5 Pantalla de Carga), muestra AL INSTANTE las imágenes
-     * de Runas + Objetos Core + 4 Situacionales en el panel flotante y carga la Estrategia
-     * en texto en paralelo mientras armas tus runas.
+     * Botón 2: Detecta tu campeón elegido + contexto mediante Visión Híbrida (Gemini 2.5 Flash)
+     * en Pantalla 3 picks, Pantalla 4 Fase de Preparación o Pantalla 5 Pantalla de Carga,
+     * muestra AL INSTANTE las imágenes de Runas + Objetos Core + 4 Situacionales en el panel
+     * flotante y carga la Estrategia en texto en paralelo mientras armas tus runas.
      */
-    private fun runBuildStrategistFlow(capturedBitmap: Bitmap) {
+    private fun runBuildStrategistFlow(capturedBitmap: Bitmap, base64Image: String) {
         val reqId = analysisRequestSeq.incrementAndGet()
         isAnalyzingDraft = true
         thread(name = "BuildStrategistFlow") {
             try {
-                val vision = LocalDraftVisionEngine.extractFromBitmap(
+                val cloudVision = try {
+                    fetchCloudDraftVision(base64Image, mainRole, lockedMatchRole)
+                } catch (_: CloudVisionUnauthorizedException) {
+                    showResultOnUI(overlayTr("err_401"), autoSpeak = false, expectedReqId = reqId)
+                    sendResultToActivity("error", 401, overlayTr("err_401"))
+                    return@thread
+                }
+
+                val vision = cloudVision ?: LocalDraftVisionEngine.extractFromBitmap(
                     context = applicationContext,
                     bitmap = capturedBitmap,
                     fallbackRole = mainRole,
@@ -1882,11 +2136,12 @@ class CaptureService : Service() {
     }
 
     /**
-     * Flujo Local V2 (Visión 100% Offline primero + Fallback Híbrido a /extract-vision):
-     * 1. Intenta leer el draft 100% offline con LocalDraftVisionEngine (ML Kit OCR + barra dorada de slot, < 80 ms).
-     * 2. Si tiene alta confianza (picks rivales visibles), ejecuta LocalLlmEngine SIN tocar internet ($0 total).
-     * 3. Si es First Pick (0 enemigos y los bans por icono importan) o el OCR no pudo leer, usa /api/v1/draft/extract-vision
-     *    y luego ejecuta LocalLlmEngine 100% local en el celular.
+     * Flujo Híbrido (Visión Cloud Gemini 2.5 Flash -> Respuesta 100% Local):
+     * 1. Envía la captura 1536×768 a /api/v1/draft/extract-vision (Gemini 2.5 Flash sin thinking)
+     *    para extraer únicamente la lista exacta de Aliados, Enemigos, Bans y Jugador Local (dorado).
+     * 2. Entrega esa lista limpia a LocalLlmEngine / DraftMathEngine para fabricar la respuesta
+     *    final en el celular exactamente igual que antes.
+     * 3. Si no hay conexión o falla el servidor, usa LocalDraftVisionEngine como respaldo offline.
      */
     private fun sendLocalHybridFlow(
         base64Image: String,
@@ -1897,180 +2152,92 @@ class CaptureService : Service() {
         isAnalyzingDraft = true
         thread {
             try {
-            val prefs = getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE)
-            val currentLang = getCurrentLang()
-            val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val currentLang = getCurrentLang()
+                val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-            // Paso 1: Intentar Visión 100% Local (OCR + geometría de slots de Wild Rift)
-            try {
-                if (capturedBitmap != null && !capturedBitmap.isRecycled) {
-                    // En paralelo y sin bloquear el análisis del draft, sincronizar nombres aliados para Chat de Voz
-                    if (gameMode == "wild_rift") {
-                        triggerVoiceDraftSyncInBackground(capturedBitmap)
-                    }
-                    val localVision = LocalDraftVisionEngine.extractFromBitmap(
-                        context = applicationContext,
-                        bitmap = capturedBitmap,
-                        fallbackRole = mainRole,
-                        rememberedRole = lockedMatchRole
-                    )
-                    if (localVision.roleConfirmed) {
-                        lockedMatchRole = localVision.role
-                    }
-                    if (localVision.isConfident) {
-                        val localRes = LocalLlmEngine.analyzeDraftLocal(
+                if (capturedBitmap != null && !capturedBitmap.isRecycled && gameMode == "wild_rift") {
+                    triggerVoiceDraftSyncInBackground(capturedBitmap)
+                }
+
+                // Paso 1: Visión Cloud Híbrida (Gemini 2.5 Flash) primero para máxima precisión
+                val cloudVision = try {
+                    fetchCloudDraftVision(base64Image, mainRole, lockedMatchRole)
+                } catch (_: CloudVisionUnauthorizedException) {
+                    showResultOnUI(overlayTr("err_401"), autoSpeak = false, expectedReqId = reqId)
+                    sendResultToActivity("error", 401, overlayTr("err_401"))
+                    return@thread
+                }
+
+                // Paso 2: Respaldo offline solo si falló la red o el backend
+                val vision = cloudVision ?: run {
+                    if (capturedBitmap != null && !capturedBitmap.isRecycled) {
+                        LocalDraftVisionEngine.extractFromBitmap(
                             context = applicationContext,
-                            role = localVision.role,
-                            bans = localVision.bans,
-                            allies = localVision.allies,
-                            enemies = localVision.enemies,
-                            otp = otpChampions,
-                            myPick = localVision.myPick,
-                            draftPhase = localVision.draftPhase,
-                            mySlot = localVision.mySlot,
-                            exclude = excl,
-                            lang = currentLang,
-                            onCompactDisplayReady = { compact ->
-                                if (reqId == analysisRequestSeq.get()) {
-                                    updateStreamingResultOnUI(compact)
-                                }
-                            }
+                            bitmap = capturedBitmap,
+                            fallbackRole = mainRole,
+                            rememberedRole = lockedMatchRole
                         )
-                        if (reqId != analysisRequestSeq.get()) return@thread
-                        android.util.Log.i(
-                            "CaptureService",
-                            "100% OFFLINE (vision=${localVision.latencyMs}ms, llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode})"
-                        )
-                        lastVoiceScriptText = localRes.voiceScript
-                        lastWaveNetAudioBase64 = null
-                        lastDraftContext = localRes.draftContext
-                        extractChampionsFromRec(localRes.compactDisplayText)
-                        hasCapturedInCurrentMatch = true
-                        showResultOnUI(localRes.compactDisplayText, autoSpeak = true, expectedReqId = reqId)
-                        return@thread
+                    } else {
+                        null
                     }
                 }
+
+                if (vision == null) {
+                    showResultOnUI("Error visión: no se pudo analizar la captura.", autoSpeak = false, expectedReqId = reqId)
+                    return@thread
+                }
+
+                if (vision.roleConfirmed) {
+                    lockedMatchRole = vision.role
+                }
+                if (vision.screenType == LocalDraftVisionEngine.DraftScreenType.PRE_SELECT) {
+                    showResultOnUI(
+                        "Aún no hay suficiente contexto de campeones enemigos o bloqueados.",
+                        autoSpeak = false,
+                        expectedReqId = reqId
+                    )
+                    return@thread
+                }
+
+                lastVisionResult = vision
+
+                val localRes = LocalLlmEngine.analyzeDraftLocal(
+                    context = applicationContext,
+                    role = vision.role,
+                    bans = vision.bans,
+                    allies = vision.allies,
+                    enemies = vision.enemies,
+                    otp = otpChampions,
+                    myPick = vision.myPick,
+                    draftPhase = vision.draftPhase,
+                    mySlot = vision.mySlot,
+                    exclude = excl,
+                    lang = currentLang,
+                    onCompactDisplayReady = { compact ->
+                        if (reqId == analysisRequestSeq.get()) {
+                            updateStreamingResultOnUI(compact)
+                        }
+                    }
+                )
+                if (reqId != analysisRequestSeq.get()) return@thread
+                android.util.Log.i(
+                    "CaptureService",
+                    "HÍBRIDO (vision=${vision.roleSource} ${vision.latencyMs}ms, llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode}, slot=${vision.mySlot})"
+                )
+                lastVoiceScriptText = localRes.voiceScript
+                lastWaveNetAudioBase64 = null
+                lastDraftContext = localRes.draftContext
+                extractChampionsFromRec(localRes.compactDisplayText)
+                hasCapturedInCurrentMatch = true
+                showResultOnUI(localRes.compactDisplayText, autoSpeak = true, expectedReqId = reqId)
             } catch (e: Exception) {
-                android.util.Log.w("CaptureService", "Visión local falló, usando fallback /extract-vision: ${e.message}")
+                showResultOnUI("Error modo híbrido: ${e.message ?: e.javaClass.simpleName}", autoSpeak = false, expectedReqId = reqId)
             } finally {
                 try {
                     if (capturedBitmap != null && !capturedBitmap.isRecycled) {
                         capturedBitmap.recycle()
                     }
                 } catch (_: Exception) {}
-            }
-
-            // Paso 2: Fallback híbrido ligero a /api/v1/draft/extract-vision (solo JSON de visión) + texto 100% local
-            val base = (baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
-                ?: prefs.getString("base_url", null)?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
-                ?: BuildConfig.BASE_URL.trimEnd('/'))
-            if (base.isEmpty()) {
-                showResultOnUI("Error: BASE_URL not configured.", autoSpeak = false, expectedReqId = reqId)
-                return@thread
-            }
-            val currentToken = sessionToken?.takeIf { it.isNotEmpty() }
-                ?: prefs.getString("session_token", null)?.takeIf { it.isNotEmpty() }
-
-            var conn: HttpURLConnection? = null
-            try {
-                val url = URL("$base/api/v1/draft/extract-vision")
-                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                val activeNet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) cm?.activeNetwork else null
-                val rawConn = if (activeNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    activeNet.openConnection(url)
-                } else {
-                    url.openConnection()
-                }
-                conn = (rawConn as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("Connection", "close")
-                    if (!currentToken.isNullOrEmpty()) {
-                        setRequestProperty("Authorization", "Bearer $currentToken")
-                    }
-                    connectTimeout = 15000
-                    readTimeout = 25000
-                    doOutput = true
-                    doInput = true
-                }
-                val reqPayload = JSONObject().apply {
-                    put("image_base64", base64Image)
-                    put("main_role", mainRole)
-                }
-                conn.outputStream.use { out ->
-                    OutputStreamWriter(out, Charsets.UTF_8).use { w ->
-                        w.write(reqPayload.toString())
-                        w.flush()
-                    }
-                }
-                val code = conn.responseCode
-                if (code == HttpURLConnection.HTTP_OK) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val vJson = JSONObject(body)
-                    val visionRole = vJson.optString("role", "")
-                    val role = lockedMatchRole?.takeIf { it.isNotBlank() }
-                        ?: visionRole.takeIf { it.isNotBlank() }
-                        ?: mainRole.takeIf { it != "Auto" }
-                        ?: "Mid"
-                    if (lockedMatchRole.isNullOrBlank() && visionRole.isNotBlank()) {
-                        lockedMatchRole = visionRole
-                    }
-                    val draftPhase = vJson.optString("draft_phase", "")
-                    val mySlot = vJson.optInt("my_slot", 0)
-                    val myPick = vJson.optString("my_pick", "")
-                    val bans = jsonArrayToList(vJson.optJSONArray("bans"))
-                    val allies = jsonArrayToList(vJson.optJSONArray("allies"))
-                    val enemies = jsonArrayToList(vJson.optJSONArray("enemies"))
-
-                    val localRes = LocalLlmEngine.analyzeDraftLocal(
-                        context = applicationContext,
-                        role = role,
-                        bans = bans,
-                        allies = allies,
-                        enemies = enemies,
-                        otp = otpChampions,
-                        myPick = myPick,
-                        draftPhase = draftPhase,
-                        mySlot = mySlot,
-                        exclude = excl,
-                        lang = currentLang,
-                        onCompactDisplayReady = { compact ->
-                            if (reqId == analysisRequestSeq.get()) {
-                                updateStreamingResultOnUI(compact)
-                            }
-                        }
-                    )
-                    if (reqId != analysisRequestSeq.get()) return@thread
-                    android.util.Log.i(
-                        "CaptureService",
-                        "HÍBRIDO LOCAL (llm=${localRes.latencyMs.toInt()}ms, mode=${localRes.engineMode}, slot=$mySlot)"
-                    )
-                    lastVoiceScriptText = localRes.voiceScript
-                    lastWaveNetAudioBase64 = null
-                    lastDraftContext = localRes.draftContext
-                    extractChampionsFromRec(localRes.compactDisplayText)
-                    hasCapturedInCurrentMatch = true
-                    showResultOnUI(localRes.compactDisplayText, autoSpeak = true, expectedReqId = reqId)
-                } else if (code == 401) {
-                    showResultOnUI(overlayTr("err_401"), autoSpeak = false, expectedReqId = reqId)
-                    sendResultToActivity("error", 401, overlayTr("err_401"))
-                } else {
-                    val errBody = try {
-                        conn.errorStream?.bufferedReader()?.use { it.readText() }?.trim() ?: ""
-                    } catch (_: Exception) {
-                        ""
-                    }
-                    android.util.Log.e("CaptureService", "extract-vision HTTP $code: $errBody")
-                    val shortErr = if (errBody.isNotEmpty()) ": ${errBody.take(120)}" else ""
-                    showResultOnUI("Error visión ($code)$shortErr", autoSpeak = false, expectedReqId = reqId)
-                }
-            } catch (e: Exception) {
-                showResultOnUI("Error modo local: ${e.message ?: e.javaClass.simpleName}", autoSpeak = false, expectedReqId = reqId)
-            } finally {
-                conn?.disconnect()
-            }
-            } finally {
                 if (reqId == analysisRequestSeq.get()) {
                     isAnalyzingDraft = false
                 }

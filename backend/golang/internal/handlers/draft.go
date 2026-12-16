@@ -557,14 +557,16 @@ type ExtractVisionRequest struct {
 }
 
 type ExtractVisionResponse struct {
-	Role       string   `json:"role"`
-	DraftPhase string   `json:"draft_phase"`
-	MySlot     int      `json:"my_slot"`
-	MyPick     string   `json:"my_pick"`
-	Bans       []string `json:"bans"`
-	Allies     []string `json:"allies"`
-	Enemies    []string `json:"enemies"`
-	TokensUsed int32    `json:"tokens_used"`
+	ScreenType  string            `json:"screen_type"`
+	Role        string            `json:"role"`
+	DraftPhase  string            `json:"draft_phase"`
+	MySlot      int               `json:"my_slot"`
+	MyPick      string            `json:"my_pick"`
+	Bans        []string          `json:"bans"`
+	Allies      []string          `json:"allies"`
+	Enemies     []string          `json:"enemies"`
+	EnemyByRole map[string]string `json:"enemy_by_role,omitempty"`
+	TokensUsed  int32             `json:"tokens_used"`
 }
 
 // ExtractDraftVision (Fase 2 - IA Local Híbrida):
@@ -600,14 +602,16 @@ func ExtractDraftVision(w http.ResponseWriter, r *http.Request) {
 	recordDraftApiUsage(user, tokens)
 
 	resp := ExtractVisionResponse{
-		Role:       state.Role,
-		DraftPhase: state.DraftPhase,
-		MySlot:     state.MySlot,
-		MyPick:     state.MyPick,
-		Bans:       state.Bans,
-		Allies:     state.Allies,
-		Enemies:    state.Enemies,
-		TokensUsed: tokens,
+		ScreenType:  state.ScreenType,
+		Role:        state.Role,
+		DraftPhase:  state.DraftPhase,
+		MySlot:      state.MySlot,
+		MyPick:      state.MyPick,
+		Bans:        state.Bans,
+		Allies:      state.Allies,
+		Enemies:     state.Enemies,
+		EnemyByRole: state.EnemyByRole,
+		TokensUsed:  tokens,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
