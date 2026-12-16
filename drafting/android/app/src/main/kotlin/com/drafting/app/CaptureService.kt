@@ -122,6 +122,17 @@ class CaptureService : Service() {
     @Volatile
     private var isAnalyzingDraft = false
 
+    // Vigilante silencioso (Opción 2): tras mostrar los badges S+..D, detecta automáticamente
+    // en segundo plano qué campeón toca el usuario en su slot dorado para abrir su build local ($0 Cloud).
+    private val autoPickWatchSeq = AtomicLong(0L)
+    @Volatile
+    private var isAutoPickWatching = false
+
+    private fun stopAutoPickWatcher() {
+        autoPickWatchSeq.incrementAndGet()
+        isAutoPickWatching = false
+    }
+
     // Variables de Narrador Táctico (TTS local + WaveNet MediaPlayer para Aureon 1.0)
     private var tts: TextToSpeech? = null
     private var isTtsInitialized = false
@@ -1487,6 +1498,7 @@ class CaptureService : Service() {
 
     private fun captureScreenAndSend(queryType: String, retryCount: Int = 0, panelCleared: Boolean = false) {
         try {
+            stopAutoPickWatcher()
             // Ocultar overlay/panel + vaciar frame viejo del buffer y esperar 130ms para capturar
             // un frame 100% limpio y actualizado de Wild Rift (sin nuestro panel encima).
             if (!panelCleared) {
@@ -1918,6 +1930,15 @@ class CaptureService : Service() {
                         tierGridOverlay = TierGridOverlayController(this@CaptureService, windowManager)
                     }
                     tierGridOverlay?.showBadges(placements)
+                    // Opción 2: activar vigilante silencioso local ($0 Cloud) para abrir
+                    // automáticamente la mini-pantalla de Runas + Build + por qué es Tier S+..D
+                    // en cuanto el usuario toque un campeón en Wild Rift.
+                    startAutoPickWatcher(
+                        baseVision = vision,
+                        tierMap = tierMap,
+                        unavailable = unavailable,
+                        baseReqId = reqId
+                    )
                 } else {
                     tierGridOverlay?.clear()
                     showToast("No se detectó la grilla de campeones en pantalla.")
@@ -1930,6 +1951,159 @@ class CaptureService : Service() {
                     if (!capturedBitmap.isRecycled) capturedBitmap.recycle()
                 } catch (_: Exception) {}
                 isAnalyzingDraft = false
+            }
+        }
+    }
+
+    /**
+     * Captura un frame limpio actual de MediaProjection sin ocultar overlays (para el vigilante silencioso).
+     */
+    private fun acquireCleanSnapshotBitmap(): Bitmap? {
+        val image = try {
+            imageReader?.acquireLatestImage()
+        } catch (_: Exception) {
+            null
+        } ?: return null
+
+        return try {
+            val planes = image.planes
+            if (planes.isEmpty()) {
+                null
+            } else {
+                val buffer = planes[0].buffer
+                val pixelStride = planes[0].pixelStride
+                val rowStride = planes[0].rowStride
+                val imgWidth = image.width
+                val imgHeight = image.height
+                val rowPadding = rowStride - pixelStride * imgWidth
+                val rawBmp = Bitmap.createBitmap(
+                    imgWidth + rowPadding / pixelStride,
+                    imgHeight,
+                    Bitmap.Config.ARGB_8888
+                )
+                rawBmp.copyPixelsFromBuffer(buffer)
+                val cropped = Bitmap.createBitmap(rawBmp, 0, 0, imgWidth, imgHeight)
+                rawBmp.recycle()
+                trimLetterboxBars(cropped).also {
+                    if (it !== cropped) cropped.recycle()
+                }
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try {
+                image.close()
+            } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Vigilante silencioso (Opción 2 — 100% local, $0 Cloud):
+     * Mientras los badges S+..D están visibles en pantalla, revisa únicamente la franja del slot
+     * dorado del usuario cada ~700 ms (máx. 24 s). Apenas detecta qué campeón tocó/seleccionó el
+     * jugador en Wild Rift, oculta los badges y abre automáticamente la mini-ventana con:
+     *   - Por qué es recomendado como Tier S+/S/A+...
+     *   - Runas + Objetos Core + 4 Situacionales (calculado en local en < 15 ms).
+     */
+    private fun startAutoPickWatcher(
+        baseVision: LocalDraftVisionEngine.LocalVisionResult,
+        tierMap: Map<String, String>,
+        unavailable: Set<String>,
+        baseReqId: Long
+    ) {
+        val watchId = autoPickWatchSeq.incrementAndGet()
+        isAutoPickWatching = true
+
+        thread(name = "AutoPickWatcher", isDaemon = true) {
+            try {
+                // Esperar 850ms inicial para dar tiempo a que el usuario lea los badges y toque un campeón
+                Thread.sleep(850L)
+
+                val maxPolls = 34 // ~24 segundos máximo
+                for (poll in 0 until maxPolls) {
+                    if (watchId != autoPickWatchSeq.get() || baseReqId != analysisRequestSeq.get()) {
+                        return@thread
+                    }
+                    if (isAnalyzingDraft) {
+                        Thread.sleep(400L)
+                        continue
+                    }
+                    if (tierGridOverlay?.isVisible() != true) {
+                        return@thread
+                    }
+
+                    val snap = acquireCleanSnapshotBitmap()
+                    if (snap != null) {
+                        val detectedChamp = try {
+                            LocalDraftVisionEngine.detectMySlotChampionFast(
+                                context = applicationContext,
+                                bitmap = snap,
+                                knownSlot = baseVision.mySlot
+                            )
+                        } finally {
+                            try {
+                                if (!snap.isRecycled) snap.recycle()
+                            } catch (_: Exception) {}
+                        }
+
+                        if (!detectedChamp.isNullOrBlank() && detectedChamp !in unavailable) {
+                            if (watchId != autoPickWatchSeq.get() || baseReqId != analysisRequestSeq.get()) {
+                                return@thread
+                            }
+                            isAutoPickWatching = false
+                            tierGridOverlay?.clear()
+
+                            val tier = tierMap[detectedChamp] ?: "A"
+                            val updatedVision = baseVision.copy(
+                                myPick = detectedChamp,
+                                draftPhase = "full_locked"
+                            )
+                            lastVisionResult = updatedVision
+
+                            val loadout = DraftMathEngine.buildVisualLoadout(
+                                context = applicationContext,
+                                myPick = detectedChamp,
+                                role = updatedVision.role,
+                                allies = updatedVision.allies,
+                                enemies = updatedVision.enemies,
+                                bans = updatedVision.bans,
+                                enemyByRole = updatedVision.enemyByRole
+                            )
+
+                            val tierIntro = when (tier.uppercase()) {
+                                "S+" -> "★ TIER S+ EN ESTA PARTIDA: Máxima sinergia y counter directo contra la composición rival."
+                                "S" -> "★ TIER S EN ESTA PARTIDA: Pick muy sólido y favorable frente a los enemigos detectados."
+                                "A+" -> "★ TIER A+ EN ESTA PARTIDA: Muy buena opción equilibrada para tu equipo."
+                                "A" -> "★ TIER A EN ESTA PARTIDA: Pick viable y estable en este emparejamiento."
+                                else -> "★ TIER $tier EN ESTA PARTIDA: Juega con cautela ante las amenazas rivales."
+                            }
+                            val combinedGuide = "$tierIntro\n\n${loadout.offlineGuide}"
+
+                            currentVisualLoadout = loadout
+                            currentStrategyText = combinedGuide
+                            isStrategyLoading = false
+                            lastRecommendationText = combinedGuide
+                            lastVoiceScriptText = combinedGuide
+
+                            android.util.Log.i(
+                                "CaptureService",
+                                "AutoPickWatcher detectó '$detectedChamp' (Tier $tier) en poll #$poll -> abriendo mini-build local ($0 Cloud)"
+                            )
+                            renderVisualBuildOnUI(baseReqId)
+                            return@thread
+                        }
+                    }
+
+                    Thread.sleep(700L)
+                }
+            } catch (_: InterruptedException) {
+                // Cancelado limpiamente
+            } catch (e: Exception) {
+                android.util.Log.w("CaptureService", "AutoPickWatcher error: ${e.message}")
+            } finally {
+                if (watchId == autoPickWatchSeq.get()) {
+                    isAutoPickWatching = false
+                }
             }
         }
     }
@@ -3709,6 +3883,7 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopAutoPickWatcher()
         VoiceSignalClient.onDraftPingReceived = null
         VoiceSignalClient.onPeerSyncedForCard = null
         VoiceSignalClient.onPairConnected = null

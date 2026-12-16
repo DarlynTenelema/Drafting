@@ -584,6 +584,93 @@ object LocalDraftVisionEngine {
         }
     }
 
+    /**
+     * Detector ultrarrápido (< 25 ms, 100% local, $0 Cloud) del campeón que el usuario
+     * acaba de tocar/preseleccionar o fijar en su propio slot dorado (columna izquierda).
+     *
+     * Recorta únicamente la franja del slot del usuario (evitando leer el resto de la pantalla),
+     * ignora nombres de rol ("CALLE DEL BARÓN", "APOYO", etc.) y el nickname inferior
+     * ("Sett Zed y Zeri"), devolviendo el nombre normalizado del campeón o null si aún no eligió.
+     */
+    fun detectMySlotChampionFast(
+        context: Context,
+        bitmap: Bitmap,
+        knownSlot: Int = 0
+    ): String? {
+        if (bitmap.height > bitmap.width || bitmap.width < 320 || bitmap.height < 160) return null
+        var workingBitmap: Bitmap = bitmap
+        var ownsWorkingBitmap = false
+        var slotCrop: Bitmap? = null
+        return try {
+            DraftMathEngine.ensureLoaded(context)
+            val (orientedBitmap, wasRotated) = ensureNormalDraftOrientation(bitmap)
+            workingBitmap = orientedBitmap
+            ownsWorkingBitmap = wasRotated && orientedBitmap !== bitmap
+
+            val targetSlot = if (knownSlot in 1..5) knownSlot else detectGoldSlot(workingBitmap)
+            if (targetSlot !in 1..5) return null
+
+            val w = workingBitmap.width
+            val h = workingBitmap.height
+            val topY = h * 0.11f
+            val bottomY = h * 0.85f
+            val slotH = (bottomY - topY) / 5f
+
+            val cropX0 = (w * 0.08f).toInt().coerceIn(0, w - 2)
+            val cropX1 = (w * 0.30f).toInt().coerceIn(cropX0 + 1, w)
+            val cropY0 = (topY + (targetSlot - 1) * slotH).toInt().coerceIn(0, h - 2)
+            val cropY1 = (topY + targetSlot * slotH).toInt().coerceIn(cropY0 + 1, h)
+            val cropW = (cropX1 - cropX0).coerceAtLeast(1)
+            val cropH = (cropY1 - cropY0).coerceAtLeast(1)
+
+            slotCrop = Bitmap.createBitmap(workingBitmap, cropX0, cropY0, cropW, cropH)
+            val inputImage = InputImage.fromBitmap(slotCrop, 0)
+            val visionText = Tasks.await(recognizer.process(inputImage), 1200, TimeUnit.MILLISECONDS)
+
+            val lines = mutableListOf<Pair<Float, String>>()
+            for (block in visionText.textBlocks) {
+                for (line in block.lines) {
+                    val box = line.boundingBox ?: continue
+                    val raw = line.text.trim()
+                    if (raw.isNotEmpty()) {
+                        lines.add(box.exactCenterY() to raw)
+                    }
+                }
+            }
+            if (lines.isEmpty()) return null
+            lines.sortBy { it.first }
+
+            // Si alguna línea muestra un rol asignado (ej. CALLE DEL BARÓN), aún no ha tocado ningún campeón
+            for ((_, raw) in lines) {
+                if (matchRoleFromLine(normalizeToken(raw)) != null) {
+                    return null
+                }
+            }
+
+            // Solo evaluar la línea superior (mitad alta del slot) para jamás confundir el nickname inferior
+            val (topCy, topRaw) = lines.first()
+            if (topCy <= cropH * 0.56f) {
+                matchChampionFromLine(topRaw)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "detectMySlotChampionFast fallo: ${e.message}")
+            null
+        } finally {
+            if (slotCrop != null && !slotCrop.isRecycled) {
+                try {
+                    slotCrop.recycle()
+                } catch (_: Exception) {}
+            }
+            if (ownsWorkingBitmap && !workingBitmap.isRecycled) {
+                try {
+                    workingBitmap.recycle()
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
     fun extractFromBitmap(
         context: Context,
         bitmap: Bitmap,
