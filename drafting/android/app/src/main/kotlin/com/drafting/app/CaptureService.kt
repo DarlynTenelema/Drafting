@@ -1584,14 +1584,19 @@ class CaptureService : Service() {
                 croppedBitmap
             }
 
+            if (queryType == "tier_list") {
+                // Botón 1 (Recomendación de qué pickear / badges S+..D): 100% local ($0 costo Cloud)
+                runTierListOverlayFlow(finalBitmap)
+                return
+            }
+
             val stream = ByteArrayOutputStream()
             finalBitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)
             val byteArray = stream.toByteArray()
             val base64Image = Base64.encodeToString(byteArray, Base64.NO_WRAP)
 
-            if (queryType == "tier_list") {
-                runTierListOverlayFlow(finalBitmap, base64Image)
-            } else if (queryType == "build_strategist") {
+            if (queryType == "build_strategist") {
+                // Botón 2 (Runas, Objetos Core, Situacionales y Estrategia): Visión Híbrida Cloud (Gemini 2.5 Flash)
                 runBuildStrategistFlow(finalBitmap, base64Image)
             } else if (getCurrentModelTier() == "local") {
                 sendToBackend(base64Image, queryType, capturedBitmap = finalBitmap)
@@ -1843,11 +1848,11 @@ class CaptureService : Service() {
     }
 
     /**
-     * Botón 1: Lee el contexto del juego mediante Visión Híbrida (Gemini 2.5 Flash para
-     * aliados/enemigos/bans/rol/jugador dorado) + localiza los cuadros de la grilla 5x4
-     * para pintar el badge PNG transparente (S+, S, A+, A, B, C, D) sobre la pantalla.
+     * Botón 1 (Primera imagen — recomendar qué pickear):
+     * 100% Visión Local offline ($0 costo Cloud). Lee el contexto del draft + los campeones
+     * visibles en la grilla 5x4 de Wild Rift y pinta los badges PNG (S+, S, A+, A, B, C, D).
      */
-    private fun runTierListOverlayFlow(capturedBitmap: Bitmap, base64Image: String) {
+    private fun runTierListOverlayFlow(capturedBitmap: Bitmap) {
         val reqId = analysisRequestSeq.incrementAndGet()
         isAnalyzingDraft = true
         thread(name = "TierGridFlow") {
@@ -1855,30 +1860,12 @@ class CaptureService : Service() {
                 if (gameMode == "wild_rift") {
                     triggerVoiceDraftSyncInBackground(capturedBitmap)
                 }
-                val cloudVision = try {
-                    fetchCloudDraftVision(base64Image, mainRole, lockedMatchRole)
-                } catch (_: CloudVisionUnauthorizedException) {
-                    tierGridOverlay?.clear()
-                    showToast(overlayTr("err_401"))
-                    sendResultToActivity("error", 401, overlayTr("err_401"))
-                    return@thread
-                }
-
-                val vision = if (cloudVision != null) {
-                    val gridBoxes = if (cloudVision.screenType != LocalDraftVisionEngine.DraftScreenType.PRE_SELECT) {
-                        LocalDraftVisionEngine.extractGridChampionsOnly(applicationContext, capturedBitmap)
-                    } else {
-                        emptyList()
-                    }
-                    cloudVision.copy(gridChampions = gridBoxes)
-                } else {
-                    LocalDraftVisionEngine.extractFromBitmap(
-                        context = applicationContext,
-                        bitmap = capturedBitmap,
-                        fallbackRole = mainRole,
-                        rememberedRole = lockedMatchRole
-                    )
-                }
+                val vision = LocalDraftVisionEngine.extractFromBitmap(
+                    context = applicationContext,
+                    bitmap = capturedBitmap,
+                    fallbackRole = mainRole,
+                    rememberedRole = lockedMatchRole
+                )
                 if (vision.roleConfirmed) {
                     lockedMatchRole = vision.role
                 }
