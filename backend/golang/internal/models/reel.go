@@ -145,7 +145,7 @@ type ReelReport struct {
 // para impedir re-subidas con costo $0 de IA.
 type BannedContentHash struct {
 	ID           uuid.UUID  `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	FrameHash    string     `gorm:"type:varchar(64);not null;uniqueIndex" json:"frame_hash"`
+	FrameHash    string     `gorm:"type:varchar(64);not null;uniqueIndex:banned_content_hashes_frame_hash_key" json:"frame_hash"`
 	Reason       string     `gorm:"type:varchar(64);not null;default:'nsfw_gore'" json:"reason"`
 	SourceReelID *uuid.UUID `gorm:"type:uuid" json:"source_reel_id,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`

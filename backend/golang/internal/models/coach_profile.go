@@ -11,7 +11,7 @@ import (
 // y el control de gasto mensual en USD (tope de $1.50/mes).
 type CoachPlayerProfile struct {
 	ID                 uint      `gorm:"primaryKey" json:"id"`
-	UserID             uuid.UUID `gorm:"type:uuid;uniqueIndex;not null" json:"user_id"`
+	UserID             uuid.UUID `gorm:"type:uuid;uniqueIndex:coach_player_profiles_user_id_key;not null" json:"user_id"`
 	VisibleSummary     string    `gorm:"type:text" json:"visible_summary"`
 	LocalAiMemory      string    `gorm:"type:text" json:"local_ai_memory"`
 	SlotTimestampsJSON string    `gorm:"type:text" json:"slot_timestamps_json"`

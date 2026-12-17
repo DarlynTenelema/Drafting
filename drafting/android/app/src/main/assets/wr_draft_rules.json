@@ -1,0 +1,56 @@
+{
+  "version": "1.1",
+  "description": "Reglas deterministas anti-error para recomendaciones locales de objetos y runas en Wild Rift. Extensible vía OTA MCP.",
+  "never_against_ap": [
+    "Presagio de Randuin",
+    "Corazón helado",
+    "Botas blindadas"
+  ],
+  "never_against_ad": [
+    "Fuerza de la naturaleza",
+    "Rostro espiritual",
+    "Fauces de Malmortius",
+    "Velo de la banshee"
+  ],
+  "manaless_champions": [
+    "Aatrox", "Akali", "Ambessa", "Dr. Mundo", "Garen", "Gnar", "Katarina",
+    "Kennen", "Lee Sin", "Mordekaiser", "Renekton", "Rengar", "Riven",
+    "Rumble", "Sett", "Shen", "Shyvana", "Tryndamere", "Viego",
+    "Vladimir", "Yasuo", "Yone", "Zed"
+  ],
+  "mana_items": [
+    "Corazón helado",
+    "Eco de Luden",
+    "Vara de las edades",
+    "Bastón del arcángel",
+    "Antorcha de fuego negro",
+    "Malignidad",
+    "Manamune",
+    "Llegada del invierno"
+  ],
+  "unique_passive_groups": {
+    "lifeline": [
+      "Calibrador de Sterak",
+      "Fauces de Malmortius",
+      "Arcoescudo inmortal"
+    ],
+    "armor_pen_pct": [
+      "Recordatorio mortal",
+      "Recordatorio letal",
+      "Rencor de Serylda",
+      "Último suspiro"
+    ],
+    "spellblade": [
+      "Fuerza de la trinidad",
+      "Desgarrador divino",
+      "Guantelete de hielo",
+      "Perdición del liche",
+      "Segador de esencia"
+    ]
+  },
+  "crit_champions": [
+    "Yasuo", "Yone", "Tryndamere", "Jinx", "Caitlyn", "Tristana",
+    "Xayah", "Sivir", "Draven", "Jhin", "Lucian", "Ashe", "Twitch",
+    "Vayne", "Nilah", "Samira", "Zeri", "Graves", "Maestro Yi", "Yunara"
+  ]
+}

@@ -344,6 +344,8 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 	}
 	lang = gemini.NormalizeLanguage(lang)
 
+	mcpPatchContext := BuildCoachMiniRAG(req.Message, req.ScreenshotContext, profile.LocalAiMemory)
+
 	chatRes, err := gemini.CoachChatReply(
 		r.Context(),
 		req.Message,
@@ -351,6 +353,7 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 		profile.LocalAiMemory,
 		req.ScreenshotContext,
 		lang,
+		mcpPatchContext,
 	)
 	if err != nil {
 		log.Printf("CoachChat Error: %v", err)

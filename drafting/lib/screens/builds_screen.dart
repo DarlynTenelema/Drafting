@@ -142,7 +142,9 @@ class _BuildsScreenState extends State<BuildsScreen> {
                           ),
                         ),
                         Text(
-                          'Runas, objetos y sinergias de los 143 campeones',
+                          _loading
+                              ? 'Runas, objetos y sinergias de Wild Rift'
+                              : 'Runas, objetos y sinergias de los ${WrMathEngineService.instance.allChampions.length} campeones',
                           style: AppTypography.body(
                             fontSize: 12,
                             color: Colors.white60,

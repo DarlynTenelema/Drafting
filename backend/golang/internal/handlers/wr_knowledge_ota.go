@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -46,9 +47,24 @@ func (WrKnowledgeIconRow) TableName() string {
 	return "wr_knowledge_icons"
 }
 
+type otaChampionMiniEntry struct {
+	Name       string   `json:"-"`
+	Roles      []string `json:"roles"`
+	Runes      string   `json:"runes"`
+	Items      []string `json:"items"`
+	PowerCurve []int    `json:"power_curve"`
+}
+
+type otaVectorsParsed struct {
+	Version   string                          `json:"version"`
+	Champions map[string]otaChampionMiniEntry `json:"champions"`
+}
+
 var (
 	wrOtaMu         sync.RWMutex
 	wrOtaBundle     *WrKnowledgeBundleRow
+	wrOtaParsedSha  string
+	wrOtaParsed     *otaVectorsParsed
 	wrOtaSlugRe     = regexp.MustCompile(`^[a-z0-9_]{1,80}$`)
 	wrOtaCategories = map[string]bool{
 		"items":     true,
@@ -56,6 +72,86 @@ var (
 		"champions": true,
 	}
 )
+
+func powerCurveLabel(pc []int) string {
+	if len(pc) != 3 {
+		return ""
+	}
+	lvl := func(v int) string {
+		switch v {
+		case 3:
+			return "Fuerte"
+		case 1:
+			return "Débil"
+		default:
+			return "Medio"
+		}
+	}
+	return fmt.Sprintf("Early:%s/Mid:%s/Late:%s", lvl(pc[0]), lvl(pc[1]), lvl(pc[2]))
+}
+
+// BuildCoachMiniRAG extrae ÚNICAMENTE los datos oficiales del parche OTA vigente (publicado por MCP)
+// para los 1-4 campeones mencionados en la pregunta/captura del jugador (~120-180 tokens máx).
+func BuildCoachMiniRAG(userMessage, screenshotContext, playerMemory string) string {
+	bundle := loadActiveWrBundle()
+	if bundle == nil || strings.TrimSpace(bundle.VectorsJSON) == "" {
+		return ""
+	}
+
+	wrOtaMu.RLock()
+	parsed := wrOtaParsed
+	shaMatch := wrOtaParsedSha == bundle.Sha256
+	wrOtaMu.RUnlock()
+
+	if parsed == nil || !shaMatch {
+		var next otaVectorsParsed
+		if err := json.Unmarshal([]byte(bundle.VectorsJSON), &next); err != nil || len(next.Champions) == 0 {
+			return ""
+		}
+		wrOtaMu.Lock()
+		wrOtaParsed = &next
+		wrOtaParsedSha = bundle.Sha256
+		parsed = wrOtaParsed
+		wrOtaMu.Unlock()
+	}
+
+	haystack := strings.ToLower(userMessage + " " + screenshotContext)
+	if strings.TrimSpace(haystack) == "" {
+		return ""
+	}
+
+	var matched []string
+	for name, entry := range parsed.Champions {
+		lowerName := strings.ToLower(strings.TrimSpace(name))
+		if len(lowerName) < 3 {
+			continue
+		}
+		if strings.Contains(haystack, lowerName) {
+			line := fmt.Sprintf("- %s (%s): Runas=[%s] | Core=[%s]",
+				name,
+				strings.Join(entry.Roles, "/"),
+				entry.Runes,
+				strings.Join(entry.Items, ", "),
+			)
+			if pc := powerCurveLabel(entry.PowerCurve); pc != "" {
+				line += " | Curva=" + pc
+			}
+			matched = append(matched, line)
+			if len(matched) >= 4 {
+				break
+			}
+		}
+	}
+	if len(matched) == 0 {
+		return ""
+	}
+
+	ver := strings.TrimSpace(bundle.PatchVersion)
+	if ver == "" {
+		ver = parsed.Version
+	}
+	return fmt.Sprintf("[DATOS_OFICIALES_MCP_WILD_RIFT parche=%s]\n%s\nUsa estos datos exactos del parche vigente (no inventes builds ni runas de LoL PC).", ver, strings.Join(matched, "\n"))
+}
 
 func loadActiveWrBundle() *WrKnowledgeBundleRow {
 	wrOtaMu.RLock()

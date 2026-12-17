@@ -154,6 +154,7 @@ CHAMPION_ITEM_OVERRIDES = {
     "Ambessa": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
     "Pantheon": ["Filo fantasmal de Youmuu", "Eclipse", "Cuchilla negra"],
     "Lee Sin": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+    "Rek'Sai": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
     "Renekton": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
     "Jarvan IV": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
     "Xin Zhao": ["Eclipse", "Firmamento desgarrado", "Baile de la muerte"],
@@ -428,6 +429,27 @@ ROLE_BUILD_OVERRIDES: dict[str, dict[str, list[dict]]] = {
                 "label": "Asesino Letalidad",
                 "runes": "assassin_ad",
                 "items": ["Filo fantasmal de Youmuu", "Eclipse", "Filo de la noche"],
+            },
+        ],
+    },
+    "Rek'Sai": {
+        "Jungle": [
+            {
+                "label": "Jungla Bruiser (Precisión · Amarillo)",
+                "runes": "fighter_ad",
+                "items": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+            },
+            {
+                "label": "Jungla Explosiva (Dominación · Rojo)",
+                "runes": "assassin_ad",
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Filo de la noche"],
+            },
+        ],
+        "Baron": [
+            {
+                "label": "Top Bruiser (Valor · Verde)",
+                "runes": "fighter_ad_valor",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
             },
         ],
     },
@@ -779,6 +801,7 @@ ROLE_BUILD_OVERRIDES: dict[str, dict[str, list[dict]]] = {
 # Curva de poder por etapa [Temprano, Medio, Tardío]: 1 = Rojo (Débil), 2 = Amarillo (Medio), 3 = Verde (Fuerte)
 POWER_CURVE_OVERRIDES: dict[str, list[int]] = {
     "Lee Sin": [3, 2, 1],
+    "Rek'Sai": [3, 3, 1],
     "Pantheon": [3, 3, 1],
     "Renekton": [3, 3, 1],
     "Darius": [3, 3, 1],
@@ -1483,7 +1506,7 @@ def build_verified_sparse_tables(valid_champs: set[str]) -> tuple[dict[str, list
 
 MANALESS_CHAMPS = {
     "Aatrox", "Akali", "Ambessa", "Dr. Mundo", "Garen", "Gnar", "Katarina",
-    "Kennen", "Lee Sin", "Mordekaiser", "Renekton", "Rengar", "Riven",
+    "Kennen", "Lee Sin", "Mordekaiser", "Rek'Sai", "Renekton", "Rengar", "Riven",
     "Rumble", "Sett", "Shen", "Shyvana", "Tryndamere", "Viego",
     "Vladimir", "Yasuo", "Yone", "Zed",
 }

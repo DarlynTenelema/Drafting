@@ -92,18 +92,57 @@ def crop_to_webp_128(raw_bytes: bytes, bbox: list[int] | None = None) -> bytes:
     return out.getvalue()
 
 
-def analyze_patch_with_gemini(patch_note: dict, current_vectors: dict) -> dict:
-    """Llama a Gemini 2.5 Flash (Structured JSON) con el texto + lista de imágenes del parche oficial."""
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError(
-            "Falta GEMINI_API_KEY en tu entorno (.env). Nunca la guardes en el código fuente."
+def build_gemini_client():
+    """Inicializa el cliente de Gemini 2.5 Flash usando GEMINI_API_KEY o, por defecto,
+    el Service Account de Google Cloud (GOOGLE_PLAY_SERVICE_ACCOUNT_JSON -> Vertex AI),
+    igual que backend/golang/internal/gemini/client.go.
+    """
+    from google import genai
+
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if api_key:
+        return genai.Client(api_key=api_key)
+
+    sa_raw = (os.getenv("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON") or "").strip()
+    if sa_raw:
+        # Limpiar posibles comillas exteriores de .env
+        if (sa_raw.startswith("'") and sa_raw.endswith("'")) or (sa_raw.startswith('"') and sa_raw.endswith('"')):
+            sa_raw = sa_raw[1:-1]
+        # Si viene escapado con \" desde .env, desescapar
+        try:
+            sa_info = json.loads(sa_raw)
+        except json.JSONDecodeError:
+            sa_info = json.loads(sa_raw.replace('\\"', '"').replace("\\\\n", "\\n"))
+
+        project_id = str(sa_info.get("project_id") or "").strip()
+        if not project_id:
+            raise RuntimeError("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON no contiene project_id.")
+
+        from google.oauth2 import service_account
+
+        creds = service_account.Credentials.from_service_account_info(
+            sa_info,
+            scopes=["https://www.googleapis.com/auth/cloud-platform"],
+        )
+        location = os.getenv("VERTEX_LOCATION", "us-central1").strip() or "us-central1"
+        print(f"Usando Google Cloud Vertex AI (proyecto: {project_id}, región: {location})...")
+        return genai.Client(
+            vertexai=True,
+            project=project_id,
+            location=location,
+            credentials=creds,
         )
 
-    from google import genai
+    raise RuntimeError(
+        "Falta GEMINI_API_KEY o GOOGLE_PLAY_SERVICE_ACCOUNT_JSON en tu .env. Nunca guardes credenciales en el código."
+    )
+
+
+def analyze_patch_with_gemini(patch_note: dict, current_vectors: dict) -> dict:
+    """Llama a Gemini 2.5 Flash (Structured JSON) con el texto + lista de imágenes del parche oficial."""
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = build_gemini_client()
     known_champs = sorted(current_vectors.get("champions", {}).keys())
 
     prompt = f"""
@@ -142,6 +181,17 @@ Devuelve JSON con esta estructura exacta:
       "bbox": null
     }}
   ],
+  "new_champions": [
+    {{
+      "name": "Nombre del campeón nuevo",
+      "roles": ["Jungle"],
+      "vec": [3,0,0,2,2,1,2,2,1,2,0,3,1,1,0,0],
+      "power_curve": [3, 2, 1],
+      "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+      "items": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+      "image_url": "URL exacta de la lista IMAGES"
+    }}
+  ],
   "champion_updates": [
     {{
       "name": "Nombre exacto del campeón",
@@ -177,10 +227,48 @@ def apply_and_validate_updates(current_vectors: dict, ai_delta: dict) -> tuple[d
         updated["version"] = f"{patch_ver}-ota"
 
     champs = updated["champions"]
+    champ_lookup = {norm(k): k for k in champs}
+    lanes = updated.setdefault("lanes", {})
+
+    # Procesar campeones nuevos propuestos por el parche oficial
+    for new_c in ai_delta.get("new_champions", []) or []:
+        cname = str(new_c.get("name") or "").strip()
+        if not cname or norm(cname) in champ_lookup:
+            continue
+        roles = [r for r in (new_c.get("roles") or []) if r in ("Baron", "Jungle", "Mid", "Dragon", "Support")]
+        vec = new_c.get("vec")
+        pc = new_c.get("power_curve")
+        runes = str(new_c.get("runes") or "").strip()
+        items = [str(x).strip() for x in (new_c.get("items") or []) if str(x).strip()]
+        if not roles or not isinstance(vec, list) or len(vec) != 16 or not runes or len(items) < 3:
+            logs.append(f"[OMITIDO NUEVO] '{cname}' incompleto; revisar manualmente.")
+            continue
+        clean_pc = pc if (isinstance(pc, list) and len(pc) == 3 and all(v in (1, 2, 3) for v in pc)) else [2, 2, 2]
+        champs[cname] = {
+            "roles": roles,
+            "vec": [max(0, min(3, int(v))) for v in vec],
+            "tags": [],
+            "runes": runes,
+            "items": items[:3],
+            "power_curve": clean_pc,
+            "role_builds": {
+                r: [{"label": "Estándar", "runes": runes, "items": items[:3]}] for r in roles
+            },
+        }
+        for r in roles:
+            lane_list = lanes.setdefault(r, [])
+            if cname not in lane_list:
+                lane_list.append(cname)
+                lane_list.sort()
+        champ_lookup[norm(cname)] = cname
+        updated["total_champions"] = len(champs)
+        logs.append(f"[NUEVO CAMPEÓN AGREGADO] {cname} ({', '.join(roles)})")
+
     for upd in ai_delta.get("champion_updates", []) or []:
-        name = str(upd.get("name") or "").strip()
-        if name not in champs:
-            logs.append(f"[OMITIDO] Campeón '{name}' no está en catálogo base (agregar manualmente o revisar).")
+        raw_name = str(upd.get("name") or "").strip()
+        name = champ_lookup.get(norm(raw_name))
+        if not name:
+            logs.append(f"[NUEVO / NO EN CATÁLOGO] '{raw_name}' no está todavía en los {len(champs)} campeones base (revisar para agregar).")
             continue
 
         c = champs[name]
@@ -288,6 +376,7 @@ def main() -> None:
     try:
         from dotenv import load_dotenv
         load_dotenv(ROOT / ".env")
+        load_dotenv(ROOT / "backend" / "golang" / ".env")
     except Exception:
         pass
 

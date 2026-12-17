@@ -114,8 +114,11 @@ class CaptureService : Service() {
     private var lockedMatchRole: String? = null
     private var lastVisionResult: LocalDraftVisionEngine.LocalVisionResult? = null
     private var currentVisualLoadout: DraftMathEngine.VisualLoadoutResult? = null
+    private var lastBuildStateKey: String? = null
     private var currentStrategyText: String? = null
     private var isStrategyLoading: Boolean = false
+    private var lastCaptureTimestampMs: Long = 0L
+    private val matchMemoryTtlMs: Long = 12L * 60L * 1000L
 
     // Control de concurrencia para evitar múltiples análisis simultáneos y reinicios de voz
     private val analysisRequestSeq = AtomicLong(0L)
@@ -651,6 +654,12 @@ class CaptureService : Service() {
         seenChampionsInDraft.clear()
         hasCapturedInCurrentMatch = false
         lockedMatchRole = null
+        lastVisionResult = null
+        currentVisualLoadout = null
+        lastBuildStateKey = null
+        currentStrategyText = null
+        isStrategyLoading = false
+        lastCaptureTimestampMs = 0L
 
         if (::floatingView.isInitialized) {
             floatingView.findViewById<ImageButton>(R.id.btnCaptureGeneral)?.visibility = View.VISIBLE
@@ -1602,15 +1611,18 @@ class CaptureService : Service() {
                 return
             }
 
+            if (queryType == "build_strategist") {
+                // Botón 2 (Runas, Objetos Core, Situacionales y Estrategia): 100% Visión y Motor Local ($0 costo Cloud)
+                runBuildStrategistFlow(finalBitmap)
+                return
+            }
+
             val stream = ByteArrayOutputStream()
             finalBitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)
             val byteArray = stream.toByteArray()
             val base64Image = Base64.encodeToString(byteArray, Base64.NO_WRAP)
 
-            if (queryType == "build_strategist") {
-                // Botón 2 (Runas, Objetos Core, Situacionales y Estrategia): Visión Híbrida Cloud (Gemini 2.5 Flash)
-                runBuildStrategistFlow(finalBitmap, base64Image)
-            } else if (getCurrentModelTier() == "local") {
+            if (getCurrentModelTier() == "local") {
                 sendToBackend(base64Image, queryType, capturedBitmap = finalBitmap)
             } else {
                 finalBitmap.recycle()
@@ -1864,20 +1876,62 @@ class CaptureService : Service() {
      * 100% Visión Local offline ($0 costo Cloud). Lee el contexto del draft + los campeones
      * visibles en la grilla 5x4 de Wild Rift y pinta los badges PNG (S+, S, A+, A, B, C, D).
      */
+    /**
+     * Reinicio automático inteligente de memoria entre partidas para evitar alucinaciones:
+     * - Si pasaron > 12 minutos desde la última captura,
+     * - Si aparece la pantalla PRE_SELECT de una partida nueva,
+     * - Si en la nueva captura aparecen >= 3 campeones distintos a los de la partida previa.
+     */
+    private fun maybeResetMatchMemoryForNewVision(vision: LocalDraftVisionEngine.LocalVisionResult) {
+        val now = System.currentTimeMillis()
+        val prev = lastVisionResult
+        val expired = lastCaptureTimestampMs > 0L && (now - lastCaptureTimestampMs) > matchMemoryTtlMs
+        val isPreSelect = vision.screenType == LocalDraftVisionEngine.DraftScreenType.PRE_SELECT
+
+        var changedChamps = 0
+        if (prev != null) {
+            val prevSet = HashSet<String>().apply {
+                if (prev.myPick.isNotBlank()) add(prev.myPick.lowercase())
+                prev.allies.forEach { add(it.lowercase()) }
+                prev.enemies.forEach { add(it.lowercase()) }
+            }
+            if (prevSet.size >= 3) {
+                val newSet = HashSet<String>().apply {
+                    if (vision.myPick.isNotBlank()) add(vision.myPick.lowercase())
+                    vision.allies.forEach { add(it.lowercase()) }
+                    vision.enemies.forEach { add(it.lowercase()) }
+                }
+                for (c in newSet) {
+                    if (!prevSet.contains(c)) changedChamps++
+                }
+            }
+        }
+
+        if (expired || isPreSelect || changedChamps >= 3) {
+            lastVisionResult = null
+            currentVisualLoadout = null
+            lastBuildStateKey = null
+            currentStrategyText = null
+            lockedMatchRole = null
+            hasCapturedInCurrentMatch = false
+            seenChampionsInDraft.clear()
+        }
+        lastCaptureTimestampMs = now
+    }
+
     private fun runTierListOverlayFlow(capturedBitmap: Bitmap) {
         val reqId = analysisRequestSeq.incrementAndGet()
         isAnalyzingDraft = true
         thread(name = "TierGridFlow") {
             try {
-                if (gameMode == "wild_rift") {
-                    triggerVoiceDraftSyncInBackground(capturedBitmap)
-                }
+                // Voice Sync OCR solo se dispara bajo demanda desde el botón de voz (no en cada captura de draft).
                 val vision = LocalDraftVisionEngine.extractFromBitmap(
                     context = applicationContext,
                     bitmap = capturedBitmap,
                     fallbackRole = mainRole,
                     rememberedRole = lockedMatchRole
                 )
+                maybeResetMatchMemoryForNewVision(vision)
                 if (vision.roleConfirmed) {
                     lockedMatchRole = vision.role
                 }
@@ -2114,32 +2168,26 @@ class CaptureService : Service() {
      * muestra AL INSTANTE las imágenes de Runas + Objetos Core + 4 Situacionales en el panel
      * flotante y carga la Estrategia en texto en paralelo mientras armas tus runas.
      */
-    private fun runBuildStrategistFlow(capturedBitmap: Bitmap, base64Image: String) {
+    private fun runBuildStrategistFlow(capturedBitmap: Bitmap) {
         val reqId = analysisRequestSeq.incrementAndGet()
         isAnalyzingDraft = true
         thread(name = "BuildStrategistFlow") {
             try {
-                val cloudVision = try {
-                    fetchCloudDraftVision(base64Image, mainRole, lockedMatchRole)
-                } catch (_: CloudVisionUnauthorizedException) {
-                    showResultOnUI(overlayTr("err_401"), autoSpeak = false, expectedReqId = reqId)
-                    sendResultToActivity("error", 401, overlayTr("err_401"))
-                    return@thread
-                }
-
-                val vision = cloudVision ?: LocalDraftVisionEngine.extractFromBitmap(
+                // 100% Visión Local ($0 costo Cloud, < 150 ms) con ML Kit OCR + reglas OTA del MCP
+                val vision = LocalDraftVisionEngine.extractFromBitmap(
                     context = applicationContext,
                     bitmap = capturedBitmap,
                     fallbackRole = mainRole,
                     rememberedRole = lockedMatchRole
                 )
+                maybeResetMatchMemoryForNewVision(vision)
                 if (vision.roleConfirmed) {
                     lockedMatchRole = vision.role
                 }
 
                 if (vision.screenType == LocalDraftVisionEngine.DraftScreenType.PRE_SELECT) {
                     showResultOnUI(
-                        "Aún no hay suficiente contexto de campeones enemigos o bloqueados.",
+                        "Aún no hay suficiente contexto de campeones en pantalla.",
                         autoSpeak = false,
                         expectedReqId = reqId
                     )
@@ -2147,7 +2195,17 @@ class CaptureService : Service() {
                 }
 
                 val prev = lastVisionResult
-                val mergedEnemies = if (vision.enemies.isNotEmpty()) vision.enemies else (prev?.enemies ?: emptyList())
+                val screenMode = when (vision.screenType) {
+                    LocalDraftVisionEngine.DraftScreenType.PREPARATION_PHASE -> "prep_allies"
+                    LocalDraftVisionEngine.DraftScreenType.LOADING_SCREEN -> "loading"
+                    else -> "draft"
+                }
+
+                // En Fase de Preparación NO forzamos enemigos; nos centramos en los 5 aliados leídos en texto limpio.
+                val mergedEnemies = when (screenMode) {
+                    "prep_allies" -> emptyList()
+                    else -> if (vision.enemies.isNotEmpty()) vision.enemies else (prev?.enemies ?: emptyList())
+                }
                 val mergedAllies = if (vision.allies.isNotEmpty()) vision.allies else (prev?.allies ?: emptyList())
                 val mergedBans = if (vision.bans.isNotEmpty()) vision.bans else (prev?.bans ?: emptyList())
                 val mergedRole = if (vision.roleConfirmed) vision.role else (prev?.role ?: vision.role)
@@ -2160,18 +2218,25 @@ class CaptureService : Service() {
                 lastVisionResult = mergedVision
                 hasCapturedInCurrentMatch = true
 
+                // Honestidad: si no pudimos identificar qué campeón eligió el jugador, no inventamos uno.
                 val resolvedPick = mergedVision.myPick.ifBlank {
-                    prev?.myPick?.takeIf { it.isNotBlank() }
-                        ?: DraftMathEngine.computeTierMap(
-                            context = applicationContext,
-                            role = mergedRole,
-                            bans = mergedBans,
-                            allies = mergedAllies,
-                            enemies = mergedEnemies,
-                            otp = otpChampions,
-                            lang = getCurrentLang()
-                        ).keys.firstOrNull()
-                        ?: "Orianna"
+                    prev?.myPick?.takeIf { it.isNotBlank() } ?: ""
+                }
+                if (resolvedPick.isBlank()) {
+                    showResultOnUI(
+                        "No he podido identificar con seguridad qué campeón estás usando en esta pantalla. Vuelve a intentar cuando tu campeón aparezca visible.",
+                        autoSpeak = false,
+                        expectedReqId = reqId
+                    )
+                    return@thread
+                }
+
+                // Caché anti-duplicados por firma de estado: si la captura no cambió, devolver en 0 ms
+                val stateKey = "$screenMode|$resolvedPick|$mergedRole|${mergedAllies.sorted()}|${mergedEnemies.sorted()}"
+                if (stateKey == lastBuildStateKey && currentVisualLoadout != null) {
+                    isStrategyLoading = false
+                    renderVisualBuildOnUI(reqId)
+                    return@thread
                 }
 
                 val loadout = DraftMathEngine.buildVisualLoadout(
@@ -2181,20 +2246,20 @@ class CaptureService : Service() {
                     allies = mergedAllies,
                     enemies = mergedEnemies,
                     bans = mergedBans,
-                    enemyByRole = mergedVision.enemyByRole
+                    enemyByRole = mergedVision.enemyByRole,
+                    screenMode = screenMode,
+                    unidentifiedNotes = vision.unidentifiedNotes
                 )
 
+                lastBuildStateKey = stateKey
                 currentVisualLoadout = loadout
-                currentStrategyText = null
-                isStrategyLoading = true
+                currentStrategyText = loadout.offlineGuide
+                isStrategyLoading = false
                 lastRecommendationText = loadout.offlineGuide
                 lastVoiceScriptText = loadout.offlineGuide
 
-                // 1. Mostrar inmediatamente las imágenes de Runas + Objetos Core + Situacionales
+                // Renderizado 100% instantáneo y local ($0 costo Cloud)
                 renderVisualBuildOnUI(reqId)
-
-                // 2. En paralelo, generar el texto de Estrategia mientras el jugador arma sus runas
-                fetchStrategyGuideAsync(loadout, reqId)
             } catch (e: Exception) {
                 showResultOnUI("Error generando build y estrategia: ${e.message}", autoSpeak = false, expectedReqId = reqId)
             } finally {
@@ -2315,10 +2380,6 @@ class CaptureService : Service() {
             try {
                 val currentLang = getCurrentLang()
                 val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
-                if (capturedBitmap != null && !capturedBitmap.isRecycled && gameMode == "wild_rift") {
-                    triggerVoiceDraftSyncInBackground(capturedBitmap)
-                }
 
                 // Paso 1: Visión Cloud Híbrida (Gemini 2.5 Flash) primero para máxima precisión
                 val cloudVision = try {

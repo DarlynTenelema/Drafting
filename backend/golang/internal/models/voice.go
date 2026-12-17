@@ -26,7 +26,7 @@ const (
 // VoiceRoom representa una sala efímera de chat de voz (2 a 5 jugadores de Wild Rift).
 type VoiceRoom struct {
 	ID              uuid.UUID  `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	LiveKitRoomName string     `gorm:"column:livekit_room_name;type:varchar(96);uniqueIndex;not null" json:"livekit_room_name"`
+	LiveKitRoomName string     `gorm:"column:livekit_room_name;type:varchar(96);uniqueIndex:voice_rooms_livekit_room_name_key;not null" json:"livekit_room_name"`
 	HostUserID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"host_user_id"`
 	Status          string     `gorm:"type:varchar(24);not null;default:'pending';index" json:"status"`
 	MaxParticipants int        `gorm:"not null;default:5" json:"max_participants"`
@@ -43,8 +43,8 @@ func (VoiceRoom) TableName() string {
 // VoiceRoomParticipant registra cada jugador invitado o conectado a una sala de voz.
 type VoiceRoomParticipant struct {
 	ID                  uuid.UUID  `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	RoomID              uuid.UUID  `gorm:"type:uuid;not null;index:idx_voice_participant_room_user,unique" json:"room_id"`
-	UserID              uuid.UUID  `gorm:"type:uuid;not null;index:idx_voice_participant_room_user,unique;index" json:"user_id"`
+	RoomID              uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:uq_voice_participant_room_user" json:"room_id"`
+	UserID              uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:uq_voice_participant_room_user;index" json:"user_id"`
 	Status              string     `gorm:"type:varchar(24);not null;default:'invited'" json:"status"`
 	JoinedAt            *time.Time `json:"joined_at,omitempty"`
 	LeftAt              *time.Time `json:"left_at,omitempty"`

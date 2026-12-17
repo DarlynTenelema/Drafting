@@ -45,7 +45,7 @@ func NormalizeModelTier(raw string) string {
 
 type User struct {
 	ID                     uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	GoogleID               *string        `gorm:"type:varchar(255);unique" json:"google_id,omitempty"`
+	GoogleID               *string        `gorm:"type:varchar(255);uniqueIndex:users_google_id_key" json:"google_id,omitempty"`
 	Email                  string         `gorm:"type:varchar(255);not null" json:"email"`
 	Username               string         `gorm:"type:varchar(255)" json:"username"`
 	ProfilePic             string         `gorm:"type:varchar(255)" json:"profile_pic"`

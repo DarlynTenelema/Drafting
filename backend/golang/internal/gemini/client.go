@@ -1441,7 +1441,7 @@ STRICT ACCURACY RULES:
 
 	thinkingBudget := int32(0)
 	temp := float32(0.0)
-	models := []string{"gemini-2.5-flash", "gemini-2.5-flash-lite"}
+	models := []string{"gemini-2.5-flash"}
 	var resp *genai.GenerateContentResponse
 	var lastErr error
 	var usedModel string
@@ -1688,7 +1688,7 @@ MID / LATE GAME:
 
 	contents := []*genai.Content{{Role: "user", Parts: []*genai.Part{{Text: prompt}}}}
 	thinkingBudget := int32(0)
-	modelsToTry := []string{"gemini-2.5-flash-lite", "gemini-2.5-flash"}
+	modelsToTry := []string{"gemini-2.5-flash"}
 	var resp *genai.GenerateContentResponse
 	var lastErr error
 	for _, m := range modelsToTry {
@@ -1890,6 +1890,7 @@ func CoachChatReply(
 	playerMemory string,
 	screenshotContext string,
 	lang string,
+	mcpPatchContext ...string,
 ) (CoachChatResult, error) {
 	if aiClient == nil {
 		return CoachChatResult{}, fmt.Errorf("el cliente de IA no ha sido inicializado")
@@ -1927,6 +1928,17 @@ func CoachChatReply(
 		sysBuilder.WriteString("\n[PERFIL_DEL_JUGADOR]\n")
 		sysBuilder.WriteString(mem)
 		sysBuilder.WriteString("\nUsa este perfil de forma natural cuando sea relevante para personalizar tus consejos.\n")
+	}
+
+	if len(mcpPatchContext) > 0 {
+		if rag := strings.TrimSpace(mcpPatchContext[0]); rag != "" {
+			if len(rag) > 1400 {
+				rag = rag[:1400]
+			}
+			sysBuilder.WriteString("\n")
+			sysBuilder.WriteString(rag)
+			sysBuilder.WriteString("\n")
+		}
 	}
 
 	// Mantener solo los últimos 6 turnos (3 intercambios) truncados para acotar el costo de input

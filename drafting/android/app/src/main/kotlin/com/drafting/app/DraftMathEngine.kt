@@ -131,13 +131,39 @@ object DraftMathEngine {
 
     @Volatile
     private var loaded = false
+    @Volatile
+    private var loadedOtaSha = ""
     private val lanes = mutableMapOf<String, List<String>>()
     private val champions = mutableMapOf<String, ChampionData>()
     private val lookup = mutableMapOf<String, String>()
+    @Volatile
+    private var sortedChampNamesDesc: List<String> = emptyList()
     private var wCnt: Array<DoubleArray> = emptyArray()
     private var wSyn: Array<DoubleArray> = emptyArray()
     private val hardCounters = mutableMapOf<String, Set<String>>()
     private val duos = mutableMapOf<String, Set<String>>()
+    private val neverAgainstApNorm = mutableSetOf("presagio de randuin", "corazon helado", "botas blindadas")
+    private val neverAgainstAdNorm = mutableSetOf("fuerza de la naturaleza", "rostro espiritual", "fauces de malmortius", "velo de la banshee")
+    private val manalessChampsNorm = mutableSetOf(
+        "aatrox", "akali", "ambessa", "dr. mundo", "garen", "gnar", "katarina",
+        "kennen", "lee sin", "mordekaiser", "renekton", "rengar", "riven",
+        "rumble", "sett", "shen", "shyvana", "tryndamere", "viego",
+        "vladimir", "yasuo", "yone", "zed"
+    )
+    private val manaItemsNorm = mutableSetOf(
+        "corazon helado", "eco de luden", "vara de las edades", "baston del arcangel",
+        "antorcha de fuego negro", "malignidad", "manamune", "llegada del invierno"
+    )
+    private val uniquePassiveGroups = mutableMapOf<String, Set<String>>(
+        "lifeline" to setOf("calibrador de sterak", "fauces de malmortius", "arcoescudo inmortal"),
+        "armor_pen_pct" to setOf("recordatorio mortal", "recordatorio letal", "rencor de serylda", "ultimo suspiro"),
+        "spellblade" to setOf("fuerza de la trinidad", "desgarrador divino", "guantelete de hielo", "perdicion del liche", "segador de esencia")
+    )
+    private val critChampionsNorm = mutableSetOf(
+        "yasuo", "yone", "tryndamere", "jinx", "caitlyn", "tristana",
+        "xayah", "sivir", "draven", "jhin", "lucian", "ashe", "twitch",
+        "vayne", "nilah", "samira", "zeri", "graves", "maestro yi", "yunara"
+    )
     private val situationalItems = mutableMapOf(
         "anti_heal_ad" to "Recordatorio letal",
         "anti_heal_ap" to "Morellonomicón",
@@ -181,11 +207,100 @@ object DraftMathEngine {
         return total
     }
 
+    private fun normRuleItem(text: String): String {
+        val nfkd = Normalizer.normalize(text.lowercase().trim(), Normalizer.Form.NFD)
+        return nfkd.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun loadDraftRules(context: Context, otaRulesObj: JSONObject? = null) {
+        val rulesRoot = otaRulesObj ?: try {
+            val raw = context.assets.open("wr_draft_rules.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            JSONObject(raw)
+        } catch (_: Exception) {
+            null
+        } ?: return
+
+        rulesRoot.optJSONArray("never_against_ap")?.let { arr ->
+            if (arr.length() > 0) {
+                neverAgainstApNorm.clear()
+                for (i in 0 until arr.length()) neverAgainstApNorm.add(normRuleItem(arr.getString(i)))
+            }
+        }
+        rulesRoot.optJSONArray("never_against_ad")?.let { arr ->
+            if (arr.length() > 0) {
+                neverAgainstAdNorm.clear()
+                for (i in 0 until arr.length()) neverAgainstAdNorm.add(normRuleItem(arr.getString(i)))
+            }
+        }
+        rulesRoot.optJSONArray("crit_champions")?.let { arr ->
+            if (arr.length() > 0) {
+                critChampionsNorm.clear()
+                for (i in 0 until arr.length()) critChampionsNorm.add(normRuleItem(arr.getString(i)))
+            }
+        }
+        rulesRoot.optJSONArray("manaless_champions")?.let { arr ->
+            if (arr.length() > 0) {
+                manalessChampsNorm.clear()
+                for (i in 0 until arr.length()) manalessChampsNorm.add(normRuleItem(arr.getString(i)))
+            }
+        }
+        rulesRoot.optJSONArray("mana_items")?.let { arr ->
+            if (arr.length() > 0) {
+                manaItemsNorm.clear()
+                for (i in 0 until arr.length()) manaItemsNorm.add(normRuleItem(arr.getString(i)))
+            }
+        }
+        rulesRoot.optJSONObject("unique_passive_groups")?.let { groupsObj ->
+            if (groupsObj.length() > 0) {
+                uniquePassiveGroups.clear()
+                for (gKey in groupsObj.keys()) {
+                    val arr = groupsObj.optJSONArray(gKey) ?: continue
+                    val set = HashSet<String>(arr.length())
+                    for (i in 0 until arr.length()) set.add(normRuleItem(arr.getString(i)))
+                    if (set.isNotEmpty()) uniquePassiveGroups[gKey] = set
+                }
+            }
+        }
+    }
+
+    private fun passiveGroupForItem(itemName: String): String? {
+        val key = normRuleItem(itemName)
+        for ((group, items) in uniquePassiveGroups) {
+            if (items.contains(key)) return group
+        }
+        return null
+    }
+
+    fun getChampionNamesByLengthDesc(): List<String> = sortedChampNamesDesc
+
     @Synchronized
     fun ensureLoaded(context: Context) {
-        if (loaded) return
-        val jsonText = context.assets.open("wr_vectors.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val root = JSONObject(jsonText)
+        val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val otaSha = flutterPrefs.getString("flutter.wr_vectors_ota_sha256", "")?.trim().orEmpty()
+        val otaJson = flutterPrefs.getString("flutter.wr_vectors_ota_json", null)
+        val hasValidOta = !otaJson.isNullOrBlank() && otaJson.length > 5000
+
+        if (loaded && (!hasValidOta || otaSha == loadedOtaSha)) return
+
+        val jsonText = if (!otaJson.isNullOrBlank() && otaJson.length > 5000) {
+            otaJson
+        } else {
+            context.assets.open("wr_vectors.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+        val root = try {
+            JSONObject(jsonText)
+        } catch (_: Exception) {
+            val fallback = context.assets.open("wr_vectors.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            JSONObject(fallback)
+        }
+
+        lanes.clear()
+        champions.clear()
+        lookup.clear()
+        hardCounters.clear()
+        duos.clear()
 
         wCnt = parseMatrix(root.optJSONArray("w_cnt"))
         wSyn = parseMatrix(root.optJSONArray("w_syn"))
@@ -232,9 +347,11 @@ object DraftMathEngine {
             val vArr = cObj.getJSONArray("vec")
             val vec = IntArray(16) { i -> if (i < vArr.length()) vArr.getInt(i) else 0 }
 
-            val tArr = cObj.getJSONArray("tags")
-            val tags = HashSet<String>(tArr.length())
-            for (i in 0 until tArr.length()) tags.add(tArr.getString(i))
+            val tArr = cObj.optJSONArray("tags")
+            val tags = HashSet<String>(tArr?.length() ?: 0)
+            if (tArr != null) {
+                for (i in 0 until tArr.length()) tags.add(tArr.getString(i))
+            }
 
             val runes = cObj.getString("runes")
             val iArr = cObj.optJSONArray("items")
@@ -245,6 +362,10 @@ object DraftMathEngine {
             champions[champName] = ChampionData(champName, rList, vec, tags, runes, itemsList)
             lookup[norm(champName)] = champName
         }
+
+        sortedChampNamesDesc = champions.keys.sortedByDescending { it.length }
+        loadDraftRules(context, root.optJSONObject("item_rules"))
+        loadedOtaSha = if (hasValidOta) otaSha else ""
 
         lookup["masteryi"] = "Maestro Yi"
         lookup["mestreyi"] = "Maestro Yi"
@@ -959,7 +1080,10 @@ object DraftMathEngine {
         val allies: List<String>,
         val enemies: List<String>,
         val bans: List<String>,
-        val offlineGuide: String
+        val offlineGuide: String,
+        val showRunes: Boolean = true,
+        val screenMode: String = "draft",
+        val unidentifiedNotes: List<String> = emptyList()
     )
 
     private fun parseAllRuneNames(fullRunes: String): List<String> {
@@ -1023,11 +1147,17 @@ object DraftMathEngine {
         }
     }
 
-    private fun pickCounterItemsForThreat(myInfo: ChampionData, enemyInfo: ChampionData): List<String> {
+    private fun pickCounterItemsForThreat(
+        myInfo: ChampionData,
+        enemyInfo: ChampionData,
+        coreItemsNorm: Set<String> = emptySet(),
+        usedPassiveGroups: Set<String> = emptySet()
+    ): List<String> {
         val myIsTank = myInfo.vec[TANK] >= 2
         val myIsAp = myInfo.vec[AP] >= 3
         val myIsSupport = myInfo.roles.contains("Support") && !myIsTank && myInfo.vec[PEEL] >= 2
         val myIsAdc = myInfo.roles.contains("Dragon") && myInfo.vec[AD] >= 3
+        val myIsManaless = manalessChampsNorm.contains(normRuleItem(myInfo.name))
 
         val eAd = enemyInfo.vec[AD]
         val eAp = enemyInfo.vec[AP]
@@ -1035,45 +1165,91 @@ object DraftMathEngine {
         val eBurst = enemyInfo.vec[BURST]
         val eHeal = enemyInfo.vec[SUSTAIN_HEAL]
         val eShield = enemyInfo.vec[SHIELD_HEAVY]
+        val enemyIsAp = eAp >= 2 && eAp > eAd
+        val enemyIsPureAd = eAd >= 2 && eAp <= 1
+        val enemyIsCrit = critChampionsNorm.contains(normRuleItem(enemyInfo.name))
 
-        return when {
+        val rawCandidates = when {
             eHeal >= 3 -> when {
-                myIsTank -> listOf("Cota de espinas", "Corazón helado")
-                myIsAp -> listOf("Morellonomicón", "Reloj de arena de Zhonya")
-                myIsAdc -> listOf("Recordatorio mortal", "Sanguinaria")
-                else -> listOf("Mecanoespada punki", "Baile de la muerte")
+                myIsTank -> if (enemyIsAp) listOf("Rostro espiritual", "Fuerza de la naturaleza", "Cota de espinas") else listOf("Cota de espinas", "Corazón helado", "Placa del hombre muerto")
+                myIsAp -> listOf("Morellonomicón", "Reloj de arena de Zhonya", "Velo de la banshee")
+                myIsAdc -> listOf("Recordatorio mortal", "Sanguinaria", "Ángel de la guarda")
+                else -> listOf("Mecanoespada punki", if (enemyIsAp) "Fauces de Malmortius" else "Baile de la muerte", "Ángel de la guarda")
             }
             eShield >= 3 -> when {
-                myIsAp -> listOf("Tridente oceánico", "Bastón del Vacío")
-                myIsTank -> listOf("Presagio de Randuin", "Cota de espinas")
-                else -> listOf("Colmillo de serpiente", "Rencor de Serylda")
+                myIsAp -> listOf("Tridente oceánico", "Bastón del Vacío", "Reloj de arena de Zhonya")
+                myIsTank -> if (enemyIsAp) listOf("Fuerza de la naturaleza", "Rostro espiritual") else listOf("Cota de espinas", "Placa del hombre muerto", "Corazón helado")
+                else -> listOf("Colmillo de serpiente", if (enemyIsAp) "Fauces de Malmortius" else "Rencor de Serylda", "Ángel de la guarda")
             }
-            eAp >= 3 && eAp > eAd -> when {
-                myIsTank -> listOf("Fuerza de la naturaleza", "Rostro espiritual")
-                myIsAp -> listOf("Velo de la banshee", "Reloj de arena de Zhonya")
-                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Redención")
-                else -> listOf("Fauces de Malmortius", "Final del ingenio")
+            enemyIsAp -> when {
+                myIsTank -> listOf("Fuerza de la naturaleza", "Rostro espiritual", "Manto de la medianoche")
+                myIsAp -> listOf("Velo de la banshee", "Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Redención", "Velo de la banshee")
+                else -> listOf("Fauces de Malmortius", "Final del ingenio", "Cimitarra mercurial")
             }
             eTank >= 3 -> when {
-                myIsAp -> listOf("Tormento de Liandry", "Bastón del Vacío")
-                myIsAdc -> listOf("Hoja del rey arruinado", "Recordatorio mortal")
-                else -> listOf("Desgarrador divino", "Cuchilla negra")
+                myIsAp -> listOf("Tormento de Liandry", "Bastón del Vacío", "Creador de grietas")
+                myIsAdc -> listOf("Hoja del rey arruinado", "Recordatorio mortal", "Verdugo de krakens")
+                else -> listOf("Desgarrador divino", "Cuchilla negra", "Hoja del rey arruinado")
+            }
+            enemyIsCrit -> when {
+                myIsTank -> listOf("Presagio de Randuin", "Cota de espinas", "Placa del hombre muerto")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                myIsAdc -> listOf("Ángel de la guarda", "Arcoescudo inmortal", "Sanguinaria")
+                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Protector pétreo de gárgola")
+                else -> listOf("Baile de la muerte", "Ángel de la guarda", "Calibrador de Sterak")
             }
             eBurst >= 3 && eAd >= 2 -> when {
-                myIsTank -> listOf("Presagio de Randuin", "Cota de espinas")
+                myIsTank -> listOf("Cota de espinas", "Placa del hombre muerto", "Corazón helado")
                 myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
-                myIsAdc -> listOf("Arcoescudo inmortal", "Ángel de la guarda")
+                myIsAdc -> listOf("Arcoescudo inmortal", "Ángel de la guarda", "Sanguinaria")
                 myIsSupport -> listOf("Medallón de los Solari de Hierro", "Protector pétreo de gárgola")
-                else -> listOf("Baile de la muerte", "Calibrador de Sterak")
+                else -> listOf("Baile de la muerte", "Calibrador de Sterak", "Ángel de la guarda")
             }
             else -> when {
-                myIsTank -> listOf("Presagio de Randuin", "Corazón helado")
-                myIsAp -> listOf("Reloj de arena de Zhonya", "Sombrero mortal de Rabadon")
-                myIsAdc -> listOf("Ángel de la guarda", "Arcoescudo inmortal")
-                myIsSupport -> listOf("Redención", "Convergencia de Zeke")
-                else -> listOf("Baile de la muerte", "Ángel de la guarda")
+                myIsTank -> listOf("Cota de espinas", "Placa del hombre muerto", "Corazón helado")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Sombrero mortal de Rabadon", "Velo de la banshee")
+                myIsAdc -> listOf("Ángel de la guarda", "Arcoescudo inmortal", "Sanguinaria")
+                myIsSupport -> listOf("Redención", "Convergencia de Zeke", "Medallón de los Solari de Hierro")
+                else -> listOf("Baile de la muerte", "Ángel de la guarda", "Calibrador de Sterak")
             }
         }
+
+        // Candados deterministas basados en wr_draft_rules.json:
+        // 1) Jamás ítems bloqueados contra AP (ej. Randuin) o contra AD puro.
+        // 2) Jamás ítems de maná en campeones sin maná.
+        // 3) Jamás duplicar ítems ya presentes en Objetos Core.
+        // 4) Jamás duplicar pasivas únicas incompatibles (Salvacuerdas, % Pen, Hoja encantada).
+        val chosen = mutableListOf<String>()
+        val localGroups = HashSet<String>(usedPassiveGroups)
+        for (item in rawCandidates) {
+            val key = normRuleItem(item)
+            if (enemyIsAp && neverAgainstApNorm.contains(key)) continue
+            if (enemyIsPureAd && neverAgainstAdNorm.contains(key)) continue
+            if (myIsManaless && manaItemsNorm.contains(key)) continue
+            if (coreItemsNorm.contains(key)) continue
+            val grp = passiveGroupForItem(item)
+            if (grp != null && localGroups.contains(grp)) continue
+            chosen.add(item)
+            if (grp != null) localGroups.add(grp)
+            if (chosen.size >= 2) break
+        }
+        if (chosen.isNotEmpty()) return chosen
+
+        val fallbacks = if (enemyIsAp) {
+            when {
+                myIsTank -> listOf("Fuerza de la naturaleza", "Rostro espiritual")
+                myIsAp -> listOf("Velo de la banshee", "Reloj de arena de Zhonya")
+                else -> listOf("Final del ingenio", "Cimitarra mercurial")
+            }
+        } else {
+            when {
+                myIsTank -> listOf("Placa del hombre muerto", "Cota de espinas")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                else -> listOf("Ángel de la guarda", "Baile de la muerte")
+            }
+        }
+        return fallbacks.filter { !coreItemsNorm.contains(normRuleItem(it)) }.ifEmpty { fallbacks }.take(2)
     }
 
     fun buildVisualLoadout(
@@ -1083,7 +1259,9 @@ object DraftMathEngine {
         allies: List<String> = emptyList(),
         enemies: List<String> = emptyList(),
         bans: List<String> = emptyList(),
-        enemyByRole: Map<String, String> = emptyMap()
+        enemyByRole: Map<String, String> = emptyMap(),
+        screenMode: String = "draft",
+        unidentifiedNotes: List<String> = emptyList()
     ): VisualLoadoutResult {
         ensureLoaded(context)
         val normRole = normalizeRole(role)
@@ -1093,22 +1271,31 @@ object DraftMathEngine {
         val normBans = normalizeList(bans)
         val myInfo = champions[normMyPick] ?: champions.values.first()
 
-        val runesList = parseAllRuneNames(myInfo.runes)
+        val showRunes = screenMode != "loading"
+        val runesList = if (showRunes) parseAllRuneNames(myInfo.runes) else emptyList()
         val boots = selectBootsForMatch(myInfo, normEnemies)
-        val coreList = (listOf(boots) + myInfo.items.take(4)).distinct().take(5)
+        val myIsManaless = manalessChampsNorm.contains(normRuleItem(myInfo.name))
+        val safeCoreBase = myInfo.items.filter { !(myIsManaless && manaItemsNorm.contains(normRuleItem(it))) }
+        val coreList = (listOf(boots) + safeCoreBase.take(4)).distinct().take(5)
+        val coreItemsNorm = coreList.map { normRuleItem(it) }.toSet()
+        val corePassiveGroups = coreList.mapNotNull { passiveGroupForItem(it) }.toSet()
 
-        val prioritizedEnemies = normEnemies
-            .sortedByDescending { e ->
-                val ev = champions[e]?.vec
-                val roleBonus = if (inferEnemyRoleLabel(e, enemyByRole) == "Supp") -2 else 2
-                roleBonus + ((ev?.get(AD) ?: 0) + (ev?.get(AP) ?: 0) + (ev?.get(BURST) ?: 0))
-            }
-            .take(4)
+        val prioritizedEnemies = if (screenMode == "prep_allies") {
+            emptyList()
+        } else {
+            normEnemies
+                .sortedByDescending { e ->
+                    val ev = champions[e]?.vec
+                    val roleBonus = if (inferEnemyRoleLabel(e, enemyByRole) == "Supp") -2 else 2
+                    roleBonus + ((ev?.get(AD) ?: 0) + (ev?.get(AP) ?: 0) + (ev?.get(BURST) ?: 0))
+                }
+                .take(4)
+        }
 
         val cases = prioritizedEnemies.map { enemyName ->
             val eInfo = champions[enemyName]
             val roleTag = inferEnemyRoleLabel(enemyName, enemyByRole)
-            val items = if (eInfo != null) pickCounterItemsForThreat(myInfo, eInfo)
+            val items = if (eInfo != null) pickCounterItemsForThreat(myInfo, eInfo, coreItemsNorm, corePassiveGroups)
             else listOf("Ángel de la guarda", "Reloj de arena de Zhonya")
             SituationalCase(
                 threatChamp = enemyName,
@@ -1121,6 +1308,9 @@ object DraftMathEngine {
         val mainTarget = prioritizedEnemies.firstOrNull() ?: "el carry rival"
         val keyAlly = normAllies.firstOrNull { (champions[it]?.vec?.get(AD) ?: 0) >= 3 || (champions[it]?.vec?.get(AP) ?: 0) >= 3 }
             ?: normAllies.firstOrNull() ?: "tu carry principal"
+        val engageAlly = normAllies.firstOrNull { (champions[it]?.vec?.get(ENGAGE) ?: 0) >= 2 || (champions[it]?.vec?.get(CC) ?: 0) >= 3 }
+        val peelAlly = normAllies.firstOrNull { (champions[it]?.vec?.get(PEEL) ?: 0) >= 2 }
+
         val shineNote = when {
             myInfo.vec[TANK] >= 3 || myInfo.vec[ENGAGE] >= 3 -> "Brillas iniciando peleas limpias y bloqueando entradas rivales."
             myInfo.vec[PEEL] >= 3 -> "Brillas protegiendo a $keyAlly y frenando a quien salte sobre tu equipo."
@@ -1134,11 +1324,54 @@ object DraftMathEngine {
             "Dragon" -> "Farmea seguro sin regalar vida y castiga cuando el soporte rival falle su control."
             else -> "Domina los arbustos en línea, presiona al nivel 2 y coloca visión antes de objetivos."
         }
-        val offlineGuide = buildString {
-            append("DÓNDE BRILLA $normMyPick:\n$shineNote\n\n")
-            append("A QUIÉN ATACAR Y AYUDAR:\n• Atacar: $mainTarget\n• Ayudar: $keyAlly\n\n")
-            append("EARLY GAME:\n$earlyNote\n\n")
-            append("MID / LATE GAME:\nPrioriza neutralizar a $mainTarget y pelea junto a $keyAlly en Dragón y Barón.")
+
+        val offlineGuide = when (screenMode) {
+            "prep_allies" -> {
+                val alliesListStr = if (normAllies.isNotEmpty()) normAllies.joinToString(", ") else "tu equipo"
+                val allyAd = normAllies.sumOf { champions[it]?.vec?.get(AD) ?: 0 } + myInfo.vec[AD]
+                val allyAp = normAllies.sumOf { champions[it]?.vec?.get(AP) ?: 0 } + myInfo.vec[AP]
+                val compBalance = when {
+                    allyAd >= allyAp + 4 -> "Tu equipo tiene mucho daño físico (AD): busca peleas rápidas antes de que el rival acumule armadura."
+                    allyAp >= allyAd + 4 -> "Tu equipo tiene mucho daño mágico (AP): coordina combos en área y fuerza objetivos antes de que compren resistencia mágica."
+                    else -> "Tu composición está bien balanceada entre daño físico y mágico."
+                }
+                val synergyLine = when {
+                    myInfo.vec[TANK] >= 2 || myInfo.vec[ENGAGE] >= 2 ->
+                        "Tu misión es absorber daño, iniciar y crear espacio para que $keyAlly pegue libre."
+                    engageAlly != null ->
+                        "Sigue el control/iniciación de $engageAlly para encadenar daño sin exponerte primero."
+                    peelAlly != null ->
+                        "Juega cerca de $peelAlly para sobrevivir en peleas largas y castigar errores enemigos."
+                    else ->
+                        "Mantente coordinado con $keyAlly para forzar ventaja numérica en Dragón y Heraldo."
+                }
+                buildString {
+                    append("ESTRATEGIA CON TUS ALIADOS ($alliesListStr):\n")
+                    append("• Rol de $normMyPick: $shineNote\n")
+                    append("• Sinergia clave: $synergyLine\n")
+                    append("• Composición: $compBalance\n\n")
+                    append("EARLY GAME:\n$earlyNote")
+                }
+            }
+            "loading" -> {
+                val directRival = enemyByRole[normRole]
+                val rivalLine = if (!directRival.isNullOrBlank()) {
+                    "Tu rival directo de línea es $directRival. "
+                } else ""
+                buildString {
+                    append("PLAN 5V5 (SOLO OBJETOS — RUNAS YA FIJADAS):\n")
+                    append("$rivalLine$shineNote\n\n")
+                    append("PRIORIDAD EN PELEAS:\n• Focusear/frenar: $mainTarget\n• Proteger/jugar con: $keyAlly\n\n")
+                    append("EARLY GAME:\n$earlyNote\n\n")
+                    append("MID / LATE GAME:\nAdapta tus objetos situacionales arriba si $mainTarget o algún carry rival toma ventaja.")
+                }
+            }
+            else -> buildString {
+                append("DÓNDE BRILLA $normMyPick:\n$shineNote\n\n")
+                append("A QUIÉN ATACAR Y AYUDAR:\n• Atacar: $mainTarget\n• Ayudar: $keyAlly\n\n")
+                append("EARLY GAME:\n$earlyNote\n\n")
+                append("MID / LATE GAME:\nPrioriza neutralizar a $mainTarget y pelea junto a $keyAlly en Dragón y Barón.")
+            }
         }
 
         return VisualLoadoutResult(
@@ -1150,7 +1383,10 @@ object DraftMathEngine {
             allies = normAllies,
             enemies = normEnemies,
             bans = normBans,
-            offlineGuide = offlineGuide
+            offlineGuide = offlineGuide,
+            showRunes = showRunes,
+            screenMode = screenMode,
+            unidentifiedNotes = unidentifiedNotes
         )
     }
 }

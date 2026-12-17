@@ -71,14 +71,14 @@ def list_official_wr_patch_notes_impl(limit: int = 5) -> list[dict[str, str]]:
     raw, _ = _http_get_bytes(PATCH_INDEX_URL, MAX_TEXT_BYTES)
     soup = BeautifulSoup(raw.decode("utf-8", errors="replace"), "html.parser")
 
-    results: list[dict[str, str]] = []
+    primary_notes: list[dict[str, str]] = []
+    fallback_notes: list[dict[str, str]] = []
     seen: set[str] = set()
     for a in soup.find_all("a", href=True):
         href = str(a["href"]).strip()
         full_url = urljoin(PATCH_INDEX_URL, href)
-        if "/news/game-updates/" not in full_url:
-            continue
-        if not any(k in full_url.lower() for k in ("patch", "parche", "notas-de-la-version", "version")):
+        low_url = full_url.lower()
+        if "/news/game-updates/" not in low_url:
             continue
         if full_url in seen:
             continue
@@ -88,10 +88,12 @@ def list_official_wr_patch_notes_impl(limit: int = 5) -> list[dict[str, str]]:
             continue
         seen.add(full_url)
         title = re.sub(r"\s+", " ", a.get_text(" ", strip=True))
-        results.append({"title": title or full_url.rsplit("/", 2)[-2], "url": full_url})
-        if len(results) >= limit:
-            break
-    return results
+        entry = {"title": title or full_url.rsplit("/", 2)[-2], "url": full_url}
+        if any(k in low_url for k in ("patch-notes", "notas-de-la-version", "notas-del-parche")):
+            primary_notes.append(entry)
+        elif any(k in low_url for k in ("patch", "parche", "version")):
+            fallback_notes.append(entry)
+    return (primary_notes + fallback_notes)[:limit]
 
 
 def fetch_wr_patch_note_impl(url: str) -> dict:

@@ -67,7 +67,8 @@ object LocalDraftVisionEngine {
         val latencyMs: Long = 0L,
         val screenType: DraftScreenType = DraftScreenType.DRAFT_PICKING,
         val enemyByRole: Map<String, String> = emptyMap(),
-        val gridChampions: List<GridChampionBox> = emptyList()
+        val gridChampions: List<GridChampionBox> = emptyList(),
+        val unidentifiedNotes: List<String> = emptyList()
     )
 
     // Nombres oficiales de los 5 roles en la pantalla de selección de campeones de Wild Rift
@@ -518,7 +519,25 @@ object LocalDraftVisionEngine {
         val cleaned = lineText.replace("`", "'").replace("’", "'").replace("|", "I").replace("0", "O").trim()
         DraftMathEngine.normalizeChamp(cleaned)?.let { return it }
 
-        // Intentar prefijos de 3, 2 o 1 palabra (ej. "Nunu y Willump ...", "Miss Fortune guardiana...", "Evelynn K/DA...")
+        // Coincidencia estricta por prefijo más largo contra el catálogo oficial (incluye nuevos campeones OTA)
+        // Ignora automáticamente cualquier nombre de skin al final (ej. "Sett dragón de obsidiana" -> "Sett",
+        // "Evelynn K/DA HEATBRINGER de prestigio" -> "Evelynn", "Miss Fortune guardiana..." -> "Miss Fortune").
+        val normCleaned = normalizeToken(cleaned)
+        if (normCleaned.length >= 2) {
+            for (champName in DraftMathEngine.getChampionNamesByLengthDesc()) {
+                val normChamp = normalizeToken(champName)
+                if (normChamp.length < 2) continue
+                if (normCleaned == normChamp ||
+                    normCleaned.startsWith("$normChamp ") ||
+                    normCleaned.startsWith("$normChamp-") ||
+                    normCleaned.startsWith("$normChamp:")
+                ) {
+                    return champName
+                }
+            }
+        }
+
+        // Intentar prefijos de 3, 2 o 1 palabra como respaldo
         val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.size >= 3) {
             DraftMathEngine.normalizeChamp("${words[0]} ${words[1]} ${words[2]}")?.let { return it }
@@ -529,8 +548,11 @@ object LocalDraftVisionEngine {
         if (words.size >= 2 && words[0].length >= 2) {
             DraftMathEngine.normalizeChamp(words[0])?.let { return it }
         }
-        // Fallback fuzzy (distancia <= 1 para nombres largos)
-        return DraftMathEngine.normalizeChampFuzzy(cleaned)
+        // Fallback fuzzy solo para líneas cortas (evita confundir frases de skins con otros campeones)
+        if (words.size <= 2) {
+            return DraftMathEngine.normalizeChampFuzzy(cleaned)
+        }
+        return null
     }
 
     /**
@@ -931,9 +953,19 @@ object LocalDraftVisionEngine {
                 val alliesLoad = loadTopChamps.filterKeys { it != myCol }.toSortedMap().values.distinct()
                 val enemiesLoad = loadBottomChamps.toSortedMap().values.distinct()
                 val roleOrder = listOf("Baron", "Jungle", "Mid", "Dragon", "Support")
+                val roleLabelsEs = listOf("Barón", "Jungla", "Mid", "ADC", "Soporte")
                 val enemyRoleMap = linkedMapOf<String, String>()
-                for ((col, ch) in loadBottomChamps.toSortedMap()) {
-                    if (col in roleOrder.indices) enemyRoleMap[roleOrder[col]] = ch
+                val unidentifiedLoad = mutableListOf<String>()
+                for (col in 0..4) {
+                    val ch = loadBottomChamps[col]
+                    if (ch != null) {
+                        enemyRoleMap[roleOrder[col]] = ch
+                    } else {
+                        unidentifiedLoad.add("No he podido identificar al enemigo de ${roleLabelsEs[col]}")
+                    }
+                }
+                if (myPickLoad.isEmpty()) {
+                    unidentifiedLoad.add("No he podido identificar con seguridad tu campeón")
                 }
                 val roleLoad = when {
                     myCol in roleOrder.indices -> roleOrder[myCol]
@@ -943,7 +975,7 @@ object LocalDraftVisionEngine {
                     else -> "Mid"
                 }
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000L
-                Log.i(TAG, "Visión PANTALLA DE CARGA (${latencyMs}ms) | role=$roleLoad | myCol=$myCol (ocrGold=${loadTopGold.toList()}, pxGold=${pixelGoldCols.toList()}) | myPick=$myPickLoad | allies=$alliesLoad | enemies=$enemiesLoad")
+                Log.i(TAG, "Visión PANTALLA DE CARGA (${latencyMs}ms) | role=$roleLoad | myCol=$myCol (ocrGold=${loadTopGold.toList()}, pxGold=${pixelGoldCols.toList()}) | myPick=$myPickLoad | allies=$alliesLoad | enemies=$enemiesLoad | unid=$unidentifiedLoad")
                 return LocalVisionResult(
                     isConfident = enemiesLoad.isNotEmpty() && (myPickLoad.isNotEmpty() || alliesLoad.isNotEmpty()),
                     needsBanVision = false,
@@ -958,7 +990,8 @@ object LocalDraftVisionEngine {
                     bans = emptyList(),
                     latencyMs = latencyMs,
                     screenType = DraftScreenType.LOADING_SCREEN,
-                    enemyByRole = enemyRoleMap
+                    enemyByRole = enemyRoleMap,
+                    unidentifiedNotes = unidentifiedLoad
                 )
             }
 
@@ -983,10 +1016,20 @@ object LocalDraftVisionEngine {
                 }
                 if (myCol !in 0..4 && prepBottomChamps.containsKey(2)) myCol = 2
                 val myPickPrep = if (myCol in 0..4) prepBottomChamps[myCol] ?: "" else ""
-                val enemiesPrep = neuralScan.topRight.distinct()
-                val alliesPrep = (prepBottomChamps.filterKeys { it != myCol }.toSortedMap().values + neuralScan.topLeft)
-                    .filter { it != myPickPrep && it !in enemiesPrep }
+                // En Fase de Preparación NO forzamos la lectura de los circulitos enemigos (evita falsos positivos):
+                // nos enfocamos estrictamente en los 5 nombres aliados leídos en texto limpio abajo.
+                val enemiesPrep = emptyList<String>()
+                val alliesPrep = prepBottomChamps.filterKeys { it != myCol }.toSortedMap().values
+                    .filter { it != myPickPrep }
                     .distinct()
+                val unidentifiedPrep = mutableListOf<String>()
+                if (myPickPrep.isEmpty()) {
+                    unidentifiedPrep.add("No he podido identificar con seguridad tu campeón")
+                }
+                val missingAllies = (0..4).count { it != myCol && !prepBottomChamps.containsKey(it) }
+                if (missingAllies > 0) {
+                    unidentifiedPrep.add("No he podido identificar a $missingAllies aliado(s) en pantalla")
+                }
                 val cleanRememberedPrep = rememberedRole?.takeIf { it.isNotBlank() && !it.equals("Auto", true) }
                     ?.let { DraftMathEngine.normalizeRole(it) }
                 val deducedFromPick = if (myPickPrep.isNotEmpty()) DraftMathEngine.primaryRoleFor(myPickPrep) else null
@@ -996,9 +1039,9 @@ object LocalDraftVisionEngine {
                     else -> Triple("Mid", false, "prep_fallback")
                 }
                 val latencyMs = (System.nanoTime() - t0) / 1_000_000L
-                Log.i(TAG, "Visión FASE DE PREPARACIÓN (${latencyMs}ms) | role=$rolePrep ($roleSrcPrep) | myCol=$myCol (ocrGold=${prepBottomGold.toList()}, pxGold=${pixelPrepGold.toList()}) | myPick=$myPickPrep | allies=$alliesPrep | enemies=$enemiesPrep")
+                Log.i(TAG, "Visión FASE DE PREPARACIÓN (${latencyMs}ms) | role=$rolePrep ($roleSrcPrep) | myCol=$myCol (ocrGold=${prepBottomGold.toList()}, pxGold=${pixelPrepGold.toList()}) | myPick=$myPickPrep | allies=$alliesPrep | unid=$unidentifiedPrep")
                 return LocalVisionResult(
-                    isConfident = enemiesPrep.isNotEmpty() || myPickPrep.isNotEmpty(),
+                    isConfident = myPickPrep.isNotEmpty() || alliesPrep.isNotEmpty(),
                     needsBanVision = false,
                     role = rolePrep,
                     roleConfirmed = roleConfPrep,
@@ -1010,7 +1053,8 @@ object LocalDraftVisionEngine {
                     enemies = enemiesPrep,
                     bans = emptyList(),
                     latencyMs = latencyMs,
-                    screenType = DraftScreenType.PREPARATION_PHASE
+                    screenType = DraftScreenType.PREPARATION_PHASE,
+                    unidentifiedNotes = unidentifiedPrep
                 )
             }
 

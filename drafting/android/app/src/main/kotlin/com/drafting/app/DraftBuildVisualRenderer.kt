@@ -15,7 +15,11 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.Normalizer
+import kotlin.concurrent.thread
 
 /**
  * Renderizador visual simple (sin pestañas ni pantallas nuevas) dentro de `messageContainer`:
@@ -26,8 +30,13 @@ object DraftBuildVisualRenderer {
 
     private val bitmapCache = LruCache<String, Bitmap>(120)
     private var manifestLoaded = false
+    private var loadedOtaManifestRaw = ""
     private val itemAssets = HashMap<String, String>()
     private val runeAssets = HashMap<String, String>()
+    private val otaItemUrls = HashMap<String, String>()
+    private val otaRuneUrls = HashMap<String, String>()
+    private val otaChampUrls = HashMap<String, String>()
+    private val pendingOtaDownloads = HashSet<String>()
 
     private fun dp(context: Context, value: Int): Int {
         return TypedValue.applyDimension(
@@ -52,28 +61,101 @@ object DraftBuildVisualRenderer {
     }
 
     private fun ensureManifest(context: Context) {
-        if (manifestLoaded) return
-        try {
-            val text = context.assets.open("icons/icon_manifest.json").bufferedReader().use { it.readText() }
-            val obj = JSONObject(text)
-            obj.optJSONObject("items")?.let { itemsObj ->
-                val keys = itemsObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    itemAssets[k] = itemsObj.optString(k)
+        if (!manifestLoaded) {
+            try {
+                val text = context.assets.open("icons/icon_manifest.json").bufferedReader().use { it.readText() }
+                val obj = JSONObject(text)
+                obj.optJSONObject("items")?.let { itemsObj ->
+                    val keys = itemsObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        itemAssets[k] = itemsObj.optString(k)
+                    }
                 }
-            }
-            obj.optJSONObject("runes")?.let { runesObj ->
-                val keys = runesObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    runeAssets[k] = runesObj.optString(k)
+                obj.optJSONObject("runes")?.let { runesObj ->
+                    val keys = runesObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        runeAssets[k] = runesObj.optString(k)
+                    }
                 }
+            } catch (_: Exception) {
             }
-            manifestLoaded = true
-        } catch (_: Exception) {
             manifestLoaded = true
         }
+
+        // Sincronizar íconos nuevos publicados vía OTA por el MCP (descargados por Flutter)
+        try {
+            val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val otaRaw = prefs.getString("flutter.wr_icon_manifest_ota_json", "")?.trim().orEmpty()
+            if (otaRaw.isNotEmpty() && otaRaw != loadedOtaManifestRaw) {
+                val obj = JSONObject(otaRaw)
+                otaItemUrls.clear()
+                otaRuneUrls.clear()
+                otaChampUrls.clear()
+                obj.optJSONObject("items")?.let { o ->
+                    for (k in o.keys()) otaItemUrls[normalizeKey(k)] = o.optString(k)
+                }
+                obj.optJSONObject("runes")?.let { o ->
+                    for (k in o.keys()) otaRuneUrls[normalizeKey(k)] = o.optString(k)
+                }
+                obj.optJSONObject("champions")?.let { o ->
+                    for (k in o.keys()) otaChampUrls[normalizeKey(k)] = o.optString(k)
+                }
+                loadedOtaManifestRaw = otaRaw
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun loadOtaCachedBitmap(context: Context, relPath: String): Bitmap? {
+        if (relPath.isBlank()) return null
+        val cacheKey = "ota:$relPath"
+        bitmapCache.get(cacheKey)?.let { if (!it.isRecycled) return it }
+        val safeName = relPath.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val dir = File(context.filesDir, "wr_ota_icons")
+        val file = File(dir, safeName)
+        if (file.exists() && file.length() > 16) {
+            return try {
+                val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                if (bmp != null) bitmapCache.put(cacheKey, bmp)
+                bmp
+            } catch (_: Exception) {
+                null
+            }
+        }
+        // Prefetch asíncrono en segundo plano para próximas capturas
+        synchronized(pendingOtaDownloads) {
+            if (pendingOtaDownloads.contains(relPath)) return null
+            pendingOtaDownloads.add(relPath)
+        }
+        val baseUrl = context.getSharedPreferences("drafting_prefs", Context.MODE_PRIVATE)
+            .getString("base_url", null)?.trim()?.trimEnd('/')
+            ?.takeIf { it.isNotEmpty() } ?: BuildConfig.BASE_URL.trimEnd('/')
+        if (baseUrl.isNotEmpty()) {
+            thread(name = "OtaIconPrefetch") {
+                var conn: HttpURLConnection? = null
+                try {
+                    val fullUrl = if (relPath.startsWith("http")) relPath else "$baseUrl$relPath"
+                    conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 5000
+                        readTimeout = 8000
+                    }
+                    if (conn.responseCode in 200..299) {
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        if (bytes.size > 16) {
+                            dir.mkdirs()
+                            file.writeBytes(bytes)
+                        }
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    try { conn?.disconnect() } catch (_: Exception) {}
+                    synchronized(pendingOtaDownloads) { pendingOtaDownloads.remove(relPath) }
+                }
+            }
+        }
+        return null
     }
 
     private fun loadAssetBitmap(context: Context, assetPath: String): Bitmap? {
@@ -101,16 +183,20 @@ object DraftBuildVisualRenderer {
 
     private fun loadItemBitmap(context: Context, name: String): Bitmap? {
         ensureManifest(context)
-        return findAsset(itemAssets, name)?.let { loadAssetBitmap(context, it) }
+        findAsset(itemAssets, name)?.let { loadAssetBitmap(context, it)?.let { bmp -> return bmp } }
+        return findAsset(otaItemUrls, name)?.let { loadOtaCachedBitmap(context, it) }
     }
 
     private fun loadRuneBitmap(context: Context, name: String): Bitmap? {
         ensureManifest(context)
-        return findAsset(runeAssets, name)?.let { loadAssetBitmap(context, it) }
+        findAsset(runeAssets, name)?.let { loadAssetBitmap(context, it)?.let { bmp -> return bmp } }
+        return findAsset(otaRuneUrls, name)?.let { loadOtaCachedBitmap(context, it) }
     }
 
     private fun loadChampBitmap(context: Context, name: String): Bitmap? {
-        return loadAssetBitmap(context, "flutter_assets/assets/champions/${champSlug(name)}.webp")
+        ensureManifest(context)
+        loadAssetBitmap(context, "flutter_assets/assets/champions/${champSlug(name)}.webp")?.let { return it }
+        return findAsset(otaChampUrls, name)?.let { loadOtaCachedBitmap(context, it) }
     }
 
     private fun roundedBg(context: Context, fillHex: String, strokeHex: String, radiusDp: Int): GradientDrawable {
@@ -131,9 +217,28 @@ object DraftBuildVisualRenderer {
     ) {
         container.removeAllViews()
 
-        // 1. RUNAS (5 íconos circulares)
-        addHeader(context, container, "RUNAS • ${loadout.myPick.uppercase()}", "#C89B3C")
-        addIconRow(context, container, loadout.runes, isRune = true)
+        // Aviso honesto si algún slot no se pudo identificar con certeza (cero invención)
+        if (loadout.unidentifiedNotes.isNotEmpty()) {
+            container.addView(TextView(context).apply {
+                text = "⚠️ " + loadout.unidentifiedNotes.joinToString(" • ")
+                setTextColor(Color.parseColor("#FDE68A"))
+                textSize = 10.5f
+                setPadding(dp(context, 8), dp(context, 6), dp(context, 8), dp(context, 6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(context, 6) }
+                background = roundedBg(context, "#29200E", "#F59E0B", 6)
+            })
+        }
+
+        // 1. RUNAS (se muestran en Pantallas 2 y 3; se ocultan en Pantalla de Carga porque ya no se pueden cambiar)
+        if (loadout.showRunes && loadout.runes.isNotEmpty()) {
+            addHeader(context, container, "RUNAS • ${loadout.myPick.uppercase()}", "#C89B3C")
+            addIconRow(context, container, loadout.runes, isRune = true)
+        } else if (!loadout.showRunes) {
+            addHeader(context, container, "PANTALLA DE CARGA • SOLO OBJETOS (RUNAS FIJADAS)", "#94A3B8")
+        }
 
         // 2. OBJETOS CORE (5 cuadritos)
         addHeader(context, container, "OBJETOS CORE", "#00E5FF")
