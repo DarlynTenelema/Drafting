@@ -42,6 +42,11 @@ class _BuildsScreenState extends State<BuildsScreen> {
       _selectedLane = widget.initialRole!;
     }
     _initData();
+    WrMathEngineService.instance.otaRevision.addListener(_onOtaUpdated);
+  }
+
+  void _onOtaUpdated() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _initData() async {
@@ -56,6 +61,7 @@ class _BuildsScreenState extends State<BuildsScreen> {
 
   @override
   void dispose() {
+    WrMathEngineService.instance.otaRevision.removeListener(_onOtaUpdated);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -67,9 +73,13 @@ class _BuildsScreenState extends State<BuildsScreen> {
     return base.where((c) => c.name.toLowerCase().contains(q)).toList();
   }
 
-  void _openChampionDetail(String champName) {
+  void _openChampionDetail(String champName, {String? role}) {
     HapticFeedback.selectionClick();
-    final profile = WrMathEngineService.instance.getChampionProfile(champName);
+    final targetRole = role ?? (_selectedLane != 'Todos' ? _selectedLane : null);
+    final profile = WrMathEngineService.instance.getChampionProfile(
+      champName,
+      role: targetRole,
+    );
     if (profile == null) return;
 
     showModalBottomSheet(
@@ -77,7 +87,7 @@ class _BuildsScreenState extends State<BuildsScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _ChampionBuildSheet(
-        profile: profile,
+        initialProfile: profile,
         onSelectChampion: (otherName) {
           Navigator.of(ctx).pop();
           _openChampionDetail(otherName);
@@ -249,6 +259,7 @@ class _BuildsScreenState extends State<BuildsScreen> {
                             final champ = champions[index];
                             return _ChampionCardTile(
                               champ: champ,
+                              activeLaneFilter: _selectedLane == 'Todos' ? null : _selectedLane,
                               onTap: () => _openChampionDetail(champ.name),
                             );
                           },
@@ -263,17 +274,20 @@ class _BuildsScreenState extends State<BuildsScreen> {
 
 class _ChampionCardTile extends StatelessWidget {
   final WrChampionData champ;
+  final String? activeLaneFilter;
   final VoidCallback onTap;
 
   const _ChampionCardTile({
     required this.champ,
+    this.activeLaneFilter,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final rolesText = champ.roles.map(WrMathEngineService.laneShortName).join(' · ');
-    final coreBuild = champ.items.take(3).join(' → ');
+    final activeOpt = champ.optionsForRole(activeLaneFilter).first;
+    final coreBuild = activeOpt.items.take(3).join(' → ');
 
     return InkWell(
       onTap: onTap,
@@ -328,6 +342,8 @@ class _ChampionCardTile extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      _CompactPowerCurveDots(curve: champ.powerCurve),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -365,40 +381,257 @@ class _ChampionCardTile extends StatelessWidget {
   }
 }
 
-class _ChampionBuildSheet extends StatelessWidget {
-  final WrChampionProfile profile;
+Color _powerStageColor(int level) {
+  switch (level) {
+    case 3:
+      return const Color(0xFF22C55E); // Verde: Fuerte
+    case 2:
+      return const Color(0xFFFACC15); // Amarillo: Medio
+    default:
+      return const Color(0xFFEF4444); // Rojo: Débil
+  }
+}
+
+String _powerStageLabel(int level) {
+  switch (level) {
+    case 3:
+      return 'Fuerte';
+    case 2:
+      return 'Medio';
+    default:
+      return 'Débil';
+  }
+}
+
+Color _runeTreeColor(String treeName) {
+  final t = WrIconService.normalizeKey(treeName);
+  if (t.contains('precision')) return const Color(0xFFF5C542); // Amarillo
+  if (t.contains('valor')) return const Color(0xFF4ADE80); // Verde
+  if (t.contains('dominacion')) return const Color(0xFFF87171); // Rojo
+  if (t.contains('inspiracion')) return const Color(0xFF38BDF8); // Azul
+  return AppTheme.hextechGold;
+}
+
+class _CompactPowerCurveDots extends StatelessWidget {
+  final List<int> curve;
+
+  const _CompactPowerCurveDots({required this.curve});
+
+  @override
+  Widget build(BuildContext context) {
+    final stages = curve.length == 3 ? curve : const [2, 2, 2];
+    return Tooltip(
+      message:
+          'Temprano: ${_powerStageLabel(stages[0])} · Medio: ${_powerStageLabel(stages[1])} · Tardío: ${_powerStageLabel(stages[2])}',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            final c = _powerStageColor(stages[i]);
+            return Container(
+              width: 6,
+              height: 6,
+              margin: EdgeInsets.only(right: i < 2 ? 3 : 0),
+              decoration: BoxDecoration(
+                color: c,
+                shape: BoxShape.circle,
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+class _PowerCurveCard extends StatelessWidget {
+  final List<int> curve;
+
+  const _PowerCurveCard({required this.curve});
+
+  @override
+  Widget build(BuildContext context) {
+    final stages = curve.length == 3 ? curve : const [2, 2, 2];
+    const labels = ['Temprano', 'Medio', 'Tardío'];
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.timeline_rounded, color: AppTheme.hextechCyan, size: 16),
+              const SizedBox(width: 6),
+              Text(
+                'Relevancia por Etapa de la Partida',
+                style: AppTypography.display(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: List.generate(3, (i) {
+              final lvl = stages[i];
+              final color = _powerStageColor(lvl);
+              final text = _powerStageLabel(lvl);
+              return Expanded(
+                child: Container(
+                  margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: color.withValues(alpha: 0.45)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        labels[i],
+                        style: AppTypography.body(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            text,
+                            style: AppTypography.display(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: color,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChampionBuildSheet extends StatefulWidget {
+  final WrChampionProfile initialProfile;
   final ValueChanged<String> onSelectChampion;
 
   const _ChampionBuildSheet({
-    required this.profile,
+    required this.initialProfile,
     required this.onSelectChampion,
   });
 
+  @override
+  State<_ChampionBuildSheet> createState() => _ChampionBuildSheetState();
+}
+
+class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
+  late WrChampionProfile _profile;
+  int _selectedOptionIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = widget.initialProfile;
+  }
+
+  void _switchRole(String newRole) {
+    if (newRole == _profile.selectedRole) return;
+    HapticFeedback.selectionClick();
+    final updated = WrMathEngineService.instance.getChampionProfile(
+      _profile.data.name,
+      role: newRole,
+    );
+    if (updated != null) {
+      setState(() {
+        _profile = updated;
+        _selectedOptionIndex = 0;
+      });
+    }
+  }
+
+  WrBuildOption get _activeOption {
+    final opts = _profile.buildOptions;
+    if (opts.isEmpty) {
+      return WrBuildOption(
+        label: 'Estándar',
+        runes: _profile.data.runes,
+        items: _profile.data.items,
+      );
+    }
+    final safeIdx = _selectedOptionIndex.clamp(0, opts.length - 1);
+    return opts[safeIdx];
+  }
+
   void _copyBuild(BuildContext context) {
-    final c = profile.data;
+    final c = _profile.data;
+    final opt = _activeOption;
+    final roleLabel = WrMathEngineService.laneDisplayName(_profile.selectedRole);
+    final curve = c.powerCurve;
+    final curveText =
+        'Temprano: ${_powerStageLabel(curve[0])} | Medio: ${_powerStageLabel(curve[1])} | Tardío: ${_powerStageLabel(curve[2])}';
     final text = StringBuffer()
-      ..writeln('⚡ BUILD & RUNAS · ${c.name.toUpperCase()} (Wild Rift)')
-      ..writeln('🎯 Líneas: ${c.roles.map(WrMathEngineService.laneShortName).join(', ')}')
-      ..writeln('✨ Runas: ${c.runes}')
-      ..writeln('🛡️ Objetos Core: ${c.items.join(' → ')}')
-      ..writeln('🩸 Cortacuras: ${profile.antiHealItem} | 🔰 Antiescudos: ${profile.antiShieldItem}')
-      ..writeln('🤝 Mejores Combos: ${profile.bestCombos.take(4).join(', ')}')
-      ..writeln('💪 Fuerte contra: ${profile.strongAgainst.take(4).join(', ')}')
+      ..writeln('⚡ BUILD & RUNAS · ${c.name.toUpperCase()} ($roleLabel · ${opt.label})')
+      ..writeln('📈 Etapas: $curveText')
+      ..writeln('✨ Runas: ${opt.runes}')
+      ..writeln('🛡️ Objetos Core: ${opt.items.join(' → ')}')
+      ..writeln('🩸 Cortacuras: ${_profile.antiHealItem} | 🔰 Antiescudos: ${_profile.antiShieldItem}')
+      ..writeln('🤝 Mejores Combos: ${_profile.bestCombos.take(4).join(', ')}')
+      ..writeln('💪 Fuerte contra ($roleLabel): ${_profile.strongAgainst.take(4).join(', ')}')
+      ..writeln('⚠️ Débil contra ($roleLabel): ${_profile.weakAgainst.take(4).join(', ')}')
       ..writeln('📱 Drafting (Play Store · 100% Seguro)');
 
     Clipboard.setData(ClipboardData(text: text.toString()));
     HapticFeedback.mediumImpact();
-    AppSnackBar.showSuccess(context, 'Build y Runas de ${c.name} copiadas para compartir');
+    AppSnackBar.showSuccess(context, 'Build y Runas de ${c.name} ($roleLabel) copiadas');
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = profile.data;
+    final c = _profile.data;
+    final roleDisplay = WrMathEngineService.laneDisplayName(_profile.selectedRole);
+    final opts = _profile.buildOptions;
+    final activeOpt = _activeOption;
+    final parsedRunes = WrIconService.parseRunePage(activeOpt.runes);
+    final primaryColor = _runeTreeColor(parsedRunes.primaryTree);
+    final secondaryColor = _runeTreeColor(parsedRunes.secondaryTree);
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.84,
+      initialChildSize: 0.86,
       minChildSize: 0.55,
-      maxChildSize: 0.94,
+      maxChildSize: 0.95,
       builder: (context, scrollCtrl) {
         return Container(
           decoration: BoxDecoration(
@@ -480,7 +713,64 @@ class _ChampionBuildSheet extends StatelessWidget {
                       ],
                     ),
 
+                    // Selector de Rol (solo si el campeón se juega en múltiples líneas)
+                    if (c.roles.length > 1) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Text(
+                            'Rol:',
+                            style: AppTypography.body(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white60,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: c.roles.map((r) {
+                                  final isSelected = r == _profile.selectedRole;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ChoiceChip(
+                                      label: Text(
+                                        WrMathEngineService.laneDisplayName(r),
+                                        style: AppTypography.display(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isSelected ? Colors.black : Colors.white70,
+                                        ),
+                                      ),
+                                      selected: isSelected,
+                                      onSelected: (_) => _switchRole(r),
+                                      selectedColor: AppTheme.hextechCyan,
+                                      backgroundColor: AppTheme.cardDark,
+                                      side: BorderSide(
+                                        color: isSelected
+                                            ? AppTheme.hextechCyan
+                                            : Colors.white.withValues(alpha: 0.14),
+                                      ),
+                                      showCheckmark: false,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+
                     const SizedBox(height: 14),
+
+                    // Semáforo de Etapas de la Partida (Temprano / Medio / Tardío)
+                    _PowerCurveCard(curve: c.powerCurve),
+
+                    const SizedBox(height: 12),
 
                     // Fortalezas en español sencillo
                     Wrap(
@@ -508,49 +798,127 @@ class _ChampionBuildSheet extends StatelessWidget {
                       }).toList(),
                     ),
 
-                    const SizedBox(height: 18),
+                    // Selector de variante de Runas / Build dentro del rol
+                    if (opts.length > 1) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Opciones para $roleDisplay:',
+                        style: AppTypography.body(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white60,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: opts.asMap().entries.map((entry) {
+                            final idx = entry.key;
+                            final opt = entry.value;
+                            final selected = idx == _selectedOptionIndex;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  opt.label,
+                                  style: AppTypography.body(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected ? Colors.black : Colors.white70,
+                                  ),
+                                ),
+                                selected: selected,
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _selectedOptionIndex = idx);
+                                },
+                                selectedColor: AppTheme.hextechGold,
+                                backgroundColor: AppTheme.cardDark,
+                                side: BorderSide(
+                                  color: selected
+                                      ? AppTheme.hextechGold
+                                      : Colors.white.withValues(alpha: 0.14),
+                                ),
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
 
-                    // Runas recomendadas (visual con íconos)
+                    const SizedBox(height: 14),
+
+                    // Runas recomendadas (5 runas completas + color de rama)
                     _SectionBox(
                       title: 'Runas Recomendadas',
                       icon: Icons.auto_awesome_rounded,
                       accent: AppTheme.hextechGold,
-                      child: Builder(
-                        builder: (_) {
-                          final runeNames = WrIconService.parseRuneNames(c.runes);
-                          return Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (parsedRunes.primaryTree.isNotEmpty || parsedRunes.secondaryTree.isNotEmpty) ...[
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                if (parsedRunes.primaryTree.isNotEmpty)
+                                  _TreeBadge(
+                                    prefix: 'Principal:',
+                                    treeName: parsedRunes.primaryTree,
+                                    color: primaryColor,
+                                  ),
+                                if (parsedRunes.secondaryTree.isNotEmpty)
+                                  _TreeBadge(
+                                    prefix: 'Secundaria:',
+                                    treeName: parsedRunes.secondaryTree,
+                                    color: secondaryColor,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: runeNames.asMap().entries.map((entry) {
-                              final isKeystone = entry.key == 0;
+                            children: parsedRunes.allRunes.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final isKeystone = idx == 0;
+                              final isSecondary = idx == parsedRunes.allRunes.length - 1 && idx >= 4;
                               final name = entry.value;
                               final assetPath = WrIconService.instance.runeAssetPath(name);
+                              final ringColor = isKeystone
+                                  ? AppTheme.hextechGold
+                                  : (isSecondary ? secondaryColor : primaryColor);
                               return Expanded(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 2),
                                   child: Column(
                                     children: [
                                       Container(
-                                        width: isKeystone ? 50 : 42,
-                                        height: isKeystone ? 50 : 42,
+                                        width: isKeystone ? 46 : 38,
+                                        height: isKeystone ? 46 : 38,
                                         padding: const EdgeInsets.all(2),
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: const Color(0xFF1B2434),
                                           border: Border.all(
                                             color: isKeystone
-                                                ? AppTheme.hextechGold
-                                                : AppTheme.hextechGold.withValues(alpha: 0.45),
-                                            width: isKeystone ? 2 : 1.2,
+                                                ? ringColor
+                                                : ringColor.withValues(alpha: 0.75),
+                                            width: isKeystone ? 2 : 1.4,
                                           ),
                                         ),
                                         child: ClipOval(
-                                          child: assetPath != null
-                                              ? Image.asset(assetPath, fit: BoxFit.cover)
-                                              : Icon(
-                                                  isKeystone ? Icons.star_rounded : Icons.auto_awesome,
-                                                  color: AppTheme.hextechGold,
-                                                  size: 20,
-                                                ),
+                                          child: WrIconService.buildIconWidget(
+                                            assetPath,
+                                            fallback: Icon(
+                                              isKeystone ? Icons.star_rounded : Icons.auto_awesome,
+                                              color: ringColor,
+                                              size: 18,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 5),
@@ -560,7 +928,7 @@ class _ChampionBuildSheet extends StatelessWidget {
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
                                         style: AppTypography.body(
-                                          fontSize: isKeystone ? 10.5 : 9.5,
+                                          fontSize: isKeystone ? 10 : 9,
                                           fontWeight: isKeystone ? FontWeight.w700 : FontWeight.w500,
                                           color: isKeystone ? Colors.white : Colors.white70,
                                         ),
@@ -570,8 +938,8 @@ class _ChampionBuildSheet extends StatelessWidget {
                                 ),
                               );
                             }).toList(),
-                          );
-                        },
+                          ),
+                        ],
                       ),
                     ),
 
@@ -588,11 +956,11 @@ class _ChampionBuildSheet extends StatelessWidget {
                           Wrap(
                             spacing: 10,
                             runSpacing: 12,
-                            children: c.items.asMap().entries.map((e) {
+                            children: activeOpt.items.asMap().entries.map((e) {
                               final itemName = e.value;
                               final assetPath = WrIconService.instance.itemAssetPath(itemName);
                               return SizedBox(
-                                width: 64,
+                                width: 68,
                                 child: Column(
                                   children: [
                                     Container(
@@ -608,18 +976,19 @@ class _ChampionBuildSheet extends StatelessWidget {
                                       ),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(8.5),
-                                        child: assetPath != null
-                                            ? Image.asset(assetPath, fit: BoxFit.cover)
-                                            : Center(
-                                                child: Text(
-                                                  '${e.key + 1}',
-                                                  style: AppTypography.display(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: AppTheme.hextechCyan,
-                                                  ),
-                                                ),
+                                        child: WrIconService.buildIconWidget(
+                                          assetPath,
+                                          fallback: Center(
+                                            child: Text(
+                                              '${e.key + 1}',
+                                              style: AppTypography.display(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppTheme.hextechCyan,
                                               ),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(height: 5),
@@ -651,13 +1020,13 @@ class _ChampionBuildSheet extends StatelessWidget {
                           const SizedBox(height: 8),
                           _SituationalItemRow(
                             label: 'Si se curan mucho',
-                            itemName: profile.antiHealItem,
+                            itemName: _profile.antiHealItem,
                             accent: AppTheme.hextechCrimson,
                           ),
                           const SizedBox(height: 8),
                           _SituationalItemRow(
                             label: 'Si tienen muchos escudos',
-                            itemName: profile.antiShieldItem,
+                            itemName: _profile.antiShieldItem,
                             accent: AppTheme.hextechPurple,
                           ),
                         ],
@@ -667,37 +1036,37 @@ class _ChampionBuildSheet extends StatelessWidget {
                     const SizedBox(height: 14),
 
                     // Mejores Combos (Sinergias)
-                    if (profile.bestCombos.isNotEmpty)
+                    if (_profile.bestCombos.isNotEmpty)
                       _ChampionChipRowSection(
                         title: 'Mejores Combos (Sinergias)',
                         subtitle: 'Campeones aliados que potencian a ${c.name}',
                         accent: AppTheme.hextechEmerald,
-                        champions: profile.bestCombos,
-                        onTapChampion: onSelectChampion,
+                        champions: _profile.bestCombos,
+                        onTapChampion: widget.onSelectChampion,
                       ),
 
                     const SizedBox(height: 14),
 
-                    // Fuerte contra
-                    if (profile.strongAgainst.isNotEmpty)
+                    // Fuerte contra (filtrado al rol activo)
+                    if (_profile.strongAgainst.isNotEmpty)
                       _ChampionChipRowSection(
-                        title: 'Fuerte contra (Counters)',
-                        subtitle: '${c.name} tiene ventaja contra estos rivales',
+                        title: 'Fuerte contra ($roleDisplay)',
+                        subtitle: 'Matchups favorables para ${c.name} en $roleDisplay',
                         accent: AppTheme.hextechCyan,
-                        champions: profile.strongAgainst,
-                        onTapChampion: onSelectChampion,
+                        champions: _profile.strongAgainst,
+                        onTapChampion: widget.onSelectChampion,
                       ),
 
                     const SizedBox(height: 14),
 
-                    // Débil contra
-                    if (profile.weakAgainst.isNotEmpty)
+                    // Débil contra (filtrado al rol activo)
+                    if (_profile.weakAgainst.isNotEmpty)
                       _ChampionChipRowSection(
-                        title: 'Débil contra (Cuidado con)',
-                        subtitle: 'Evita elegirlo si el rival ya tiene alguno de estos',
+                        title: 'Débil contra ($roleDisplay)',
+                        subtitle: 'Matchups difíciles en $roleDisplay: juega con cuidado',
                         accent: AppTheme.hextechCrimson,
-                        champions: profile.weakAgainst,
-                        onTapChampion: onSelectChampion,
+                        champions: _profile.weakAgainst,
+                        onTapChampion: widget.onSelectChampion,
                       ),
 
                     const SizedBox(height: 18),
@@ -726,6 +1095,49 @@ class _ChampionBuildSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _TreeBadge extends StatelessWidget {
+  final String prefix;
+  final String treeName;
+  final Color color;
+
+  const _TreeBadge({
+    required this.prefix,
+    required this.treeName,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '$prefix $treeName',
+            style: AppTypography.body(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -888,9 +1300,10 @@ class _SituationalItemRow extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(6.5),
-            child: assetPath != null
-                ? Image.asset(assetPath, fit: BoxFit.cover)
-                : Icon(Icons.shield_outlined, color: accent, size: 18),
+            child: WrIconService.buildIconWidget(
+              assetPath,
+              fallback: Icon(Icons.shield_outlined, color: accent, size: 18),
+            ),
           ),
         ),
         const SizedBox(width: 10),

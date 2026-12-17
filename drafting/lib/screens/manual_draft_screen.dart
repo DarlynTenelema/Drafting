@@ -508,12 +508,15 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Row(
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              ...WrIconService.parseRuneNames(eval.runes).take(3).map((r) {
+                              ...WrIconService.parseRuneNames(eval.runes).map((r) {
                                 final p = WrIconService.instance.runeAssetPath(r);
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
+                                return Tooltip(
+                                  message: r,
                                   child: Container(
                                     width: 34,
                                     height: 34,
@@ -522,18 +525,19 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                                       border: Border.all(color: AppTheme.hextechGold, width: 1.2),
                                     ),
                                     child: ClipOval(
-                                      child: p != null
-                                          ? Image.asset(p, fit: BoxFit.cover)
-                                          : const Icon(Icons.auto_awesome, size: 16, color: AppTheme.hextechGold),
+                                      child: WrIconService.buildIconWidget(
+                                        p,
+                                        fallback: const Icon(Icons.auto_awesome, size: 16, color: AppTheme.hextechGold),
+                                      ),
                                     ),
                                   ),
                                 );
                               }),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 4),
                               ...eval.items.take(3).map((it) {
                                 final p = WrIconService.instance.itemAssetPath(it);
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
+                                return Tooltip(
+                                  message: it,
                                   child: Container(
                                     width: 34,
                                     height: 34,
@@ -543,9 +547,10 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                                     ),
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(6),
-                                      child: p != null
-                                          ? Image.asset(p, fit: BoxFit.cover)
-                                          : const Icon(Icons.shield_outlined, size: 16, color: AppTheme.hextechCyan),
+                                      child: WrIconService.buildIconWidget(
+                                        p,
+                                        fallback: const Icon(Icons.shield_outlined, size: 16, color: AppTheme.hextechCyan),
+                                      ),
                                     ),
                                   ),
                                 );

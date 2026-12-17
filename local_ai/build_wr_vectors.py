@@ -25,6 +25,7 @@ CHAMPS_PATH = ROOT / "backend" / "json" / "wr_champions.json"
 RUNES_PATH = ROOT / "backend" / "json" / "wr_runes.json"
 ITEMS_PATH = ROOT / "backend" / "json" / "wr_items.json"
 OUT_PATH = ROOT / "local_ai" / "data" / "wr_vectors.json"
+FLUTTER_ASSETS_OUT = ROOT / "drafting" / "assets" / "data" / "wr_vectors.json"
 ANDROID_ASSETS_OUT = ROOT / "drafting" / "android" / "app" / "src" / "main" / "assets" / "wr_vectors.json"
 
 DIMS = [
@@ -59,16 +60,28 @@ SITUATIONAL_ITEMS = {
 # Plantillas de runas 100% verificadas contra backend/json/wr_runes.json
 RUNE_PROFILES = {
     "fighter_ad": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+    "fighter_ad_valor": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+    "fighter_ad_dom": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+    "fighter_ad_haste": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+    "fighter_ad_grasp": "Garras del inmortal | Valor: Demoler, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
     "fighter_ap": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
     "tank_engage": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
     "tank_top": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
     "assassin_ad": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+    "assassin_ad_fs": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
     "assassin_ap": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+    "assassin_ap_nomana": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+    "assassin_ap_conq": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
     "mage_burst": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+    "mage_burst_nomana": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Valor: Revestimiento de huesos",
     "mage_poke": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+    "mage_poke_nomana": "Cometa arcano | Inspiración: Trascendencia, Celeridad, Piroláser | Valor: Revestimiento de huesos",
     "mage_control": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+    "mage_control_nomana": "Irrupción de fase | Inspiración: Trascendencia, Celeridad, Se avecina tormenta | Valor: Revestimiento de huesos",
+    "mage_fs": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Dominación: Golpe bajo",
     "adc_dps": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
     "adc_burst": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Revestimiento de huesos",
+    "adc_conq": "Conquistador | Precisión: Brutal, Último esfuerzo, Leyenda: Linaje | Valor: Revestimiento de huesos",
     "adc_fleet": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
     "adc_poke": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
     "enchanter": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
@@ -77,17 +90,29 @@ RUNE_PROFILES = {
 
 # Perfiles de objetos core 100% verificados contra backend/json/wr_items.json (Wild Rift Patch 7.3+)
 ITEM_PROFILES = {
-    "fighter_ad": ["Fuerza de trinidad", "Calibrador de Sterak", "Baile de la muerte"],
+    "fighter_ad": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+    "fighter_ad_valor": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+    "fighter_ad_dom": ["Eclipse", "Filo fantasmal de Youmuu", "Cuchilla negra"],
+    "fighter_ad_haste": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+    "fighter_ad_grasp": ["Desgarrador divino", "Cuchilla negra", "Calibrador de Sterak"],
     "fighter_ap": ["Creagrietas", "Tormento de Liandry", "Reloj de arena de Zhonya"],
     "tank_engage": ["Convergencia de Zeke", "Medallón de los Solari de Hierro", "Protector pétreo de gárgola"],
     "tank_top": ["Corazón de acero", "Égida de fuego solar", "Coraza dual purpúrea"],
     "assassin_ad": ["Filo fantasmal de Youmuu", "Filoscuro de Draktharr", "Rencor de Serylda"],
-    "assassin_ap": ["Eco de Luden", "Orbe infinito", "Reloj de arena de Zhonya"],
-    "mage_burst": ["Eco de Luden", "Sombrero mortal de Rabadon", "Reloj de arena de Zhonya"],
-    "mage_poke": ["Antorcha de fuego negro", "Tormento de Liandry", "Bastón del Vacío"],
-    "mage_control": ["Vara de las edades", "Impulso cósmico", "Reloj de arena de Zhonya"],
+    "assassin_ad_fs": ["Filo fantasmal de Youmuu", "Eclipse", "Rencor de Serylda"],
+    "assassin_ap": ["Perdición del liche", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "assassin_ap_nomana": ["Creagrietas", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "assassin_ap_conq": ["Creagrietas", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "mage_burst": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "mage_burst_nomana": ["Orbe infinito", "Sombrero mortal de Rabadon", "Reloj de arena de Zhonya"],
+    "mage_poke": ["Eco de Luden", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+    "mage_poke_nomana": ["Tormento de Liandry", "Creagrietas", "Sombrero mortal de Rabadon"],
+    "mage_control": ["Vara de las edades", "Impulso cósmico", "Sombrero mortal de Rabadon"],
+    "mage_control_nomana": ["Creagrietas", "Impulso cósmico", "Sombrero mortal de Rabadon"],
+    "mage_fs": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
     "adc_dps": ["Flechas de los Yun Tal", "Filo infinito", "Sanguinaria"],
     "adc_burst": ["Recaudadora", "Filo infinito", "Óptica hextech C44"],
+    "adc_conq": ["Recaudadora", "Sanguinaria", "Filo infinito"],
     "adc_fleet": ["Navaja de asalto", "Cañón de fuego rápido", "Filo infinito"],
     "adc_poke": ["Manamune", "Fuerza de trinidad", "Rencor de Serylda"],
     "enchanter": ["Eco armónico", "Incensario ardiente", "Redención"],
@@ -95,19 +120,121 @@ ITEM_PROFILES = {
 }
 
 CHAMPION_ITEM_OVERRIDES = {
+    # --- ADCs y Tiradores (builds específicas por kit) ---
     "Vayne": ["Hoja del rey arruinado", "Hoja de furia de Guinsoo", "Final del ingenio"],
     "Kog'Maw": ["Hoja del rey arruinado", "Huracán de Runaan", "Hoja de furia de Guinsoo"],
     "Kai'Sa": ["Verdugo de krakens", "Hoja de furia de Guinsoo", "Diente de Nashor"],
+    "Ashe": ["Hoja del rey arruinado", "Huracán de Runaan", "Filo infinito"],
+    "Kalista": ["Hoja del rey arruinado", "Huracán de Runaan", "Sanguinaria"],
+    "Twitch": ["Hoja del rey arruinado", "Huracán de Runaan", "Filo infinito"],
+    "Varus": ["Hoja del rey arruinado", "Huracán de Runaan", "Hoja de furia de Guinsoo"],
+    "Jinx": ["Huracán de Runaan", "Filo infinito", "Cañón de fuego rápido"],
+    "Caitlyn": ["Recaudadora", "Filo infinito", "Cañón de fuego rápido"],
+    "Tristana": ["Sanguinaria", "Filo infinito", "Cañón de fuego rápido"],
+    "Xayah": ["Filoveloz de Navori", "Filo infinito", "Sanguinaria"],
+    "Sivir": ["Segador de esencia", "Filoveloz de Navori", "Filo infinito"],
+    "Zeri": ["Sanguinaria", "Huracán de Runaan", "Filo infinito"],
+    "Lucian": ["Segador de esencia", "Filoveloz de Navori", "Filo infinito"],
+    "Draven": ["Sanguinaria", "Recaudadora", "Filo infinito"],
+    "Smolder": ["Segador de esencia", "Manamune", "Fuerza de trinidad"],
+    "Akshan": ["Hoja del rey arruinado", "Recaudadora", "Filo infinito"],
+    "Miss Fortune": ["Recaudadora", "Filo infinito", "Sanguinaria"],
+    "Yunara": ["Flechas de los Yun Tal", "Huracán de Runaan", "Filo infinito"],
+    "Nilah": ["Recaudadora", "Sanguinaria", "Filo infinito"],
+    "Samira": ["Recaudadora", "Sanguinaria", "Filo infinito"],
+    "Kindred": ["Fuerza de trinidad", "Recaudadora", "Filo infinito"],
+    # --- Luchadores y Asesinos AD ---
     "Yasuo": ["Hoja del rey arruinado", "Arcoescudo inmortal", "Filo infinito"],
     "Yone": ["Hoja del rey arruinado", "Arcoescudo inmortal", "Filo infinito"],
-    "Swain": ["Vara de las edades", "Tormento de Liandry", "Reloj de arena de Zhonya"],
-    "Brand": ["Tormento de Liandry", "Cetro de cristal de Rylai", "Morellonomicón"],
-    "Norra": ["Eco de Luden", "Malignidad", "Reloj de arena de Zhonya"],
-    "Mel": ["Eco de Luden", "Antorcha de fuego negro", "Sombrero mortal de Rabadon"],
-    "Yunara": ["Flechas de los Yun Tal", "Huracán de Runaan", "Filo infinito"],
+    "Tryndamere": ["Hoja del rey arruinado", "Filoveloz de Navori", "Filo infinito"],
+    "Maestro Yi": ["Hoja del rey arruinado", "Final del ingenio", "Hoja de furia de Guinsoo"],
+    "Nocturne": ["Filo fantasmal de Youmuu", "Eclipse", "Baile de la muerte"],
+    "Aatrox": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+    "Riven": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
     "Ambessa": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+    "Pantheon": ["Filo fantasmal de Youmuu", "Eclipse", "Cuchilla negra"],
+    "Lee Sin": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+    "Renekton": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+    "Jarvan IV": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+    "Xin Zhao": ["Eclipse", "Firmamento desgarrado", "Baile de la muerte"],
+    "Viego": ["Hoja del rey arruinado", "Fuerza de trinidad", "Baile de la muerte"],
+    "Irelia": ["Hoja del rey arruinado", "Fuerza de trinidad", "Final del ingenio"],
+    "Fiora": ["Desgarrador divino", "Hoja del rey arruinado", "Baile de la muerte"],
+    "Camille": ["Fuerza de trinidad", "Firmamento desgarrado", "Baile de la muerte"],
+    "Jax": ["Fuerza de trinidad", "Firmamento desgarrado", "Final del ingenio"],
+    "Darius": ["Fuerza de trinidad", "Calibrador de Sterak", "Coraza del muerto"],
+    "Garen": ["Cuchilla negra", "Calibrador de Sterak", "Coraza del muerto"],
+    "Sett": ["Corazón de acero", "Hidra titánica", "Calibrador de Sterak"],
+    "Urgot": ["Cuchilla negra", "Hidra titánica", "Calibrador de Sterak"],
+    "Wukong": ["Desgarrador divino", "Cuchilla negra", "Baile de la muerte"],
+    "Vi": ["Fuerza de trinidad", "Firmamento desgarrado", "Calibrador de Sterak"],
+    "Hecarim": ["Filo fantasmal de Youmuu", "Fuerza de trinidad", "Baile de la muerte"],
+    "Olaf": ["Hoja del rey arruinado", "Cuchilla negra", "Baile de la muerte"],
+    "Warwick": ["Hoja del rey arruinado", "Fuerza de trinidad", "Baile de la muerte"],
+    "Volibear": ["Corazón de acero", "Desgarrador divino", "Calibrador de Sterak"],
+    "Shyvana": ["Fuerza de trinidad", "Hoja del rey arruinado", "Calibrador de Sterak"],
+    "Gnar": ["Cuchilla negra", "Fuerza de trinidad", "Calibrador de Sterak"],
+    "Nasus": ["Desgarrador divino", "Corazón de hielo", "Calibrador de Sterak"],
+    # --- Campeones AP SIN MANÁ (Energía / Calor / Vida / Sin recurso) ---
+    "Akali": ["Creagrietas", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Katarina": ["Orbe infinito", "Creagrietas", "Sombrero mortal de Rabadon"],
+    "Kennen": ["Orbe infinito", "Sombrero mortal de Rabadon", "Cintomisil hextech"],
+    "Vladimir": ["Creagrietas", "Impulso cósmico", "Sombrero mortal de Rabadon"],
+    "Rumble": ["Tormento de Liandry", "Creagrietas", "Sombrero mortal de Rabadon"],
+    "Mordekaiser": ["Creagrietas", "Cetro de cristal de Rylai", "Tormento de Liandry"],
+    # --- Asesinos, Junglas y Luchadores AP (sin Luden innecesario) ---
+    "Diana": ["Diente de Nashor", "Creagrietas", "Sombrero mortal de Rabadon"],
+    "Ekko": ["Perdición del liche", "Diente de Nashor", "Sombrero mortal de Rabadon"],
+    "Evelynn": ["Perdición del liche", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Fizz": ["Perdición del liche", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Nidalee": ["Perdición del liche", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Fiddlesticks": ["Tormento de Liandry", "Orbe infinito", "Reloj de arena de Zhonya"],
+    "Gwen": ["Diente de Nashor", "Creagrietas", "Sombrero mortal de Rabadon"],
+    "Lillia": ["Tormento de Liandry", "Creagrietas", "Impulso cósmico"],
+    "Sylas": ["Vara de las edades", "Perdición del liche", "Sombrero mortal de Rabadon"],
+    "Singed": ["Cetro de cristal de Rylai", "Tormento de Liandry", "Coraza del muerto"],
+    "Kayle": ["Diente de Nashor", "Creagrietas", "Sombrero mortal de Rabadon"],
+    "Teemo": ["Diente de Nashor", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+    "Twisted Fate": ["Vara de las edades", "Perdición del liche", "Reloj de arena de Zhonya"],
+    "Gragas": ["Vara de las edades", "Impulso cósmico", "Reloj de arena de Zhonya"],
+    # --- Magos AP (diferenciados por escalado, DPS, quemadura o burst) ---
+    "Kassadin": ["Vara de las edades", "Bastón del arcángel", "Sombrero mortal de Rabadon"],
+    "Ryze": ["Vara de las edades", "Bastón del arcángel", "Sombrero mortal de Rabadon"],
+    "Aurelion Sol": ["Cetro de cristal de Rylai", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+    "Swain": ["Vara de las edades", "Tormento de Liandry", "Cetro de cristal de Rylai"],
+    "Brand": ["Tormento de Liandry", "Cetro de cristal de Rylai", "Morellonomicón"],
+    "Zyra": ["Tormento de Liandry", "Cetro de cristal de Rylai", "Morellonomicón"],
+    "Heimerdinger": ["Tormento de Liandry", "Cetro de cristal de Rylai", "Sombrero mortal de Rabadon"],
+    "Morgana": ["Tormento de Liandry", "Cetro de cristal de Rylai", "Reloj de arena de Zhonya"],
+    "Viktor": ["Eco de Luden", "Perdición del liche", "Sombrero mortal de Rabadon"],
+    "Zoe": ["Eco de Luden", "Perdición del liche", "Sombrero mortal de Rabadon"],
+    "Orianna": ["Eco de Luden", "Bastón del arcángel", "Sombrero mortal de Rabadon"],
+    "Ahri": ["Eco de Luden", "Sobrecarga tormentosa", "Sombrero mortal de Rabadon"],
+    "Lissandra": ["Eco de Luden", "Orbe infinito", "Reloj de arena de Zhonya"],
+    "Annie": ["Sobrecarga tormentosa", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Aurora": ["Sobrecarga tormentosa", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Veigar": ["Eco de Luden", "Sombrero mortal de Rabadon", "Bastón del Vacío"],
+    "Vex": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Taliyah": ["Eco de Luden", "Cetro de cristal de Rylai", "Sombrero mortal de Rabadon"],
+    "Lux": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Syndra": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
+    "Ziggs": ["Eco de Luden", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+    "Vel'Koz": ["Antorcha de fuego negro", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+    "Hwei": ["Antorcha de fuego negro", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+    "Norra": ["Eco de Luden", "Sobrecarga tormentosa", "Sombrero mortal de Rabadon"],
+    "Mel": ["Eco de Luden", "Antorcha de fuego negro", "Sombrero mortal de Rabadon"],
+    # --- Tanques de Jungla y Soportes específicos (evitar items de support en jungla) ---
+    "Amumu": ["Égida de fuego solar", "Tormento de Liandry", "Coraza dual purpúrea"],
+    "Rammus": ["Malla de espinas", "Égida de fuego solar", "Coraza dual purpúrea"],
+    "Nunu y Willump": ["Égida de fuego solar", "Coraza del muerto", "Coraza dual purpúrea"],
+    "Maokai": ["Corazón de acero", "Égida de fuego solar", "Coraza dual purpúrea"],
     "Cho'Gath": ["Corazón de acero", "Égida de fuego solar", "Armadura de Warmog"],
     "Rell": ["Convergencia de Zeke", "Medallón de los Solari de Hierro", "Protector pétreo de gárgola"],
+    "Bardo": ["Mandato imperial", "Coraza del muerto", "Redención"],
+    "Zilean": ["Bastón de aguas fluidas", "Impulso cósmico", "Redención"],
+    "Soraka": ["Eco armónico", "Redención", "Armadura de Warmog"],
+    "Sona": ["Eco armónico", "Bastón de aguas fluidas", "Incensario ardiente"],
+    "Janna": ["Eco armónico", "Bastón de aguas fluidas", "Redención"],
 }
 
 CHAMPION_RUNE_OVERRIDES = {
@@ -116,20 +243,23 @@ CHAMPION_RUNE_OVERRIDES = {
     "Maestro Yi": "adc_dps",
     "Tryndamere": "adc_dps",
     "Kayle": "adc_dps",
-    "Nocturne": "adc_dps",
+    "Nocturne": "assassin_ad",
     "Kindred": "adc_dps",
     "Varus": "adc_dps",
     "Jhin": "adc_fleet",
     "Senna": "adc_fleet",
     "Graves": "adc_fleet",
-    "Twisted Fate": "adc_fleet",
-    "Samira": "fighter_ad",
-    "Aatrox": "fighter_ad",
-    "Fiora": "fighter_ad",
-    "Sett": "fighter_ad",
-    "Pantheon": "fighter_ad",
+    "Twisted Fate": "mage_control",
+    "Samira": "adc_conq",
+    "Nilah": "adc_conq",
+    "Aatrox": "fighter_ad_haste",
+    "Riven": "fighter_ad_haste",
+    "Ambessa": "fighter_ad_valor",
+    "Fiora": "fighter_ad_grasp",
+    "Sett": "fighter_ad_valor",
+    "Pantheon": "fighter_ad_dom",
     "Akshan": "adc_burst",
-    "Teemo": "adc_burst",
+    "Teemo": "mage_poke",
     "Brand": "mage_poke",
     "Vel'Koz": "mage_poke",
     "Lillia": "fighter_ap",
@@ -137,14 +267,563 @@ CHAMPION_RUNE_OVERRIDES = {
     "Gwen": "fighter_ap",
     "Mordekaiser": "fighter_ap",
     "Sylas": "fighter_ap",
-    "Vladimir": "mage_control",
+    "Diana": "assassin_ap_conq",
+    "Akali": "assassin_ap_nomana",
+    "Katarina": "assassin_ap_conq",
+    "Kennen": "mage_burst_nomana",
+    "Vladimir": "mage_control_nomana",
+    "Rumble": "mage_poke_nomana",
     "Singed": "mage_control",
     "Nidalee": "assassin_ap",
     "Jayce": "adc_poke",
-    "Miss Fortune": "adc_poke",
+    "Miss Fortune": "adc_burst",
     "Malphite": "tank_top",
     "Ornn": "tank_top",
     "Sion": "tank_top",
+}
+
+# Builds y runas específicas por rol + múltiples opciones (Principal / Alternativa)
+# Cada entrada es: {rol: [{"label": str, "runes": clave_o_pagina, "items": [3 items]}]}
+ROLE_BUILD_OVERRIDES: dict[str, dict[str, list[dict]]] = {
+    "Ambessa": {
+        "Baron": [
+            {
+                "label": "Top Estándar (Valor · Verde)",
+                "runes": "fighter_ad_valor",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+            {
+                "label": "Top Duelo (Precisión · Amarillo)",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Firmamento desgarrado", "Calibrador de Sterak"],
+            },
+        ],
+        "Jungle": [
+            {
+                "label": "Jungla Estándar (Precisión · Amarillo)",
+                "runes": "fighter_ad",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+            {
+                "label": "Jungla Agresiva (Dominación · Rojo)",
+                "runes": "fighter_ad_dom",
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Rencor de Serylda"],
+            },
+        ],
+    },
+    "Pantheon": {
+        "Jungle": [
+            {
+                "label": "Jungla Burst (Dominación · Rojo)",
+                "runes": "assassin_ad",
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Cuchilla negra"],
+            },
+            {
+                "label": "Jungla Luchador (Precisión · Amarillo)",
+                "runes": "fighter_ad",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+        ],
+        "Baron": [
+            {
+                "label": "Top Bruiser (Precisión · Amarillo)",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+            },
+            {
+                "label": "Top Aguante (Valor · Verde)",
+                "runes": "fighter_ad_valor",
+                "items": ["Cuchilla negra", "Firmamento desgarrado", "Calibrador de Sterak"],
+            },
+        ],
+    },
+    "Aatrox": {
+        "Baron": [
+            {
+                "label": "Top Bruiser (Precisión)",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+            {
+                "label": "Top Aguante (Valor)",
+                "runes": "fighter_ad_valor",
+                "items": ["Eclipse", "Calibrador de Sterak", "Baile de la muerte"],
+            },
+        ],
+        "Jungle": [
+            {
+                "label": "Jungla Letalidad / Drain",
+                "runes": "fighter_ad_dom",
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Cuchilla negra"],
+            },
+            {
+                "label": "Jungla Bruiser",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+        ],
+    },
+    "Nilah": {
+        "Jungle": [
+            {
+                "label": "Crítico + Robo de Vida",
+                "runes": "adc_conq",
+                "items": ["Recaudadora", "Sanguinaria", "Filo infinito"],
+            },
+            {
+                "label": "Anti-Burst (Escudo)",
+                "runes": "adc_dps",
+                "items": ["Recaudadora", "Arcoescudo inmortal", "Filo infinito"],
+            },
+        ],
+    },
+    "Samira": {
+        "Dragon": [
+            {
+                "label": "Crítico Explosivo",
+                "runes": "adc_conq",
+                "items": ["Recaudadora", "Sanguinaria", "Filo infinito"],
+            },
+            {
+                "label": "Supervivencia",
+                "runes": "adc_conq",
+                "items": ["Recaudadora", "Arcoescudo inmortal", "Filo infinito"],
+            },
+        ],
+    },
+    "Riven": {
+        "Baron": [
+            {
+                "label": "Top Haste / Bruiser",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+            {
+                "label": "Top Aguante (Valor)",
+                "runes": "fighter_ad_valor",
+                "items": ["Cuchilla negra", "Firmamento desgarrado", "Calibrador de Sterak"],
+            },
+        ],
+        "Jungle": [
+            {
+                "label": "Jungla Tempo / Burst",
+                "runes": "fighter_ad_dom",
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Cuchilla negra"],
+            },
+            {
+                "label": "Jungla Bruiser",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+        ],
+    },
+    "Lee Sin": {
+        "Jungle": [
+            {
+                "label": "Bruiser Estándar",
+                "runes": "fighter_ad",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+            {
+                "label": "Asesino Letalidad",
+                "runes": "assassin_ad",
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Filo de la noche"],
+            },
+        ],
+    },
+    "Viego": {
+        "Jungle": [
+            {
+                "label": "Bruiser / On-Hit",
+                "runes": "fighter_ad",
+                "items": ["Hoja del rey arruinado", "Fuerza de trinidad", "Baile de la muerte"],
+            },
+            {
+                "label": "Crítico Explosivo",
+                "runes": "adc_conq",
+                "items": ["Recaudadora", "Arcoescudo inmortal", "Filo infinito"],
+            },
+        ],
+        "Baron": [
+            {
+                "label": "Top Duelo",
+                "runes": "fighter_ad",
+                "items": ["Hoja del rey arruinado", "Firmamento desgarrado", "Baile de la muerte"],
+            },
+        ],
+    },
+    "Kayn": {
+        "Jungle": [
+            {
+                "label": "Asesino Azul (Burst)",
+                "runes": "assassin_ad_fs",
+                "items": ["Filo fantasmal de Youmuu", "Filoscuro de Draktharr", "Rencor de Serylda"],
+            },
+            {
+                "label": "Rhaast Rojo (Anti-Tanques)",
+                "runes": "fighter_ad_haste",
+                "items": ["Eclipse", "Cuchilla negra", "Baile de la muerte"],
+            },
+        ],
+    },
+    "Gragas": {
+        "Baron": [
+            {
+                "label": "Top AP Fase / Aguante",
+                "runes": "mage_control",
+                "items": ["Vara de las edades", "Impulso cósmico", "Reloj de arena de Zhonya"],
+            },
+            {
+                "label": "Top Tanque",
+                "runes": "tank_top",
+                "items": ["Corazón de acero", "Égida de fuego solar", "Coraza dual purpúrea"],
+            },
+        ],
+        "Jungle": [
+            {
+                "label": "Jungla AP Burst",
+                "runes": "assassin_ap",
+                "items": ["Eco de Luden", "Orbe infinito", "Reloj de arena de Zhonya"],
+            },
+        ],
+    },
+    "Malphite": {
+        "Baron": [
+            {
+                "label": "Top Tanque Anti-AD",
+                "runes": "tank_top",
+                "items": ["Corazón de acero", "Égida de fuego solar", "Malla de espinas"],
+            },
+            {
+                "label": "Top AP Cometa",
+                "runes": "mage_poke",
+                "items": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
+            },
+        ],
+        "Support": [
+            {
+                "label": "Soporte Iniciador",
+                "runes": "tank_engage",
+                "items": ["Convergencia de Zeke", "Medallón de los Solari de Hierro", "Protector pétreo de gárgola"],
+            },
+            {
+                "label": "Soporte AP Poke",
+                "runes": "mage_poke",
+                "items": ["Eco de Luden", "Tormento de Liandry", "Orbe infinito"],
+            },
+        ],
+    },
+    "Galio": {
+        "Mid": [
+            {
+                "label": "Mid AP Bruiser",
+                "runes": "mage_control",
+                "items": ["Vara de las edades", "Impulso cósmico", "Reloj de arena de Zhonya"],
+            },
+            {
+                "label": "Mid AP Burst",
+                "runes": "mage_burst",
+                "items": ["Eco de Luden", "Orbe infinito", "Reloj de arena de Zhonya"],
+            },
+        ],
+        "Support": [
+            {
+                "label": "Soporte Guardián",
+                "runes": "warden",
+                "items": ["Promesa de caballero", "Medallón de los Solari de Hierro", "Redención"],
+            },
+        ],
+    },
+    "Lux": {
+        "Mid": [
+            {
+                "label": "Mid Burst AP",
+                "runes": "mage_burst",
+                "items": ["Eco de Luden", "Sombrero mortal de Rabadon", "Orbe infinito"],
+            },
+        ],
+        "Support": [
+            {
+                "label": "Soporte Poke / Utilidad",
+                "runes": "mage_poke",
+                "items": ["Eco de Luden", "Antorcha de fuego negro", "Reloj de arena de Zhonya"],
+            },
+            {
+                "label": "Soporte Escudos",
+                "runes": "enchanter",
+                "items": ["Eco armónico", "Incensario ardiente", "Redención"],
+            },
+        ],
+    },
+    "Twisted Fate": {
+        "Mid": [
+            {
+                "label": "Mid AP Estándar",
+                "runes": "mage_control",
+                "items": ["Vara de las edades", "Perdición del liche", "Reloj de arena de Zhonya"],
+            },
+            {
+                "label": "Mid AD / Velocidad",
+                "runes": "adc_fleet",
+                "items": ["Navaja de asalto", "Cañón de fuego rápido", "Filo infinito"],
+            },
+        ],
+    },
+    "Akali": {
+        "Mid": [
+            {
+                "label": "Mid Asesina Burst",
+                "runes": "assassin_ap_nomana",
+                "items": ["Orbe infinito", "Perdición del liche", "Sombrero mortal de Rabadon"],
+            },
+            {
+                "label": "Mid Bruiser Sostenido",
+                "runes": "assassin_ap_conq",
+                "items": ["Creagrietas", "Orbe infinito", "Sombrero mortal de Rabadon"],
+            },
+        ],
+        "Baron": [
+            {
+                "label": "Top Bruiser AP (Conquistador)",
+                "runes": "assassin_ap_conq",
+                "items": ["Creagrietas", "Tormento de Liandry", "Orbe infinito"],
+            },
+            {
+                "label": "Top Burst (Electrocutar)",
+                "runes": "assassin_ap_nomana",
+                "items": ["Orbe infinito", "Creagrietas", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Kennen": {
+        "Baron": [
+            {
+                "label": "Top Teamfight Burst",
+                "runes": "mage_burst_nomana",
+                "items": ["Orbe infinito", "Sombrero mortal de Rabadon", "Cintomisil hextech"],
+            },
+            {
+                "label": "Top Anti-Tanques",
+                "runes": "mage_poke_nomana",
+                "items": ["Tormento de Liandry", "Creagrietas", "Sombrero mortal de Rabadon"],
+            },
+        ],
+        "Mid": [
+            {
+                "label": "Mid Explosivo",
+                "runes": "mage_burst_nomana",
+                "items": ["Orbe infinito", "Sobrecarga tormentosa", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Katarina": {
+        "Mid": [
+            {
+                "label": "AP Burst (Orbe)",
+                "runes": "assassin_ap_nomana",
+                "items": ["Orbe infinito", "Creagrietas", "Sombrero mortal de Rabadon"],
+            },
+            {
+                "label": "AP Conquistador (Peleas Largas)",
+                "runes": "assassin_ap_conq",
+                "items": ["Diente de Nashor", "Creagrietas", "Orbe infinito"],
+            },
+        ],
+    },
+    "Vladimir": {
+        "Mid": [
+            {
+                "label": "Mid Escalado / Fase",
+                "runes": "mage_control_nomana",
+                "items": ["Creagrietas", "Impulso cósmico", "Sombrero mortal de Rabadon"],
+            },
+            {
+                "label": "Mid Burst",
+                "runes": "mage_burst_nomana",
+                "items": ["Orbe infinito", "Sombrero mortal de Rabadon", "Creagrietas"],
+            },
+        ],
+        "Baron": [
+            {
+                "label": "Top Sostenido",
+                "runes": "mage_control_nomana",
+                "items": ["Creagrietas", "Impulso cósmico", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Rumble": {
+        "Baron": [
+            {
+                "label": "Top Quemadura / Bruiser",
+                "runes": "mage_poke_nomana",
+                "items": ["Tormento de Liandry", "Creagrietas", "Sombrero mortal de Rabadon"],
+            },
+            {
+                "label": "Top Burst Teamfight",
+                "runes": "mage_burst_nomana",
+                "items": ["Tormento de Liandry", "Orbe infinito", "Reloj de arena de Zhonya"],
+            },
+        ],
+        "Mid": [
+            {
+                "label": "Mid Burst",
+                "runes": "mage_burst_nomana",
+                "items": ["Tormento de Liandry", "Orbe infinito", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Diana": {
+        "Jungle": [
+            {
+                "label": "Jungla Bruiser (Nashor)",
+                "runes": "assassin_ap_conq",
+                "items": ["Diente de Nashor", "Creagrietas", "Sombrero mortal de Rabadon"],
+            },
+            {
+                "label": "Jungla Burst",
+                "runes": "assassin_ap",
+                "items": ["Orbe infinito", "Perdición del liche", "Sombrero mortal de Rabadon"],
+            },
+        ],
+        "Mid": [
+            {
+                "label": "Mid Asesina AP",
+                "runes": "assassin_ap",
+                "items": ["Orbe infinito", "Perdición del liche", "Sombrero mortal de Rabadon"],
+            },
+            {
+                "label": "Mid Duelo",
+                "runes": "assassin_ap_conq",
+                "items": ["Diente de Nashor", "Creagrietas", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Ekko": {
+        "Jungle": [
+            {
+                "label": "Jungla Burst (Liche)",
+                "runes": "assassin_ap",
+                "items": ["Perdición del liche", "Diente de Nashor", "Sombrero mortal de Rabadon"],
+            },
+        ],
+        "Mid": [
+            {
+                "label": "Mid Burst",
+                "runes": "assassin_ap",
+                "items": ["Perdición del liche", "Orbe infinito", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Amumu": {
+        "Jungle": [
+            {
+                "label": "Jungla Tanque + Quemadura",
+                "runes": "tank_engage",
+                "items": ["Égida de fuego solar", "Tormento de Liandry", "Coraza dual purpúrea"],
+            },
+            {
+                "label": "Jungla AP Bruiser",
+                "runes": "fighter_ap",
+                "items": ["Tormento de Liandry", "Creagrietas", "Reloj de arena de Zhonya"],
+            },
+        ],
+    },
+    "Seraphine": {
+        "Support": [
+            {
+                "label": "Soporte Escudos / Utilidad",
+                "runes": "enchanter",
+                "items": ["Bastón de aguas fluidas", "Eco armónico", "Redención"],
+            },
+        ],
+        "Mid": [
+            {
+                "label": "Mid Mago Control",
+                "runes": "mage_poke",
+                "items": ["Eco de Luden", "Tormento de Liandry", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Karma": {
+        "Support": [
+            {
+                "label": "Soporte Escudos",
+                "runes": "enchanter",
+                "items": ["Eco armónico", "Bastón de aguas fluidas", "Redención"],
+            },
+        ],
+        "Mid": [
+            {
+                "label": "Mid Poke / Burst",
+                "runes": "mage_poke",
+                "items": ["Eco de Luden", "Orbe infinito", "Sombrero mortal de Rabadon"],
+            },
+        ],
+    },
+    "Varus": {
+        "Dragon": [
+            {
+                "label": "On-Hit (Velocidad de Ataque)",
+                "runes": "adc_dps",
+                "items": ["Hoja del rey arruinado", "Huracán de Runaan", "Hoja de furia de Guinsoo"],
+            },
+            {
+                "label": "Poke / Letalidad",
+                "runes": "adc_poke",
+                "items": ["Manamune", "Filo fantasmal de Youmuu", "Rencor de Serylda"],
+            },
+        ],
+    },
+}
+
+# Curva de poder por etapa [Temprano, Medio, Tardío]: 1 = Rojo (Débil), 2 = Amarillo (Medio), 3 = Verde (Fuerte)
+POWER_CURVE_OVERRIDES: dict[str, list[int]] = {
+    "Lee Sin": [3, 2, 1],
+    "Pantheon": [3, 3, 1],
+    "Renekton": [3, 3, 1],
+    "Darius": [3, 3, 1],
+    "Draven": [3, 2, 1],
+    "Lucian": [3, 2, 1],
+    "Kalista": [3, 2, 1],
+    "Caitlyn": [3, 2, 3],
+    "Xin Zhao": [3, 2, 1],
+    "Olaf": [3, 2, 1],
+    "Warwick": [3, 2, 1],
+    "Talon": [3, 3, 1],
+    "Pyke": [3, 2, 1],
+    "Jayce": [3, 3, 1],
+    "Akshan": [3, 2, 1],
+    "Ambessa": [2, 3, 3],
+    "Aatrox": [2, 3, 2],
+    "Riven": [2, 3, 2],
+    "Fiora": [2, 3, 3],
+    "Camille": [1, 3, 3],
+    "Jax": [1, 2, 3],
+    "Irelia": [2, 3, 2],
+    "Sett": [3, 2, 2],
+    "Garen": [2, 3, 2],
+    "Nasus": [1, 2, 3],
+    "Kayle": [1, 2, 3],
+    "Kassadin": [1, 2, 3],
+    "Aurelion Sol": [1, 2, 3],
+    "Veigar": [1, 2, 3],
+    "Vladimir": [1, 2, 3],
+    "Viktor": [1, 2, 3],
+    "Gwen": [1, 2, 3],
+    "Nilah": [1, 2, 3],
+    "Jinx": [1, 2, 3],
+    "Vayne": [1, 2, 3],
+    "Kog'Maw": [1, 2, 3],
+    "Twitch": [1, 2, 3],
+    "Zeri": [1, 2, 3],
+    "Tristana": [2, 2, 3],
+    "Smolder": [1, 2, 3],
+    "Maestro Yi": [1, 2, 3],
+    "Samira": [2, 3, 2],
+    "Yasuo": [2, 3, 3],
+    "Yone": [1, 3, 3],
+    "Senna": [1, 2, 3],
+    "Sona": [1, 2, 3],
 }
 
 KNOCKUP_CHAMPS = {
@@ -354,7 +1033,7 @@ def norm(text: str) -> str:
     return "".join(ch for ch in nfkd if not unicodedata.combining(ch))
 
 
-def infer_vector_and_runes(champ: dict) -> tuple[list[int], str, list[str], list[str]]:
+def infer_vector_and_runes(champ: dict) -> tuple[list[int], str, list[str], list[str], list[int], dict[str, list[dict]]]:
     name = champ["name"]
     roles = champ["roles"]
     dmg = champ["damage"]
@@ -533,7 +1212,198 @@ def infer_vector_and_runes(champ: dict) -> tuple[list[int], str, list[str], list
         poke_range, early_lane, late_scaling, sustain_heal, shield_heavy, anti_dash_zone,
     ]
     items = CHAMPION_ITEM_OVERRIDES.get(name, ITEM_PROFILES[rune_key])
-    return vec, RUNE_PROFILES[rune_key], items, tags
+    power_curve = infer_power_curve(name, roles, vec)
+    role_builds = build_role_builds_for_champion(name, roles, vec, rune_key, items)
+    return vec, RUNE_PROFILES[rune_key], items, tags, power_curve, role_builds
+
+
+def infer_power_curve(name: str, roles: list[str], vec: list[int]) -> list[int]:
+    """Devuelve [early, mid, late] en {1=Rojo/Débil, 2=Amarillo/Medio, 3=Verde/Fuerte}."""
+    if name in POWER_CURVE_OVERRIDES:
+        return POWER_CURVE_OVERRIDES[name]
+
+    early_v = vec[DIM_IDX["early_lane"]]
+    late_v = vec[DIM_IDX["late_scaling"]]
+    tank_v = vec[DIM_IDX["tank"]]
+    burst_v = vec[DIM_IDX["burst"]]
+    engage_v = vec[DIM_IDX["engage"]]
+
+    # Early game
+    if early_v >= 3:
+        early = 3
+    elif late_v >= 3 and early_v <= 1:
+        early = 1
+    elif early_v == 2:
+        early = 2
+    else:
+        early = 2 if ("Support" in roles or "Jungle" in roles) else 2
+
+    # Late game
+    if late_v >= 3:
+        late = 3
+    elif early_v >= 3 and late_v <= 1:
+        late = 1
+    elif late_v == 2 or tank_v >= 3:
+        late = 2 if late_v == 2 else 3
+    else:
+        late = 2
+
+    # Mid game
+    if burst_v >= 3 or engage_v >= 3 or (early == 2 and late == 2):
+        mid = 3
+    elif early == 1 and late == 3:
+        mid = 2
+    elif early == 3 and late == 1:
+        mid = 2
+    else:
+        mid = 2
+
+    return [early, mid, late]
+
+
+def build_role_builds_for_champion(
+    name: str,
+    roles: list[str],
+    vec: list[int],
+    default_rune_key: str,
+    default_items: list[str],
+) -> dict[str, list[dict]]:
+    """Construye opciones de build/runas por rol (al menos Principal + Alternativa cuando aplica)."""
+    ad_v = vec[DIM_IDX["ad"]]
+    ap_v = vec[DIM_IDX["ap"]]
+    tank_v = vec[DIM_IDX["tank"]]
+
+    def resolve_rune(r: str) -> str:
+        return RUNE_PROFILES.get(r, r)
+
+    out: dict[str, list[dict]] = {}
+    override_map = ROLE_BUILD_OVERRIDES.get(name, {})
+
+    for role in roles:
+        if role in override_map:
+            out[role] = [
+                {
+                    "label": opt["label"],
+                    "runes": resolve_rune(opt["runes"]),
+                    "items": list(opt["items"]),
+                }
+                for opt in override_map[role]
+            ]
+            continue
+
+        # Generar opciones inteligentes diferenciadas por rol cuando no hay override manual
+        if role == "Support" and len(roles) > 1:
+            if tank_v >= 2:
+                out[role] = [
+                    {
+                        "label": "Soporte Iniciador",
+                        "runes": RUNE_PROFILES["tank_engage"],
+                        "items": list(ITEM_PROFILES["tank_engage"]),
+                    },
+                    {
+                        "label": "Soporte Guardián",
+                        "runes": RUNE_PROFILES["warden"],
+                        "items": list(ITEM_PROFILES["warden"]),
+                    },
+                ]
+            else:
+                out[role] = [
+                    {
+                        "label": "Soporte Utilidad / Escudos",
+                        "runes": RUNE_PROFILES["enchanter"],
+                        "items": list(ITEM_PROFILES["enchanter"]),
+                    },
+                    {
+                        "label": "Soporte Daño / Poke",
+                        "runes": RUNE_PROFILES["mage_poke"],
+                        "items": list(default_items),
+                    },
+                ]
+            continue
+
+        if role == "Baron" and ad_v >= 2 and tank_v < 3 and "Jungle" in roles:
+            out[role] = [
+                {
+                    "label": "Top Estándar (Valor · Verde)",
+                    "runes": RUNE_PROFILES["fighter_ad_valor"],
+                    "items": list(default_items),
+                },
+                {
+                    "label": "Top Duelo (Precisión · Amarillo)",
+                    "runes": RUNE_PROFILES["fighter_ad"],
+                    "items": list(default_items),
+                },
+            ]
+            continue
+
+        if role == "Jungle" and ad_v >= 2 and tank_v < 3 and "Baron" in roles:
+            out[role] = [
+                {
+                    "label": "Jungla Estándar (Precisión · Amarillo)",
+                    "runes": RUNE_PROFILES["fighter_ad"],
+                    "items": list(default_items),
+                },
+                {
+                    "label": "Jungla Agresiva (Dominación · Rojo)",
+                    "runes": RUNE_PROFILES["fighter_ad_dom"],
+                    "items": ["Filo fantasmal de Youmuu", "Eclipse", "Cuchilla negra"],
+                },
+            ]
+            continue
+
+        # Opción principal + alternativa útil según perfil
+        primary = {
+            "label": "Estándar",
+            "runes": RUNE_PROFILES[default_rune_key],
+            "items": list(default_items),
+        }
+        alt: dict | None = None
+        if default_rune_key in ("fighter_ad", "fighter_ad_haste"):
+            alt = {
+                "label": "Más Aguante (Valor · Verde)",
+                "runes": RUNE_PROFILES["fighter_ad_valor"],
+                "items": ["Eclipse", "Cuchilla negra", "Calibrador de Sterak"],
+            }
+        elif default_rune_key == "fighter_ad_valor":
+            alt = {
+                "label": "Más Daño (Precisión · Amarillo)",
+                "runes": RUNE_PROFILES["fighter_ad"],
+                "items": list(default_items),
+            }
+        elif default_rune_key == "assassin_ad":
+            alt = {
+                "label": "Escalado (Primer golpe)",
+                "runes": RUNE_PROFILES["assassin_ad_fs"],
+                "items": ["Filo fantasmal de Youmuu", "Eclipse", "Rencor de Serylda"],
+            }
+        elif default_rune_key == "adc_dps":
+            alt = {
+                "label": "Sustento (Pies veloces)",
+                "runes": RUNE_PROFILES["adc_fleet"],
+                "items": list(default_items),
+            }
+        elif default_rune_key == "mage_burst":
+            alt = {
+                "label": "Control / Poke (Cometa)",
+                "runes": RUNE_PROFILES["mage_poke"],
+                "items": ["Eco de Luden", "Tormento de Liandry", "Reloj de arena de Zhonya"],
+            }
+        elif default_rune_key == "mage_burst_nomana":
+            alt = {
+                "label": "Quemadura / Sostenido",
+                "runes": RUNE_PROFILES["mage_poke_nomana"],
+                "items": ["Tormento de Liandry", "Creagrietas", "Sombrero mortal de Rabadon"],
+            }
+        elif default_rune_key == "tank_top" and ap_v >= 1:
+            alt = {
+                "label": "Iniciación en Equipo",
+                "runes": RUNE_PROFILES["tank_engage"],
+                "items": list(default_items),
+            }
+
+        out[role] = [primary, alt] if alt is not None else [primary]
+
+    return out
 
 
 def verify_runes_exist(runes_data: dict) -> None:
@@ -543,14 +1413,22 @@ def verify_runes_exist(runes_data: dict) -> None:
             for item in slot_list:
                 valid_names.add(norm(item["name"]))
 
-    for key, page in RUNE_PROFILES.items():
+    def check_page(label: str, page: str) -> None:
         parts = [p.strip() for p in page.split("|")]
         keystone = parts[0]
         primary_list = [x.strip() for x in parts[1].split(":", 1)[1].split(",")]
         secondary = parts[2].split(":", 1)[1].strip()
         for rname in [keystone, *primary_list, secondary]:
             if norm(rname) not in valid_names:
-                raise ValueError(f"Runa inválida en perfil '{key}': {rname}")
+                raise ValueError(f"Runa inválida en '{label}': {rname}")
+
+    for key, page in RUNE_PROFILES.items():
+        check_page(key, page)
+    for champ_name, role_map in ROLE_BUILD_OVERRIDES.items():
+        for role, opts in role_map.items():
+            for opt in opts:
+                r = RUNE_PROFILES.get(opt["runes"], opt["runes"])
+                check_page(f"{champ_name}:{role}:{opt['label']}", r)
 
 
 def verify_items_exist(items_data: dict) -> None:
@@ -568,6 +1446,12 @@ def verify_items_exist(items_data: dict) -> None:
         for it in item_list:
             if norm(it) not in valid_items:
                 raise ValueError(f"Objeto inválido en override '{champ_name}': {it}")
+    for champ_name, role_map in ROLE_BUILD_OVERRIDES.items():
+        for role, opts in role_map.items():
+            for opt in opts:
+                for it in opt["items"]:
+                    if norm(it) not in valid_items:
+                        raise ValueError(f"Objeto inválido en role_build '{champ_name}:{role}': {it}")
     for key, it in SITUATIONAL_ITEMS.items():
         if norm(it) not in valid_items:
             raise ValueError(f"Objeto situacional inválido '{key}': {it}")
@@ -597,6 +1481,46 @@ def build_verified_sparse_tables(valid_champs: set[str]) -> tuple[dict[str, list
     return hard_counters, duos
 
 
+MANALESS_CHAMPS = {
+    "Aatrox", "Akali", "Ambessa", "Dr. Mundo", "Garen", "Gnar", "Katarina",
+    "Kennen", "Lee Sin", "Mordekaiser", "Renekton", "Rengar", "Riven",
+    "Rumble", "Sett", "Shen", "Shyvana", "Tryndamere", "Viego",
+    "Vladimir", "Yasuo", "Yone", "Zed",
+}
+
+MANA_ITEMS_NORM = {
+    norm(x) for x in (
+        "Eco de Luden",
+        "Vara de las edades",
+        "Bastón del arcángel",
+        "Antorcha de fuego negro",
+        "Malignidad",
+        "Manamune",
+        "Corazón de hielo",
+        "Llegada del invierno",
+    )
+}
+
+
+def verify_no_mana_on_manaless(champions_out: dict) -> None:
+    for champ_name in MANALESS_CHAMPS:
+        c = champions_out.get(champ_name)
+        if not c:
+            continue
+        if "banda de mana" in norm(c["runes"]):
+            raise ValueError(f"Campeón sin maná '{champ_name}' tiene Banda de maná en runes base")
+        for it in c["items"]:
+            if norm(it) in MANA_ITEMS_NORM:
+                raise ValueError(f"Campeón sin maná '{champ_name}' tiene objeto de maná '{it}'")
+        for role, opts in c.get("role_builds", {}).items():
+            for opt in opts:
+                if "banda de mana" in norm(opt["runes"]):
+                    raise ValueError(f"Campeón sin maná '{champ_name}' ({role}) tiene Banda de maná")
+                for it in opt["items"]:
+                    if norm(it) in MANA_ITEMS_NORM:
+                        raise ValueError(f"Campeón sin maná '{champ_name}' ({role}) tiene objeto de maná '{it}'")
+
+
 def main() -> None:
     champs_data = json.loads(CHAMPS_PATH.read_text(encoding="utf-8"))
     runes_data = json.loads(RUNES_PATH.read_text(encoding="utf-8"))
@@ -606,14 +1530,18 @@ def main() -> None:
 
     champions_out = {}
     for c in champs_data["champions"]:
-        vec, runes_str, items_list, tags = infer_vector_and_runes(c)
+        vec, runes_str, items_list, tags, power_curve, role_builds = infer_vector_and_runes(c)
         champions_out[c["name"]] = {
             "roles": c["roles"],
             "vec": vec,
             "tags": tags,
             "runes": runes_str,
             "items": items_list,
+            "power_curve": power_curve,
+            "role_builds": role_builds,
         }
+
+    verify_no_mana_on_manaless(champions_out)
 
     w_cnt, w_syn = build_bilinear_matrices()
     hard_counters, duos = build_verified_sparse_tables(set(champions_out.keys()))
@@ -634,6 +1562,8 @@ def main() -> None:
     serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(serialized, encoding="utf-8")
+    if FLUTTER_ASSETS_OUT.parent.exists():
+        FLUTTER_ASSETS_OUT.write_text(serialized, encoding="utf-8")
     if ANDROID_ASSETS_OUT.parent.exists():
         ANDROID_ASSETS_OUT.write_text(serialized, encoding="utf-8")
 
@@ -642,7 +1572,7 @@ def main() -> None:
     total_duos = sum(len(v) for v in duos.values()) // 2
     print(
         f"OK: {OUT_PATH} generado V2 ({len(champions_out)} campeones, {len(DIMS)} dims, "
-        f"{total_hc} hard-counters, {total_duos} duos, {size_kb:.1f} KB). Copiado a Android assets."
+        f"{total_hc} hard-counters, {total_duos} duos, {size_kb:.1f} KB). Copiado a Flutter y Android assets."
     )
 
 

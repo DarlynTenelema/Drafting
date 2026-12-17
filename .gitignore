@@ -122,6 +122,7 @@ local_ai/data/wr_ban_fingerprints.json
 local_ai/coach/data/*.jsonl
 local_ai/debug_crops/
 local_ai/debug_neural/
+local_ai/mcp_patch_updater/staging/
 local_ai/*.zip
 drafting/android/app/src/main/assets/*.onnx
 drafting/android/app/src/main/assets/*.bin

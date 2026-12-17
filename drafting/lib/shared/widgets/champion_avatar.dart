@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/wr_icon_service.dart';
 import '../../theme/app_theme.dart';
 
 /// Avatar local de campeones de Wild Rift cargado desde `assets/champions/{slug}.webp`.
@@ -91,16 +92,29 @@ class ChampionAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Center(
-            child: Text(
-              initial,
-              style: AppTypography.display(
-                fontSize: size * 0.42,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+          errorBuilder: (_, _, _) {
+            final remoteUrl = WrIconService.instance.championRemoteUrl(championName);
+            final fallbackInitial = Center(
+              child: Text(
+                initial,
+                style: AppTypography.display(
+                  fontSize: size * 0.42,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
               ),
-            ),
-          ),
+            );
+            if (remoteUrl != null && remoteUrl.isNotEmpty) {
+              return Image.network(
+                remoteUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallbackInitial,
+              );
+            }
+            return fallbackInitial;
+          },
         ),
       ),
     );

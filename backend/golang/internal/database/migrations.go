@@ -524,4 +524,22 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS slot_timestamps_json text DEFAULT ''`)
 	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS monthly_spend_usd double precision NOT NULL DEFAULT 0`)
 	db.Exec(`ALTER TABLE coach_player_profiles ADD COLUMN IF NOT EXISTS spend_period varchar(7) NOT NULL DEFAULT ''`)
+
+	// Libro de conocimiento / Laboratorio OTA (wr_vectors.json + íconos nuevos por parche)
+	db.Exec(`CREATE TABLE IF NOT EXISTS wr_knowledge_bundles (
+		id varchar(32) PRIMARY KEY,
+		patch_version varchar(64) NOT NULL DEFAULT '',
+		vectors_json text NOT NULL DEFAULT '',
+		icon_manifest_json text NOT NULL DEFAULT '{}',
+		sha256 varchar(64) NOT NULL DEFAULT '',
+		updated_at timestamp with time zone DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE TABLE IF NOT EXISTS wr_knowledge_icons (
+		category varchar(24) NOT NULL,
+		slug varchar(96) NOT NULL,
+		content_type varchar(32) NOT NULL DEFAULT 'image/webp',
+		data bytea NOT NULL,
+		updated_at timestamp with time zone DEFAULT NOW(),
+		PRIMARY KEY (category, slug)
+	)`)
 }

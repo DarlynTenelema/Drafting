@@ -1,5 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../config/app_config.dart';
+import 'wr_icon_service.dart';
+
+/// Opción concreta de runas + objetos core para un rol/estilo de juego.
+class WrBuildOption {
+  final String label;
+  final String runes;
+  final List<String> items;
+
+  const WrBuildOption({
+    required this.label,
+    required this.runes,
+    required this.items,
+  });
+}
 
 /// Información táctica completa de un campeón de Wild Rift (100% offline, < 1 ms).
 class WrChampionData {
@@ -9,6 +28,10 @@ class WrChampionData {
   final Set<String> tags;
   final String runes;
   final List<String> items;
+  /// Curva de poder [Temprano, Medio, Tardío]: 1=Rojo (Débil), 2=Amarillo (Medio), 3=Verde (Fuerte).
+  final List<int> powerCurve;
+  /// Opciones de runas y objetos agrupadas por rol ('Baron', 'Jungle', 'Mid', 'Dragon', 'Support').
+  final Map<String, List<WrBuildOption>> roleBuilds;
 
   const WrChampionData({
     required this.name,
@@ -17,7 +40,23 @@ class WrChampionData {
     required this.tags,
     required this.runes,
     required this.items,
+    this.powerCurve = const [2, 2, 2],
+    this.roleBuilds = const {},
   });
+
+  /// Devuelve las opciones de build/runas para un rol concreto (con fallback seguro).
+  List<WrBuildOption> optionsForRole(String? role) {
+    if (role != null && roleBuilds.containsKey(role) && roleBuilds[role]!.isNotEmpty) {
+      return roleBuilds[role]!;
+    }
+    if (roles.isNotEmpty) {
+      final first = roleBuilds[roles.first];
+      if (first != null && first.isNotEmpty) return first;
+    }
+    return [
+      WrBuildOption(label: 'Estándar', runes: runes, items: items),
+    ];
+  }
 
   // Índices del vector de 16 dimensiones
   static const int ad = 0;
@@ -75,6 +114,8 @@ class WrChampionData {
 /// Ficha enriquecida de un campeón para la pantalla de Builds, Runas, Counters y Combos.
 class WrChampionProfile {
   final WrChampionData data;
+  final String selectedRole;
+  final List<WrBuildOption> buildOptions;
   final List<String> strongAgainst;
   final List<String> weakAgainst;
   final List<String> bestCombos;
@@ -83,6 +124,8 @@ class WrChampionProfile {
 
   const WrChampionProfile({
     required this.data,
+    required this.selectedRole,
+    required this.buildOptions,
     required this.strongAgainst,
     required this.weakAgainst,
     required this.bestCombos,
@@ -179,6 +222,16 @@ class WrMathEngineService {
   static final WrMathEngineService instance = WrMathEngineService._();
 
   bool _loaded = false;
+  bool _otaSyncInFlight = false;
+  String _patchVersion = '';
+  final ValueNotifier<int> otaRevision = ValueNotifier<int>(0);
+
+  static const String _otaVectorsKey = 'wr_vectors_ota_json';
+  static const String _otaShaKey = 'wr_vectors_ota_sha256';
+  static const String _otaLastCheckMsKey = 'wr_vectors_ota_last_check_ms';
+  static const Duration _otaCheckInterval = Duration(hours: 6);
+
+  String get patchVersion => _patchVersion;
   final Map<String, List<String>> _lanes = {};
   final Map<String, WrChampionData> _champions = {};
   final Map<String, String> _lookup = {};
@@ -251,59 +304,173 @@ class WrMathEngineService {
   }
 
   Future<void> ensureLoaded() async {
-    if (_loaded) return;
-    final raw = await rootBundle.loadString('assets/data/wr_vectors.json');
-    final root = jsonDecode(raw) as Map<String, dynamic>;
+    if (_loaded) {
+      unawaited(syncOtaInBackground());
+      return;
+    }
 
-    _wCnt = (root['w_cnt'] as List<dynamic>? ?? [])
-        .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
-        .toList();
-    _wSyn = (root['w_syn'] as List<dynamic>? ?? [])
-        .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
-        .toList();
+    bool loadedFromOta = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedOta = prefs.getString(_otaVectorsKey);
+      if (cachedOta != null && cachedOta.length > 5000) {
+        loadedFromOta = _parseAndApplyVectors(cachedOta);
+      }
+    } catch (_) {
+      loadedFromOta = false;
+    }
 
-    final hcMap = root['hard_counters'] as Map<String, dynamic>? ?? {};
-    hcMap.forEach((k, v) {
-      _hardCounters[k] = (v as List<dynamic>).map((e) => e.toString()).toSet();
-    });
-
-    final duosMap = root['duos'] as Map<String, dynamic>? ?? {};
-    duosMap.forEach((k, v) {
-      _duos[k] = (v as List<dynamic>).map((e) => e.toString()).toSet();
-    });
-
-    final sitMap = root['situational_items'] as Map<String, dynamic>? ?? {};
-    sitMap.forEach((k, v) {
-      _situationalItems[k] = v.toString();
-    });
-
-    final lanesMap = root['lanes'] as Map<String, dynamic>? ?? {};
-    lanesMap.forEach((k, v) {
-      _lanes[k] = (v as List<dynamic>).map((e) => e.toString()).toList();
-    });
-
-    final champsMap = root['champions'] as Map<String, dynamic>? ?? {};
-    champsMap.forEach((name, value) {
-      final obj = value as Map<String, dynamic>;
-      final roles = (obj['roles'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
-      final vecRaw = (obj['vec'] as List<dynamic>? ?? []).map((e) => (e as num).toInt()).toList();
-      final vec = List<int>.generate(16, (i) => i < vecRaw.length ? vecRaw[i] : 0);
-      final tags = (obj['tags'] as List<dynamic>? ?? []).map((e) => e.toString()).toSet();
-      final runes = (obj['runes'] ?? '').toString();
-      final items = (obj['items'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
-
-      _champions[name] = WrChampionData(
-        name: name,
-        roles: roles,
-        vec: vec,
-        tags: tags,
-        runes: runes,
-        items: items,
-      );
-      _lookup[_norm(name)] = name;
-    });
+    if (!loadedFromOta) {
+      final raw = await rootBundle.loadString('assets/data/wr_vectors.json');
+      _parseAndApplyVectors(raw);
+    }
 
     _loaded = true;
+    unawaited(syncOtaInBackground());
+  }
+
+  /// Verifica en segundo plano (máx. cada 6 h) si hay un nuevo parche OTA en el backend
+  /// sin bloquear la UI y manteniendo 100% compatibilidad offline.
+  Future<void> syncOtaInBackground({bool force = false}) async {
+    if (_otaSyncInFlight) return;
+    _otaSyncInFlight = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!force) {
+        final lastMs = prefs.getInt(_otaLastCheckMsKey) ?? 0;
+        final elapsed = DateTime.now().millisecondsSinceEpoch - lastMs;
+        if (elapsed < _otaCheckInterval.inMilliseconds) {
+          return;
+        }
+      }
+      await prefs.setInt(_otaLastCheckMsKey, DateTime.now().millisecondsSinceEpoch);
+
+      final metaRes = await http
+          .get(AppConfig.apiUri('/wr-data/meta'))
+          .timeout(const Duration(seconds: 6));
+      if (metaRes.statusCode != 200) return;
+
+      final meta = jsonDecode(metaRes.body) as Map<String, dynamic>;
+      if (meta['available'] != true) return;
+      final remoteSha = (meta['sha256'] ?? '').toString().trim();
+      final localSha = prefs.getString(_otaShaKey) ?? '';
+      if (remoteSha.isEmpty || (remoteSha == localSha && !force)) return;
+
+      final vecRes = await http
+          .get(AppConfig.apiUri('/wr-data/vectors'))
+          .timeout(const Duration(seconds: 10));
+      if (vecRes.statusCode != 200 || vecRes.body.length < 5000) return;
+
+      if (_parseAndApplyVectors(vecRes.body)) {
+        await prefs.setString(_otaVectorsKey, vecRes.body);
+        await prefs.setString(_otaShaKey, remoteSha);
+
+        // Descargar manifiesto de íconos nuevos OTA (si existe)
+        try {
+          final manRes = await http
+              .get(AppConfig.apiUri('/wr-data/icon-manifest'))
+              .timeout(const Duration(seconds: 6));
+          if (manRes.statusCode == 200 && manRes.body.isNotEmpty) {
+            await WrIconService.instance.saveOtaManifestJson(manRes.body);
+          }
+        } catch (_) {}
+
+        otaRevision.value++;
+      }
+    } catch (_) {
+      // Silencioso: si no hay red o el servidor no ha publicado OTA todavía, sigue offline normal.
+    } finally {
+      _otaSyncInFlight = false;
+    }
+  }
+
+  bool _parseAndApplyVectors(String raw) {
+    try {
+      final root = jsonDecode(raw) as Map<String, dynamic>;
+      final champsMap = root['champions'] as Map<String, dynamic>? ?? {};
+      if (champsMap.length < 100) return false;
+
+      _patchVersion = (root['version'] ?? '').toString();
+      _wCnt = (root['w_cnt'] as List<dynamic>? ?? [])
+          .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
+          .toList();
+      _wSyn = (root['w_syn'] as List<dynamic>? ?? [])
+          .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
+          .toList();
+
+      _hardCounters.clear();
+      final hcMap = root['hard_counters'] as Map<String, dynamic>? ?? {};
+      hcMap.forEach((k, v) {
+        _hardCounters[k] = (v as List<dynamic>).map((e) => e.toString()).toSet();
+      });
+
+      _duos.clear();
+      final duosMap = root['duos'] as Map<String, dynamic>? ?? {};
+      duosMap.forEach((k, v) {
+        _duos[k] = (v as List<dynamic>).map((e) => e.toString()).toSet();
+      });
+
+      final sitMap = root['situational_items'] as Map<String, dynamic>? ?? {};
+      sitMap.forEach((k, v) {
+        _situationalItems[k] = v.toString();
+      });
+
+      _lanes.clear();
+      final lanesMap = root['lanes'] as Map<String, dynamic>? ?? {};
+      lanesMap.forEach((k, v) {
+        _lanes[k] = (v as List<dynamic>).map((e) => e.toString()).toList();
+      });
+
+      _champions.clear();
+      _lookup.clear();
+      champsMap.forEach((name, value) {
+        final obj = value as Map<String, dynamic>;
+        final roles = (obj['roles'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+        final vecRaw = (obj['vec'] as List<dynamic>? ?? []).map((e) => (e as num).toInt()).toList();
+        final vec = List<int>.generate(16, (i) => i < vecRaw.length ? vecRaw[i] : 0);
+        final tags = (obj['tags'] as List<dynamic>? ?? []).map((e) => e.toString()).toSet();
+        final runes = (obj['runes'] ?? '').toString();
+        final items = (obj['items'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+        final pcRaw = (obj['power_curve'] as List<dynamic>? ?? []).map((e) => (e as num).toInt()).toList();
+        final powerCurve = pcRaw.length == 3
+            ? pcRaw.map((v) => v.clamp(1, 3)).toList()
+            : const [2, 2, 2];
+
+        final roleBuilds = <String, List<WrBuildOption>>{};
+        final rbRaw = obj['role_builds'] as Map<String, dynamic>? ?? {};
+        rbRaw.forEach((roleKey, listVal) {
+          final opts = <WrBuildOption>[];
+          for (final entry in (listVal as List<dynamic>? ?? [])) {
+            final m = entry as Map<String, dynamic>;
+            final optRunes = (m['runes'] ?? runes).toString();
+            final optItems = (m['items'] as List<dynamic>? ?? items).map((e) => e.toString()).toList();
+            opts.add(WrBuildOption(
+              label: (m['label'] ?? 'Estándar').toString(),
+              runes: optRunes,
+              items: optItems,
+            ));
+          }
+          if (opts.isNotEmpty) {
+            roleBuilds[roleKey] = opts;
+          }
+        });
+
+        _champions[name] = WrChampionData(
+          name: name,
+          roles: roles,
+          vec: vec,
+          tags: tags,
+          runes: runes,
+          items: items,
+          powerCurve: powerCurve,
+          roleBuilds: roleBuilds,
+        );
+        _lookup[_norm(name)] = name;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   List<WrChampionData> get allChampions {
@@ -363,49 +530,89 @@ class WrMathEngineService {
     return _situationalItems['anti_shield_ad'] ?? 'Colmillo de serpiente';
   }
 
-  /// Devuelve la ficha completa de Builds, Runas, Counters y Combos de un campeón.
-  WrChampionProfile? getChampionProfile(String name) {
+  /// Devuelve la ficha completa de Builds, Runas, Counters y Combos de un campeón,
+  /// filtrando matchups y opciones de build/runas al rol seleccionado.
+  WrChampionProfile? getChampionProfile(String name, {String? role}) {
     final resolved = resolveChampion(name);
     if (resolved == null) return null;
     final champ = _champions[resolved];
     if (champ == null) return null;
 
-    // 1. Fuerte contra (hard counters primero + top bilineal)
-    final strongSet = <String>{...?_hardCounters[resolved]};
+    final activeRole = (role != null && champ.roles.contains(role))
+        ? role
+        : (champ.roles.isNotEmpty ? champ.roles.first : 'Mid');
+
+    final sameRolePool = (_lanes[activeRole] ?? const <String>[]).toSet();
+    final buildOptions = champ.optionsForRole(activeRole);
+
+    // 1. Fuerte contra (matchups favorables del MISMO ROL: hard counters primero + ventaja bilineal neta)
+    final strongSet = <String>{};
+    for (final target in (_hardCounters[resolved] ?? const <String>{})) {
+      if (sameRolePool.contains(target) && target != resolved) {
+        strongSet.add(target);
+      }
+    }
     if (strongSet.length < 6) {
       final scored = <MapEntry<String, double>>[];
-      _champions.forEach((otherName, other) {
-        if (otherName == resolved || strongSet.contains(otherName)) return;
-        final s = _bilinearDot(champ.vec, _wCnt, other.vec);
-        if (s > 0.5) scored.add(MapEntry(otherName, s));
-      });
+      for (final otherName in sameRolePool) {
+        if (otherName == resolved || strongSet.contains(otherName)) continue;
+        final other = _champions[otherName];
+        if (other == null) continue;
+        // Evitar marcar como "fuerte contra" a un rival que le hace hard counter directo
+        if (_hardCounters[otherName]?.contains(resolved) == true) continue;
+        final advantage = _bilinearDot(champ.vec, _wCnt, other.vec) -
+            0.40 * _bilinearDot(other.vec, _wCnt, champ.vec);
+        scored.add(MapEntry(otherName, advantage));
+      }
       scored.sort((a, b) => b.value.compareTo(a.value));
       for (final e in scored) {
         if (strongSet.length >= 6) break;
-        strongSet.add(e.key);
+        if (e.value > 0.15) strongSet.add(e.key);
+      }
+    }
+    // Fallback solo si el rol tiene muy pocos resultados positivos
+    if (strongSet.length < 4) {
+      for (final target in (_hardCounters[resolved] ?? const <String>{})) {
+        if (strongSet.length >= 6) break;
+        if (target != resolved) strongSet.add(target);
       }
     }
 
-    // 2. Débil contra (quién le hace hard counter + top bilineal inverso)
+    // 2. Débil contra (matchups desfavorables del MISMO ROL: hard counters inversos + desventaja neta)
     final weakSet = <String>{};
     _hardCounters.forEach((counterName, targets) {
-      if (targets.contains(resolved)) weakSet.add(counterName);
+      if (targets.contains(resolved) && sameRolePool.contains(counterName) && counterName != resolved) {
+        weakSet.add(counterName);
+      }
     });
     if (weakSet.length < 6) {
       final scored = <MapEntry<String, double>>[];
-      _champions.forEach((otherName, other) {
-        if (otherName == resolved || weakSet.contains(otherName)) return;
-        final s = _bilinearDot(other.vec, _wCnt, champ.vec);
-        if (s > 0.5) scored.add(MapEntry(otherName, s));
-      });
+      for (final otherName in sameRolePool) {
+        if (otherName == resolved || weakSet.contains(otherName) || strongSet.contains(otherName)) {
+          continue;
+        }
+        final other = _champions[otherName];
+        if (other == null) continue;
+        if (_hardCounters[resolved]?.contains(otherName) == true) continue;
+        final disadvantage = _bilinearDot(other.vec, _wCnt, champ.vec) -
+            0.40 * _bilinearDot(champ.vec, _wCnt, other.vec);
+        scored.add(MapEntry(otherName, disadvantage));
+      }
       scored.sort((a, b) => b.value.compareTo(a.value));
       for (final e in scored) {
         if (weakSet.length >= 6) break;
-        weakSet.add(e.key);
+        if (e.value > 0.15) weakSet.add(e.key);
       }
     }
+    if (weakSet.length < 4) {
+      _hardCounters.forEach((counterName, targets) {
+        if (weakSet.length < 6 && targets.contains(resolved) && counterName != resolved) {
+          weakSet.add(counterName);
+        }
+      });
+    }
 
-    // 3. Mejores combos / sinergias (duos verificados + top sinergia bilineal)
+    // 3. Mejores combos / sinergias (duos verificados + top sinergia bilineal de otros roles)
     final comboSet = <String>{...?_duos[resolved]};
     _duos.forEach((partner, list) {
       if (list.contains(resolved)) comboSet.add(partner);
@@ -414,10 +621,10 @@ class WrMathEngineService {
       final scored = <MapEntry<String, double>>[];
       _champions.forEach((otherName, other) {
         if (otherName == resolved || comboSet.contains(otherName)) return;
-        // Preferir aliados de otro rol para combos reales
-        final sharesOnlySameRole =
-            other.roles.length == 1 && champ.roles.length == 1 && other.roles.first == champ.roles.first;
-        if (sharesOnlySameRole) return;
+        // Preferir aliados que no compitan por la misma línea activa
+        final sharesOnlyActiveRole =
+            other.roles.length == 1 && other.roles.first == activeRole;
+        if (sharesOnlyActiveRole) return;
         final s = _bilinearDot(champ.vec, _wSyn, other.vec);
         if (s > 0.4) scored.add(MapEntry(otherName, s));
       });
@@ -430,6 +637,8 @@ class WrMathEngineService {
 
     return WrChampionProfile(
       data: champ,
+      selectedRole: activeRole,
+      buildOptions: buildOptions,
       strongAgainst: strongSet.take(6).toList(),
       weakAgainst: weakSet.take(6).toList(),
       bestCombos: comboSet.take(6).toList(),
@@ -557,8 +766,9 @@ class WrMathEngineService {
         reasons.add(c.plainStrengths.first);
       }
 
-      // Build adaptada (inyectando Cortacuras o Antiescudos si hace falta)
-      final adaptedItems = List<String>.from(c.items);
+      // Build adaptada al rol seleccionado (inyectando Cortacuras o Antiescudos si hace falta)
+      final roleOption = c.optionsForRole(normRole).first;
+      final adaptedItems = List<String>.from(roleOption.items);
       if (needAntiHeal) {
         final ah = _antiHealFor(c);
         if (!adaptedItems.contains(ah)) {
@@ -575,7 +785,7 @@ class WrMathEngineService {
       return ManualPickRecommendation(
         name: name,
         score: score,
-        runes: c.runes,
+        runes: roleOption.runes,
         items: adaptedItems,
         reasons: reasons.take(3).toList(),
         comboAllies: comboAllies.take(3).toList(),

@@ -95,6 +95,17 @@ func main() {
 		r.Get("/app/version", handlers.GetAppVersion)
 		r.Post("/app/version", handlers.SetAppVersion)
 
+		// Libro de conocimiento / Laboratorio OTA (solo lectura pública + publicación protegida por secreto)
+		r.Get("/wr-data/meta", handlers.GetWrKnowledgeMeta)
+		r.Get("/wr-data/vectors", handlers.GetWrKnowledgeVectors)
+		r.Get("/wr-data/icon-manifest", handlers.GetWrKnowledgeIconManifest)
+		r.Get("/wr-data/icons/{category}/{slug}", handlers.GetWrKnowledgeIcon)
+		r.Group(func(r chi.Router) {
+			r.Use(authRateLimit)
+			r.Post("/wr-data/publish", handlers.PublishWrKnowledgeBundle)
+			r.Post("/wr-data/icons", handlers.UploadWrKnowledgeIcon)
+		})
+
 		// Events, Live Stream Alerts & Official Social Networks Hub
 		r.Get("/events", handlers.GetEventsHub)
 

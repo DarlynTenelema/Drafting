@@ -1,15 +1,21 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../config/app_config.dart';
 
-/// Servicio ligero para resolver las rutas locales de íconos de Objetos, Runas y Tiers
-/// recortados de Wild Rift (`assets/icons/`).
+/// Servicio ligero para resolver las rutas locales (y remotas OTA) de íconos de Objetos, Runas,
+/// Campeones nuevos y Tiers de Wild Rift (`assets/icons/` + caché OTA).
 class WrIconService {
   WrIconService._();
   static final WrIconService instance = WrIconService._();
 
+  static const String _otaManifestPrefsKey = 'wr_icon_manifest_ota_json';
+
   bool _loaded = false;
   final Map<String, String> _items = {};
   final Map<String, String> _runes = {};
+  final Map<String, String> _remoteChampions = {};
 
   static const Map<String, String> _accentMap = {
     'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a',
@@ -48,7 +54,86 @@ class WrIconService {
     } catch (_) {
       // Fallback silencioso a texto si faltara el manifiesto
     }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final otaRaw = prefs.getString(_otaManifestPrefsKey);
+      if (otaRaw != null && otaRaw.isNotEmpty) {
+        applyOtaManifestJson(otaRaw);
+      }
+    } catch (_) {}
     _loaded = true;
+  }
+
+  /// Aplica un manifiesto de íconos OTA (nuevos objetos/runas/campeones descargados por parche).
+  void applyOtaManifestJson(String rawJson) {
+    try {
+      final obj = jsonDecode(rawJson) as Map<String, dynamic>;
+      String toFullUrl(String path) {
+        final trimmed = path.trim();
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+          return trimmed;
+        }
+        return AppConfig.apiUri(trimmed).toString();
+      }
+
+      final itemsMap = obj['items'] as Map<String, dynamic>? ?? {};
+      for (final e in itemsMap.entries) {
+        final key = normalizeKey(e.key);
+        if (key.isNotEmpty && !_items.containsKey(key)) {
+          _items[key] = toFullUrl(e.value.toString());
+        }
+      }
+      final runesMap = obj['runes'] as Map<String, dynamic>? ?? {};
+      for (final e in runesMap.entries) {
+        final key = normalizeKey(e.key);
+        if (key.isNotEmpty && !_runes.containsKey(key)) {
+          _runes[key] = toFullUrl(e.value.toString());
+        }
+      }
+      final champsMap = obj['champions'] as Map<String, dynamic>? ?? {};
+      for (final e in champsMap.entries) {
+        final key = normalizeKey(e.key);
+        if (key.isNotEmpty) {
+          _remoteChampions[key] = toFullUrl(e.value.toString());
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> saveOtaManifestJson(String rawJson) async {
+    applyOtaManifestJson(rawJson);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_otaManifestPrefsKey, rawJson);
+    } catch (_) {}
+  }
+
+  /// Devuelve URL remota OTA de un campeón nuevo si no existe todavía en `assets/champions/`.
+  String? championRemoteUrl(String champName) {
+    final key = normalizeKey(champName);
+    if (key.isEmpty) return null;
+    return _remoteChampions[key];
+  }
+
+  /// Renderiza un ícono ya sea desde `assets/` (offline) o desde URL remota OTA (`https://...`).
+  static Widget buildIconWidget(
+    String? source, {
+    required Widget fallback,
+    BoxFit fit = BoxFit.cover,
+  }) {
+    if (source == null || source.isEmpty) return fallback;
+    if (source.startsWith('http://') || source.startsWith('https://')) {
+      return Image.network(
+        source,
+        fit: fit,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return Image.asset(
+      source,
+      fit: fit,
+      errorBuilder: (_, _, _) => fallback,
+    );
   }
 
   String? _find(Map<String, String> map, String rawName) {
@@ -98,24 +183,91 @@ class WrIconService {
     }
   }
 
-  /// Separa la cadena de runas de `wr_vectors.json` en los 5 nombres individuales.
-  static List<String> parseRuneNames(String fullRunes) {
-    final out = <String>[];
+  /// Extrae texto después del primer ':' (evita romper nombres como "Leyenda: Presteza").
+  static String _afterFirstColon(String raw) {
+    final idx = raw.indexOf(':');
+    if (idx < 0) return raw.trim();
+    return raw.substring(idx + 1).trim();
+  }
+
+  /// Extrae el nombre de la rama antes del primer ':' (ej. "Precisión", "Valor", "Dominación", "Inspiración").
+  static String _beforeFirstColon(String raw) {
+    final idx = raw.indexOf(':');
+    if (idx < 0) return '';
+    return raw.substring(0, idx).trim();
+  }
+
+  /// Parsea una página completa de runas de Wild Rift (1 Clave + 3 Primarias + 1 Secundaria)
+  /// conservando la rama de cada bloque para colorear y etiquetar correctamente en la UI.
+  static ParsedRunePage parseRunePage(String fullRunes) {
     final parts = fullRunes.split('|').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    if (parts.isEmpty) return out;
-    final ks = parts[0].contains(':') ? parts[0].split(':').last.trim() : parts[0];
-    if (ks.isNotEmpty) out.add(ks);
+    if (parts.isEmpty) {
+      return const ParsedRunePage(
+        keystone: '',
+        primaryTree: '',
+        primaryRunes: [],
+        secondaryTree: '',
+        secondaryRune: '',
+      );
+    }
+
+    final keystone = _afterFirstColon(parts[0]);
+    var primaryTree = '';
+    final primaryRunes = <String>[];
     if (parts.length >= 2) {
-      final prim = parts[1].contains(':') ? parts[1].split(':').last : parts[1];
-      for (final p in prim.split(',')) {
+      primaryTree = _beforeFirstColon(parts[1]);
+      final primBody = _afterFirstColon(parts[1]);
+      for (final p in primBody.split(',')) {
         final t = p.trim();
-        if (t.isNotEmpty) out.add(t);
+        if (t.isNotEmpty) primaryRunes.add(t);
       }
     }
+
+    var secondaryTree = '';
+    var secondaryRune = '';
     if (parts.length >= 3) {
-      final sec = parts[2].contains(':') ? parts[2].split(':').last.trim() : parts[2];
-      if (sec.isNotEmpty) out.add(sec);
+      secondaryTree = _beforeFirstColon(parts[2]);
+      secondaryRune = _afterFirstColon(parts[2]);
     }
+
+    return ParsedRunePage(
+      keystone: keystone,
+      primaryTree: primaryTree,
+      primaryRunes: primaryRunes,
+      secondaryTree: secondaryTree,
+      secondaryRune: secondaryRune,
+    );
+  }
+
+  /// Separa la cadena de runas de `wr_vectors.json` en los 5 nombres individuales
+  /// (1 Runa Clave + 3 Rama Principal + 1 Rama Secundaria).
+  static List<String> parseRuneNames(String fullRunes) {
+    final page = parseRunePage(fullRunes);
+    return page.allRunes;
+  }
+}
+
+/// Estructura parseada de una página completa de 5 runas de Wild Rift.
+class ParsedRunePage {
+  final String keystone;
+  final String primaryTree;
+  final List<String> primaryRunes;
+  final String secondaryTree;
+  final String secondaryRune;
+
+  const ParsedRunePage({
+    required this.keystone,
+    required this.primaryTree,
+    required this.primaryRunes,
+    required this.secondaryTree,
+    required this.secondaryRune,
+  });
+
+  List<String> get allRunes {
+    final out = <String>[];
+    if (keystone.isNotEmpty) out.add(keystone);
+    out.addAll(primaryRunes);
+    if (secondaryRune.isNotEmpty) out.add(secondaryRune);
     return out.toSet().take(5).toList();
   }
 }

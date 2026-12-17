@@ -187,23 +187,28 @@ class MainActivity : FlutterActivity() {
                 appUpdateManager = it
             }
             manager.appUpdateInfo.addOnSuccessListener { info ->
-                if (info.installStatus() == InstallStatus.DOWNLOADED) {
-                    eventSink?.success(
-                        mapOf(
-                            "status" to "UPDATE_DOWNLOADED",
-                            "code" to 205,
-                            "message" to "Update downloaded in background"
+                try {
+                    if (isFinishing || isDestroyed) return@addOnSuccessListener
+                    if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                        eventSink?.success(
+                            mapOf(
+                                "status" to "UPDATE_DOWNLOADED",
+                                "code" to 205,
+                                "message" to "Update downloaded in background"
+                            )
                         )
-                    )
-                } else if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
-                    if (info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
-                        manager.startUpdateFlowForResult(
-                            info,
-                            this,
-                            AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
-                            REQUEST_CODE_IN_APP_UPDATE
-                        )
+                    } else if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                        if (info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
+                            manager.startUpdateFlowForResult(
+                                info,
+                                this,
+                                AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
+                                REQUEST_CODE_IN_APP_UPDATE
+                            )
+                        }
                     }
+                } catch (_: Exception) {
+                    // Evita crash por IntentSender$SendIntentException si la Activity ya no está activa
                 }
             }
         } catch (_: Exception) {}
