@@ -30,12 +30,14 @@ import '../shared/widgets/pro_feature_lock_view.dart';
 import '../shared/widgets/tutorial_dialog.dart';
 import '../features/simulator/screens/simulator_hub_screen.dart';
 import 'app_guide_screen.dart';
+import 'bug_report_screen.dart';
 import 'builds_screen.dart';
 import 'coach_chat_screen.dart';
 import 'events_screen.dart';
 import 'login_screen.dart';
 import 'manual_draft_screen.dart';
 import 'store_screen.dart';
+import 'system_phases_guide_screen.dart';
 import 'voice_hub_screen.dart';
 
 class IndexScreen extends StatefulWidget {
@@ -582,6 +584,28 @@ class _IndexScreenState extends State<IndexScreen>
     );
   }
 
+  Future<void> _openSystemShowcase() async {
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SystemPhasesGuideScreen(
+          onOpenBugReport: _openBugReport,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openBugReport() async {
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BugReportScreen(userEmail: _user.userEmail),
+      ),
+    );
+  }
+
   /// Restaura la orientación vertical y barra del sistema al salir del Simulador 2D.
   Future<void> _restorePortraitOrientation() async {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -747,6 +771,8 @@ class _IndexScreenState extends State<IndexScreen>
       liveEvent: _liveEvent,
       onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
       onOpenAppGuide: _openAppGuide,
+      onOpenSystemShowcase: _openSystemShowcase,
+      onOpenBugReport: _openBugReport,
       onOpenBriefNotifications: _openEventsScreen,
       onOpenStore: _openStoreScreen,
       onOpenSecurityInfo: () => HomeModals.showSecurityInfoDialog(context),

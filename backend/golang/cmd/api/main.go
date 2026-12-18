@@ -159,6 +159,13 @@ func main() {
 			r.Post("/voice/rooms/{room_id}/disconnect-peer", handlers.DisconnectVoicePeer)
 			r.Post("/voice/rooms/{room_id}/rate", handlers.RateVoicePeer)
 			r.Post("/voice/moderation/strike", handlers.ReportVoiceModerationStrike)
+
+			// Reportes de errores del sistema con capturas de pantalla (usuarios + buzón admin)
+			r.Post("/reports/bug", handlers.SubmitSystemBugReport)
+			r.Get("/reports/admin", handlers.AdminListBugReports)
+			r.Get("/reports/admin/{id}", handlers.AdminGetBugReportDetail)
+			r.Put("/reports/admin/{id}/status", handlers.AdminUpdateBugReportStatus)
+			r.Delete("/reports/admin/{id}", handlers.AdminDeleteBugReport)
 		})
 	}
 

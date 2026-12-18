@@ -23,6 +23,8 @@ class HomeTabView extends StatelessWidget {
 
   final VoidCallback onOpenDrawer;
   final VoidCallback onOpenAppGuide;
+  final VoidCallback onOpenSystemShowcase;
+  final VoidCallback onOpenBugReport;
   final VoidCallback onOpenBriefNotifications;
   final VoidCallback onOpenStore;
   final VoidCallback onOpenSecurityInfo;
@@ -46,6 +48,8 @@ class HomeTabView extends StatelessWidget {
     required this.liveEvent,
     required this.onOpenDrawer,
     required this.onOpenAppGuide,
+    required this.onOpenSystemShowcase,
+    required this.onOpenBugReport,
     required this.onOpenBriefNotifications,
     required this.onOpenStore,
     required this.onOpenSecurityInfo,
@@ -83,17 +87,19 @@ class HomeTabView extends StatelessWidget {
             const SizedBox(height: 8),
             _buildUpdateBanner(lang),
             if (liveEvent != null) _buildLiveEventBanner(lang),
-            const Spacer(flex: 3),
+            const Spacer(flex: 2),
             Center(
               child: HextechOrb(
                 isActive: isActive,
                 onTap: onToggleService,
               ),
             ),
-            const SizedBox(height: 26),
+            const SizedBox(height: 22),
             _buildOrbStatusPill(lang),
+            const SizedBox(height: 16),
+            _buildSystemActionButtons(),
             Expanded(
-              flex: 4,
+              flex: 3,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onVerticalDragEnd: _handleSwipeUp,
@@ -614,6 +620,87 @@ class HomeTabView extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSystemActionButtons() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onOpenSystemShowcase();
+            },
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: AppTheme.hextechCyan.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: AppTheme.hextechCyan.withValues(alpha: 0.48),
+                  width: 1.1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 16,
+                    color: AppTheme.hextechCyan,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Lo que hace el sistema',
+                    style: AppTypography.display(
+                      fontSize: 12.8,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onOpenBugReport();
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.add_a_photo_outlined,
+                    size: 14,
+                    color: AppColors.hextechYellowLight.withValues(alpha: 0.9),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Si el sistema se equivocó, envía tus capturas',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.body(
+                        fontSize: 11.6,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.hextechYellowLight.withValues(alpha: 0.92),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

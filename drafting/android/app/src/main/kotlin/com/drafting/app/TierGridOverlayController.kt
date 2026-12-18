@@ -36,6 +36,7 @@ class TierGridOverlayController(
     private val tierBitmaps = HashMap<String, Bitmap>()
     private var overlayView: TierOverlayCanvasView? = null
     private var attached = false
+    private val autoHideRunnable = Runnable { clear() }
 
     fun isVisible(): Boolean = attached
 
@@ -62,8 +63,9 @@ class TierGridOverlayController(
         }
     }
 
-    fun showBadges(placements: List<BadgePlacement>) {
+    fun showBadges(placements: List<BadgePlacement>, autoHideDelayMs: Long = 5000L) {
         mainHandler.post {
+            mainHandler.removeCallbacks(autoHideRunnable)
             if (placements.isEmpty()) {
                 clear()
                 return@post
@@ -108,11 +110,15 @@ class TierGridOverlayController(
             } else {
                 overlayView?.invalidate()
             }
+            if (attached && autoHideDelayMs > 0L) {
+                mainHandler.postDelayed(autoHideRunnable, autoHideDelayMs)
+            }
         }
     }
 
     fun clear() {
         mainHandler.post {
+            mainHandler.removeCallbacks(autoHideRunnable)
             if (attached && overlayView != null) {
                 try {
                     windowManager.removeView(overlayView)

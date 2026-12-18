@@ -96,6 +96,7 @@ func autoMigrateModels(db *gorm.DB) {
 		&models.VoicePeerRating{},
 		&models.VoiceModerationEvent{},
 		&models.CoachPlayerProfile{},
+		&models.SystemBugReport{},
 	)
 	if err != nil {
 		log.Printf("Warning: Non-fatal AutoMigrate notice: %v", err)

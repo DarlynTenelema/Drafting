@@ -1,5 +1,8 @@
 package com.drafting.app
 
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -128,6 +131,9 @@ class CaptureService : Service() {
     // Vigilante silencioso (Opción 2): tras mostrar los badges S+..D, detecta automáticamente
     // en segundo plano qué campeón toca el usuario en su slot dorado para abrir su build local ($0 Cloud).
     private val autoPickWatchSeq = AtomicLong(0L)
+    private val captureAttemptSeq = AtomicLong(0L)
+    private var captureWaitAnimator: AnimatorSet? = null
+    private var captureWaitAnimatedView: View? = null
     @Volatile
     private var isAutoPickWatching = false
 
@@ -1023,7 +1029,6 @@ class CaptureService : Service() {
             }
             stopTts()
             enableOverlayKeyboardFocus(false)
-            tierGridOverlay?.clear()
             seenChampionsInDraft.clear()
             captureScreenAndSend("tier_list", 0)
         }
@@ -1036,7 +1041,6 @@ class CaptureService : Service() {
             }
             stopTts()
             enableOverlayKeyboardFocus(false)
-            tierGridOverlay?.clear()
             captureScreenAndSend("build_strategist", 0)
         }
 
@@ -1404,6 +1408,10 @@ class CaptureService : Service() {
                         } else if (isDragging && isInsideDismissCircle(event.rawX, event.rawY)) {
                             // Estilo Shazam / WhatsApp: jamás cortar el servicio ni la llamada.
                             // Solo retirar todos los botones y tarjetas de la pantalla y pasar el control a la notificación superior.
+                            captureAttemptSeq.incrementAndGet()
+                            stopCaptureWaitAnimation()
+                            stopAutoPickWatcher()
+                            tierGridOverlay?.clear()
                             floatingView.visibility = View.GONE
                             floatingView.findViewById<LinearLayout>(R.id.voiceCardContainer)?.visibility = View.GONE
                             voiceCardsOverlay?.setVisible(false)
@@ -1505,32 +1513,137 @@ class CaptureService : Service() {
         sendChatToBackend(message, lastDraftContext ?: "")
     }
 
-    private fun captureScreenAndSend(queryType: String, retryCount: Int = 0, panelCleared: Boolean = false) {
+    private fun startCaptureWaitAnimation(queryType: String) {
+        Handler(Looper.getMainLooper()).post {
+            if (!::floatingView.isInitialized) return@post
+            val targetId = when (queryType) {
+                "tier_list" -> R.id.btnCaptureGeneral
+                "build_strategist" -> R.id.btnBuildStrategist
+                else -> R.id.btnCaptureGeneral
+            }
+            val target = floatingView.findViewById<View>(targetId) ?: return@post
+            if (captureWaitAnimator?.isRunning == true && captureWaitAnimatedView === target) {
+                return@post
+            }
+            stopCaptureWaitAnimationImmediate()
+            captureWaitAnimatedView = target
+            val alphaAnim = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, 0.45f).apply {
+                duration = 320L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+            }
+            val scaleXAnim = ObjectAnimator.ofFloat(target, View.SCALE_X, 1f, 0.90f).apply {
+                duration = 320L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+            }
+            val scaleYAnim = ObjectAnimator.ofFloat(target, View.SCALE_Y, 1f, 0.90f).apply {
+                duration = 320L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+            }
+            captureWaitAnimator = AnimatorSet().apply {
+                playTogether(alphaAnim, scaleXAnim, scaleYAnim)
+                start()
+            }
+        }
+    }
+
+    private fun stopCaptureWaitAnimationImmediate() {
+        try {
+            captureWaitAnimator?.cancel()
+        } catch (_: Exception) {}
+        captureWaitAnimator = null
+        captureWaitAnimatedView?.let { v ->
+            v.alpha = 1f
+            v.scaleX = 1f
+            v.scaleY = 1f
+        }
+        captureWaitAnimatedView = null
+        if (::floatingView.isInitialized) {
+            listOf(R.id.btnCaptureGeneral, R.id.btnBuildStrategist).forEach { id ->
+                floatingView.findViewById<View>(id)?.let { v ->
+                    v.alpha = 1f
+                    v.scaleX = 1f
+                    v.scaleY = 1f
+                }
+            }
+        }
+    }
+
+    private fun stopCaptureWaitAnimation() {
+        Handler(Looper.getMainLooper()).post {
+            stopCaptureWaitAnimationImmediate()
+        }
+    }
+
+    private fun rebindVirtualDisplaySurface() {
+        val vd = virtualDisplay ?: return
+        val (w, h, density) = getRealDisplayDimensions()
+        if (w <= 0 || h <= 0) return
+        try {
+            val newReader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+            val oldReader = imageReader
+            vd.resize(w, h, density)
+            vd.surface = newReader.surface
+            imageReader = newReader
+            captureWidth = w
+            captureHeight = h
+            try {
+                oldReader?.close()
+            } catch (_: Exception) {}
+        } catch (_: Exception) {}
+    }
+
+    private fun captureScreenAndSend(
+        queryType: String,
+        retryCount: Int = 0,
+        panelCleared: Boolean = false,
+        sessionSeq: Long = -1L,
+        orientationResynced: Boolean = false
+    ) {
+        val activeSeq = if (sessionSeq == -1L) {
+            val next = captureAttemptSeq.incrementAndGet()
+            startCaptureWaitAnimation(queryType)
+            next
+        } else {
+            if (sessionSeq != captureAttemptSeq.get()) return
+            sessionSeq
+        }
+
         try {
             stopAutoPickWatcher()
-            // Ocultar overlay/panel + vaciar frame viejo del buffer y esperar 130ms para capturar
-            // un frame 100% limpio y actualizado de Wild Rift (sin nuestro panel encima).
+            // Solo vaciar el buffer y esperar 130ms si realmente había un panel o badges tapando el juego;
+            // si la pantalla ya estaba limpia, conservamos el frame disponible para evitar "No image available" en el primer toque.
             if (!panelCleared) {
-                if (::floatingView.isInitialized) {
+                val panelWasVisible = ::floatingView.isInitialized &&
+                    floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility == View.VISIBLE
+                val tiersWereVisible = tierGridOverlay?.isVisible() == true
+
+                if (panelWasVisible) {
                     floatingView.findViewById<FrameLayout>(R.id.messageContainer)?.visibility = View.GONE
                 }
-                tierGridOverlay?.clear()
-                try {
-                    imageReader?.acquireLatestImage()?.close()
-                } catch (_: Exception) {}
-                Handler(Looper.getMainLooper()).postDelayed(
-                    { captureScreenAndSend(queryType, retryCount, panelCleared = true) },
-                    130
-                )
-                return
+                if (tiersWereVisible) {
+                    tierGridOverlay?.clear()
+                }
+                if (panelWasVisible || tiersWereVisible) {
+                    try {
+                        imageReader?.acquireLatestImage()?.close()
+                    } catch (_: Exception) {}
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        { captureScreenAndSend(queryType, retryCount, panelCleared = true, sessionSeq = activeSeq, orientationResynced = orientationResynced) },
+                        130
+                    )
+                    return
+                }
             }
 
             // Si la pantalla rotó de vertical a horizontal (Wild Rift), sincronizar el VirtualDisplay
-            // antes de leer el frame y esperar ~160ms para que llegue el primer frame en horizontal.
-            if (syncVirtualDisplayOrientationIfNeeded() && retryCount < 3) {
+            // sin consumir reintentos y esperar ~180ms para que llegue el primer frame en horizontal.
+            if (!orientationResynced && syncVirtualDisplayOrientationIfNeeded()) {
                 Handler(Looper.getMainLooper()).postDelayed(
-                    { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true) },
-                    160
+                    { captureScreenAndSend(queryType, 0, panelCleared = true, sessionSeq = activeSeq, orientationResynced = true) },
+                    180
                 )
                 return
             }
@@ -1538,16 +1651,26 @@ class CaptureService : Service() {
             val image = imageReader?.acquireLatestImage()
 
             if (image == null) {
-                if (retryCount < 3) {
+                // La animación de pulso en el botón fuerza a SurfaceFlinger a entregar un frame fresco automáticamente.
+                if (retryCount < 16) {
+                    if (retryCount == 8) {
+                        rebindVirtualDisplaySurface()
+                    }
+                    if (::floatingView.isInitialized) {
+                        floatingView.invalidate()
+                    }
                     Handler(Looper.getMainLooper()).postDelayed(
-                        { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true) },
-                        250
+                        { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true, sessionSeq = activeSeq, orientationResynced = orientationResynced) },
+                        180
                     )
                     return
                 }
-                notifyCaptureError("No image available from screen capture.")
+                stopCaptureWaitAnimation()
+                notifyCaptureError("No se pudo capturar la pantalla. Toca de nuevo para reintentar.")
                 return
             }
+
+            stopCaptureWaitAnimation()
 
             if (queryType != "tier_list") {
                 Handler(Looper.getMainLooper()).post {
@@ -1629,15 +1752,23 @@ class CaptureService : Service() {
                 sendToBackend(base64Image, queryType)
             }
         } catch (e: Exception) {
-            if (retryCount < 3) {
-                Handler(Looper.getMainLooper()).postDelayed({ captureScreenAndSend(queryType, retryCount + 1) }, 500)
+            if (retryCount < 5) {
+                Handler(Looper.getMainLooper()).postDelayed(
+                    { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true, sessionSeq = activeSeq, orientationResynced = orientationResynced) },
+                    300
+                )
             } else {
+                stopCaptureWaitAnimation()
                 notifyCaptureError("Fallo al capturar: ${e.message}")
             }
         } catch (e: Error) {
-            if (retryCount < 3) {
-                Handler(Looper.getMainLooper()).postDelayed({ captureScreenAndSend(queryType, retryCount + 1) }, 500)
+            if (retryCount < 5) {
+                Handler(Looper.getMainLooper()).postDelayed(
+                    { captureScreenAndSend(queryType, retryCount + 1, panelCleared = true, sessionSeq = activeSeq, orientationResynced = orientationResynced) },
+                    300
+                )
             } else {
+                stopCaptureWaitAnimation()
                 notifyCaptureError("Error crítico: ${e.message}")
             }
         }
@@ -3195,8 +3326,14 @@ class CaptureService : Service() {
             }
             val image = imageReader?.acquireLatestImage()
             if (image == null) {
-                if (retryCount < 3) {
-                    Handler(Looper.getMainLooper()).postDelayed({ captureScreenForVoiceCall(retryCount + 1) }, 350)
+                if (retryCount < 10) {
+                    if (retryCount == 5) {
+                        rebindVirtualDisplaySurface()
+                    }
+                    if (::floatingView.isInitialized) {
+                        floatingView.invalidate()
+                    }
+                    Handler(Looper.getMainLooper()).postDelayed({ captureScreenForVoiceCall(retryCount + 1) }, 200)
                 } else {
                     showVoiceStatusCard(
                         badgeText = "CAPTURA NO DISPONIBLE",
@@ -3897,6 +4034,8 @@ class CaptureService : Service() {
         hideSpeakerCornerBadge()
         VoiceSignalClient.disconnect()
         VoiceCallManager.disconnect(reason = "service_stopped")
+        captureAttemptSeq.incrementAndGet()
+        stopCaptureWaitAnimationImmediate()
         tierGridOverlay?.destroy()
         tierGridOverlay = null
         LocalLlmEngine.releaseModel()
