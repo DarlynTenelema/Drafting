@@ -36,15 +36,29 @@ func VerificationMode() string {
 	}
 }
 
-func getService(ctx context.Context) (*androidpublisher.Service, error) {
+// PurchaseVerifier define el contrato para verificar recibos in-app y suscripciones.
+type PurchaseVerifier interface {
+	VerifyProductPurchase(ctx context.Context, packageName, productID, purchaseToken string) (string, error)
+	VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID, purchaseToken string) (string, error)
+	VerifySubscriptionPurchaseDetails(ctx context.Context, packageName, subscriptionID, purchaseToken string) (SubscriptionVerification, error)
+}
+
+// Service implementa PurchaseVerifier usando Google Play Android Developer API.
+type Service struct{}
+
+// DefaultVerifier es la instancia por defecto reutilizada por los wrappers de paquete.
+var DefaultVerifier PurchaseVerifier = &Service{}
+
+func getService() (*androidpublisher.Service, error) {
 	svcOnce.Do(func() {
 		saJSON := strings.TrimSpace(config.GetEnv("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", ""))
 		if saJSON == "" {
 			svcErr = fmt.Errorf("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON no configurado")
 			return
 		}
+		// Usar context.Background() para que el token source OAuth2 no expire con el primer request.
 		svcInst, svcErr = androidpublisher.NewService(
-			ctx,
+			context.Background(),
 			option.WithCredentialsJSON([]byte(saJSON)),
 			option.WithScopes(androidpublisher.AndroidpublisherScope),
 		)
@@ -76,7 +90,7 @@ func VerifyProductPurchase(ctx context.Context, packageName, productID, purchase
 	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	svc, err := getService(verifyCtx)
+	svc, err := getService()
 	if err != nil {
 		if mode == "audit" {
 			slog.Warn("[PlayVerify:AUDIT] No se pudo inicializar cliente AndroidPublisher", "error", err)
@@ -149,7 +163,7 @@ func VerifySubscriptionPurchaseDetails(ctx context.Context, packageName, subscri
 	verifyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	svc, err := getService(verifyCtx)
+	svc, err := getService()
 	if err != nil {
 		if mode == "audit" {
 			slog.Warn("[PlayVerify:AUDIT] No se pudo inicializar cliente AndroidPublisher", "error", err)
@@ -169,9 +183,28 @@ func VerifySubscriptionPurchaseDetails(ctx context.Context, packageName, subscri
 	}
 
 	result := SubscriptionVerification{}
-	if len(sub.LineItems) > 0 && sub.LineItems[0] != nil {
-		result.OrderID = sub.LineItems[0].LatestSuccessfulOrderId
-		if rawExp := strings.TrimSpace(sub.LineItems[0].ExpiryTime); rawExp != "" {
+	var matchedLineItem *androidpublisher.SubscriptionPurchaseLineItem
+	for _, li := range sub.LineItems {
+		if li == nil {
+			continue
+		}
+		if strings.TrimSpace(subscriptionID) == "" || strings.EqualFold(strings.TrimSpace(li.ProductId), strings.TrimSpace(subscriptionID)) {
+			matchedLineItem = li
+			break
+		}
+	}
+	if matchedLineItem == nil && len(sub.LineItems) > 0 && strings.TrimSpace(subscriptionID) != "" {
+		if mode == "audit" {
+			slog.Warn("[PlayVerify:AUDIT] ProductId de suscripción no coincide",
+				"expected_subscription_id", subscriptionID, "actual_product_id", sub.LineItems[0].ProductId)
+			matchedLineItem = sub.LineItems[0]
+		} else {
+			return SubscriptionVerification{}, fmt.Errorf("el recibo de suscripción no corresponde al plan solicitado (%s)", subscriptionID)
+		}
+	}
+	if matchedLineItem != nil {
+		result.OrderID = matchedLineItem.LatestSuccessfulOrderId
+		if rawExp := strings.TrimSpace(matchedLineItem.ExpiryTime); rawExp != "" {
 			if parsed, parseErr := time.Parse(time.RFC3339, rawExp); parseErr == nil {
 				utc := parsed.UTC()
 				result.ExpiryTime = &utc
@@ -193,4 +226,16 @@ func VerifySubscriptionPurchaseDetails(ctx context.Context, packageName, subscri
 	slog.Info("[PlayVerify] Suscripción verificada con Google Play",
 		"mode", mode, "subscription_id", subscriptionID, "state", sub.SubscriptionState, "order_id", result.OrderID)
 	return result, nil
+}
+
+func (s *Service) VerifyProductPurchase(ctx context.Context, packageName, productID, purchaseToken string) (string, error) {
+	return VerifyProductPurchase(ctx, packageName, productID, purchaseToken)
+}
+
+func (s *Service) VerifySubscriptionPurchase(ctx context.Context, packageName, subscriptionID, purchaseToken string) (string, error) {
+	return VerifySubscriptionPurchase(ctx, packageName, subscriptionID, purchaseToken)
+}
+
+func (s *Service) VerifySubscriptionPurchaseDetails(ctx context.Context, packageName, subscriptionID, purchaseToken string) (SubscriptionVerification, error) {
+	return VerifySubscriptionPurchaseDetails(ctx, packageName, subscriptionID, purchaseToken)
 }

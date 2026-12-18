@@ -513,14 +513,15 @@ class InAppPurchaseService {
 
   bool _isAlreadyOwnedError(String errMsg, String errCode) {
     final msg = errMsg.toLowerCase();
-    final code = errCode.toLowerCase();
+    final code = errCode.toLowerCase().trim();
     return msg.contains('already') ||
         code.contains('already') ||
         msg.contains('item_already_owned') ||
         code.contains('item_already_owned') ||
         msg.contains('ya compraste') ||
         msg.contains('ya tienes') ||
-        msg.contains('7');
+        code == '7' ||
+        code == 'billing_response_item_already_owned';
   }
 
   /// Resuelve de forma controlada y sin bucles el error ITEM_ALREADY_OWNED ("Ya compraste este artículo")
@@ -652,9 +653,11 @@ class InAppPurchaseService {
 
           _clearProcessingState();
 
+          final lowerCode = errCode.toLowerCase().trim();
           final bool isUserCanceled = errMsg.toLowerCase().contains('cancel') ||
-              errCode.toLowerCase().contains('cancel') ||
-              errMsg.contains('1');
+              lowerCode.contains('cancel') ||
+              lowerCode == '1' ||
+              lowerCode == 'billing_response_user_canceled';
 
           if (!isUserCanceled) {
             _purchaseResultController.add(IapPurchaseResult(

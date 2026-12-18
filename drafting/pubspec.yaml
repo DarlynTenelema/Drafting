@@ -12,7 +12,6 @@ dependencies:
     sdk: flutter
 
   # Core dependencies
-  cupertino_icons: ^1.0.8
   permission_handler: ^13.0.0
   http: ^1.6.0
   shared_preferences: ^2.5.5
@@ -23,8 +22,6 @@ dependencies:
   firebase_core: ^3.12.1
   firebase_messaging: ^15.2.4
   image_picker: ^1.1.2
-  video_player: ^2.9.2
-  video_compress: ^3.1.4
 
 dev_dependencies:
   flutter_test:

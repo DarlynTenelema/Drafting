@@ -2266,60 +2266,11 @@ class CaptureService : Service() {
         loadout: DraftMathEngine.VisualLoadoutResult,
         expectedReqId: Long
     ) {
-        val currentBase = baseUrl
-        val currentToken = sessionToken
-        if (currentBase.isNullOrBlank() || currentToken.isNullOrBlank()) {
-            currentStrategyText = loadout.offlineGuide
-            isStrategyLoading = false
-            renderVisualBuildOnUI(expectedReqId)
-            return
-        }
-
-        thread(name = "DraftStrategyFetcher") {
-            var conn: HttpURLConnection? = null
-            try {
-                val url = URL("$currentBase/api/v1/draft/strategy")
-                conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", "Bearer $currentToken")
-                    connectTimeout = 8000
-                    readTimeout = 15000
-                    doOutput = true
-                }
-                val payload = JSONObject().apply {
-                    put("my_pick", loadout.myPick)
-                    put("role", loadout.role)
-                    put("allies", org.json.JSONArray(loadout.allies))
-                    put("enemies", org.json.JSONArray(loadout.enemies))
-                    put("bans", org.json.JSONArray(loadout.bans))
-                    put("language", getCurrentLang())
-                }
-                OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
-
-                if (conn.responseCode in 200..299) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    val guide = json.optString("strategy", "").trim()
-                    val voice = json.optString("voice_script", "").trim()
-                    if (guide.isNotEmpty()) {
-                        currentStrategyText = guide
-                        lastRecommendationText = guide
-                        if (voice.isNotEmpty()) lastVoiceScriptText = voice
-                    } else {
-                        currentStrategyText = loadout.offlineGuide
-                    }
-                } else {
-                    currentStrategyText = loadout.offlineGuide
-                }
-            } catch (_: Exception) {
-                currentStrategyText = loadout.offlineGuide
-            } finally {
-                try { conn?.disconnect() } catch (_: Exception) {}
-                isStrategyLoading = false
-                renderVisualBuildOnUI(expectedReqId)
-            }
-        }
+        // Opción A (100% Local, $0): usar directamente la guía táctica offline generada en el dispositivo.
+        currentStrategyText = loadout.offlineGuide
+        lastRecommendationText = loadout.offlineGuide
+        isStrategyLoading = false
+        renderVisualBuildOnUI(expectedReqId)
     }
 
     private fun renderVisualBuildOnUI(expectedReqId: Long) {
@@ -2353,12 +2304,10 @@ class CaptureService : Service() {
     }
 
     /**
-     * Flujo Híbrido (Visión Cloud Gemini 2.5 Flash -> Respuesta 100% Local):
-     * 1. Envía la captura 1536×768 a /api/v1/draft/extract-vision (Gemini 2.5 Flash sin thinking)
-     *    para extraer únicamente la lista exacta de Aliados, Enemigos, Bans y Jugador Local (dorado).
-     * 2. Entrega esa lista limpia a LocalLlmEngine / DraftMathEngine para fabricar la respuesta
-     *    final en el celular exactamente igual que antes.
-     * 3. Si no hay conexión o falla el servidor, usa LocalDraftVisionEngine como respaldo offline.
+     * Flujo Local-First (100% En Dispositivo, $0):
+     * 1. Ejecuta LocalDraftVisionEngine directamente sobre el Bitmap capturado (OCR + matching local).
+     * 2. Entrega la lista de Aliados, Enemigos, Bans y Rol a LocalLlmEngine / DraftMathEngine en el celular.
+     * 3. Solo si no hay Bitmap disponible (error interno raro), recurre a Cloud Vision como respaldo.
      */
     private fun sendLocalHybridFlow(
         base64Image: String,
@@ -2372,27 +2321,25 @@ class CaptureService : Service() {
                 val currentLang = getCurrentLang()
                 val excl = excludeChampions.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-                // Paso 1: Visión Cloud Híbrida (Gemini 2.5 Flash) primero para máxima precisión
-                val cloudVision = try {
+                // Paso 1: Visión 100% Local en el dispositivo ($0 costo de API)
+                val localVision = if (capturedBitmap != null && !capturedBitmap.isRecycled) {
+                    LocalDraftVisionEngine.extractFromBitmap(
+                        context = applicationContext,
+                        bitmap = capturedBitmap,
+                        fallbackRole = mainRole,
+                        rememberedRole = lockedMatchRole
+                    )
+                } else {
+                    null
+                }
+
+                // Paso 2: Respaldo Cloud únicamente si no se pudo obtener visión local
+                val vision = localVision ?: try {
                     fetchCloudDraftVision(base64Image, mainRole, lockedMatchRole)
                 } catch (_: CloudVisionUnauthorizedException) {
                     showResultOnUI(overlayTr("err_401"), autoSpeak = false, expectedReqId = reqId)
                     sendResultToActivity("error", 401, overlayTr("err_401"))
                     return@thread
-                }
-
-                // Paso 2: Respaldo offline solo si falló la red o el backend
-                val vision = cloudVision ?: run {
-                    if (capturedBitmap != null && !capturedBitmap.isRecycled) {
-                        LocalDraftVisionEngine.extractFromBitmap(
-                            context = applicationContext,
-                            bitmap = capturedBitmap,
-                            fallbackRole = mainRole,
-                            rememberedRole = lockedMatchRole
-                        )
-                    } else {
-                        null
-                    }
                 }
 
                 if (vision == null) {

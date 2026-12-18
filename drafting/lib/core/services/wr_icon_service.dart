@@ -26,6 +26,10 @@ class WrIconService {
     'ñ': 'n', 'ç': 'c',
   };
 
+  static final RegExp _nonAlnumSpaceRe = RegExp(r'[^a-z0-9 ]+');
+  static final RegExp _multiSpaceRe = RegExp(r'\s+');
+  Future<void>? _loadFuture;
+
   static String normalizeKey(String raw) {
     final buf = StringBuffer();
     for (final ch in raw.toLowerCase().trim().split('')) {
@@ -33,23 +37,33 @@ class WrIconService {
     }
     return buf
         .toString()
-        .replaceAll(RegExp(r'[^a-z0-9 ]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_nonAlnumSpaceRe, ' ')
+        .replaceAll(_multiSpaceRe, ' ')
         .trim();
   }
 
-  Future<void> ensureLoaded() async {
-    if (_loaded) return;
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future.value();
+    return _loadFuture ??= _loadInternal();
+  }
+
+  Future<void> _loadInternal() async {
     try {
       final raw = await rootBundle.loadString('assets/icons/icon_manifest.json');
       final obj = jsonDecode(raw) as Map<String, dynamic>;
       final itemsMap = obj['items'] as Map<String, dynamic>? ?? {};
       for (final e in itemsMap.entries) {
-        _items[e.key] = 'assets/${e.value}';
+        final key = normalizeKey(e.key);
+        if (key.isNotEmpty) {
+          _items[key] = 'assets/${e.value}';
+        }
       }
       final runesMap = obj['runes'] as Map<String, dynamic>? ?? {};
       for (final e in runesMap.entries) {
-        _runes[e.key] = 'assets/${e.value}';
+        final key = normalizeKey(e.key);
+        if (key.isNotEmpty) {
+          _runes[key] = 'assets/${e.value}';
+        }
       }
     } catch (_) {
       // Fallback silencioso a texto si faltara el manifiesto
@@ -140,11 +154,19 @@ class WrIconService {
     final key = normalizeKey(rawName);
     if (key.isEmpty) return null;
     if (map.containsKey(key)) return map[key];
-    // Alias frecuentes entre wr_vectors.json y wr_items.json
+    // Alias bidireccionales entre nombres de LoL PC / wr_vectors.json y claves reales de icon_manifest.json
     const aliases = {
-      'recordatorio letal': 'recordatorio mortal',
-      'malla de espinas': 'cota de espinas',
-      'tridente de oceanida': 'tridente oceanico',
+      'botas blindadas': 'grebas de metal',
+      'cota de espinas': 'malla de espinas',
+      'placa del hombre muerto': 'coraza del muerto',
+      'corazon helado': 'corazon de hielo',
+      'recordatorio mortal': 'recordatorio letal',
+      'tridente oceanico': 'tridente de oceanida',
+      'velo de la banshee': 'velo del hada de la muerte',
+      'rostro espiritual': 'rookern kaenico',
+      'creador de grietas': 'creagrietas',
+      'fuerza de la trinidad': 'fuerza de trinidad',
+      'ultimo suspiro': 'ultimas palabras',
       'filo del infinito': 'filo infinito',
       'reloj de zhonya': 'reloj de arena de zhonya',
       'sombrero de rabadon': 'sombrero mortal de rabadon',

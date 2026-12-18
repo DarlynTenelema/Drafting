@@ -3,22 +3,18 @@ import '../core/constants/storage_keys.dart';
 import '../shared/mixins/localized_state_mixin.dart';
 import '../shared/widgets/hextech_ui.dart';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
 import '../core/models/user_profile.dart';
 import '../core/services/api_client.dart';
-import '../core/services/brief_engagement_service.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../core/services/push_notification_service.dart';
-import '../core/services/reels_service.dart';
 import '../core/services/session_service.dart';
 import '../core/services/update_service.dart';
 import '../features/home/widgets/app_bottom_nav_bar.dart';
@@ -36,13 +32,9 @@ import '../features/simulator/screens/simulator_hub_screen.dart';
 import 'app_guide_screen.dart';
 import 'builds_screen.dart';
 import 'coach_chat_screen.dart';
-import 'debates_screen.dart';
-import 'donations_screen.dart';
 import 'events_screen.dart';
 import 'login_screen.dart';
-import 'lol_pc_scanner_screen.dart';
 import 'manual_draft_screen.dart';
-import 'reels_screen.dart';
 import 'store_screen.dart';
 import 'voice_hub_screen.dart';
 
@@ -76,8 +68,6 @@ class _IndexScreenState extends State<IndexScreen>
   double _localModelSizeMb = 0.0;
 
   final GlobalKey<EventsScreenState> _eventsKey = GlobalKey<EventsScreenState>();
-  final GlobalKey<ReelsScreenState> _reelsKey = GlobalKey<ReelsScreenState>();
-  int _briefUnreadNotificationsCount = 0;
   Map<String, dynamic>? _liveEvent;
 
   int _currentTab = 2; // 0: Libro, 1: Laboratorio, 2: Index, 3: Aureon, 4: Game
@@ -88,8 +78,6 @@ class _IndexScreenState extends State<IndexScreen>
   ///   congelan sus Tickers/Animaciones (0% uso de CPU/GPU en background).
   final Set<int> _visitedTabs = {2};
   final bool _isHighPriorityGameRunning = false;
-
-  int get _availableQueries => 9999;
 
   /// Herramientas locales (Consultas/Asistente Flotante, Laboratorio, Trivia ilimitada):
   /// disponibles durante el mes gratuito de bienvenida (`trial`) y con suscripción paga (`active`).
@@ -126,32 +114,6 @@ class _IndexScreenState extends State<IndexScreen>
             );
           }
         });
-        PushNotificationService.instance.setBriefHandler(({
-          String? challengeId,
-          String? challengeTag,
-          bool openUpload = true,
-        }) {
-          final challenge = BriefEngagementService.instance.findChallenge(
-                id: challengeId,
-                hashtag: challengeTag,
-              ) ??
-              BriefEngagementService.instance.getTodayChallenge();
-          _openBriefFromNotification(challenge: challenge, openUpload: openUpload);
-        });
-        PushNotificationService.instance.setBriefInteractionHandlers(
-          onOpen: ({String? reelId}) {
-            if (!mounted) return;
-            _openBriefScreen(openNotificationsReelId: reelId);
-          },
-          onForegroundReceived: () {
-            if (mounted) {
-              _refreshBriefUnreadNotificationsCount();
-              _reelsKey.currentState?.refreshUnreadNotificationsBadge();
-            }
-          },
-        );
-        _refreshBriefUnreadNotificationsCount();
-        BriefEngagementService.instance.configureProductionNotifications();
         _maybeShowIosLaunchPopupOnce();
       }
     });
@@ -174,54 +136,6 @@ class _IndexScreenState extends State<IndexScreen>
     super.dispose();
   }
 
-  Future<void> _refreshBriefUnreadNotificationsCount() async {
-    try {
-      final page = await ReelsService.getMyNotifications();
-      if (mounted) {
-        setState(() => _briefUnreadNotificationsCount = page.unreadCount);
-      }
-    } catch (_) {}
-  }
-
-  void _openBriefNotificationsFromIndex() {
-    HapticFeedback.lightImpact();
-    _openBriefScreen(openNotifications: true);
-  }
-
-  void _openBriefFromNotification({BriefChallenge? challenge, bool openUpload = true}) {
-    if (!mounted) return;
-    _openBriefScreen(challenge: challenge, openUpload: openUpload);
-  }
-
-  Future<void> _openBriefScreen({
-    BriefChallenge? challenge,
-    bool openUpload = false,
-    bool openNotifications = false,
-    String? openNotificationsReelId,
-  }) async {
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ReelsScreen(
-          key: _reelsKey,
-          isTab: false,
-          isActive: true,
-          userPhotoUrl: _user.userPhotoUrl,
-          userEmail: _user.userEmail,
-          currentUserId: _user.userId,
-          onUnreadNotificationsChanged: (count) {
-            if (mounted) {
-              setState(() => _briefUnreadNotificationsCount = count);
-            }
-          },
-        ),
-      ),
-    );
-    if (mounted) {
-      _refreshBriefUnreadNotificationsCount();
-    }
-  }
-
   Future<void> _openStoreScreen() async {
     if (!mounted) return;
     HapticFeedback.selectionClick();
@@ -232,44 +146,12 @@ class _IndexScreenState extends State<IndexScreen>
           onDataChanged: _fetchUserData,
           hasDonatedIosLaunch: _user.hasDonatedIosLaunch,
           onIosDonationSuccess: _markIosLaunchDonated,
-          onOpenPromoteChannel: _openPromoteChannelScreen,
         ),
       ),
     );
     if (mounted) {
       _fetchUserData();
     }
-  }
-
-  Future<void> _openCommunityScreen() async {
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: AppTheme.darkScaffold,
-          appBar: AppBar(
-            backgroundColor: AppTheme.deepDarkBg,
-            elevation: 0,
-            title: Text(
-              'Debates',
-              style: AppTypography.display(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          body: DebatesScreen(
-            userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
-                ? _user.userName!
-                : 'Invocador',
-            userPhotoUrl: _user.userPhotoUrl,
-            hasLiveEvent: _liveEvent != null,
-            onOpenEvents: _openEventsScreen,
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -354,12 +236,6 @@ class _IndexScreenState extends State<IndexScreen>
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const VoiceHubScreen()),
         );
-      } else if (code == 221) {
-        // Notificación de Brief tocada fuera de la app: ir directo a Brief con el reto
-        final tag = event['message']?.toString().trim() ?? '';
-        final challenge = BriefEngagementService.instance.findChallenge(hashtag: tag) ??
-            BriefEngagementService.instance.getTodayChallenge();
-        _openBriefFromNotification(challenge: challenge, openUpload: true);
       }
     });
   }
@@ -499,18 +375,6 @@ class _IndexScreenState extends State<IndexScreen>
     _fetchUserData();
   }
 
-  void _openPromoteChannelScreen() {
-    HapticFeedback.selectionClick();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => DonationsScreen(
-          onDataChanged: _fetchUserData,
-          isTab: false,
-        ),
-      ),
-    );
-  }
-
   void _openEventsScreen() {
     HapticFeedback.selectionClick();
     Navigator.of(context).push(
@@ -560,9 +424,6 @@ class _IndexScreenState extends State<IndexScreen>
       selectedGameMode: _selectedGameMode,
       onGameModeChanged: _updateGameMode,
       onOpenEvents: _openEventsScreen,
-      onOpenBrief: () => _openBriefScreen(),
-      onOpenCommunity: _openCommunityScreen,
-      onOpenPromoteChannel: _openPromoteChannelScreen,
       onOpenSupport: _showSupportModal,
       onOpenSettings: _showSettingsModal,
       onLogout: _showLogoutDialog,
@@ -584,50 +445,9 @@ class _IndexScreenState extends State<IndexScreen>
 
   Future<void> _updateGameMode(String mode) async {
     HapticFeedback.selectionClick();
-    setState(() => _selectedGameMode = mode);
+    setState(() => _selectedGameMode = 'wild_rift');
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(StorageKeys.gameMode, mode);
-  }
-
-  Future<void> _openLolPcScanner() async {
-    HapticFeedback.selectionClick();
-
-    if (!_hasPassAccess) {
-      await _showConsultasProRequiredDialog();
-      return;
-    }
-
-    // Flujo en 2 pasos: abre directamente la cámara para capturar la pantalla del monitor
-    try {
-      final picker = ImagePicker();
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 100,
-      );
-
-      if (photo == null) return; // Cancelado por el usuario
-
-      if (!mounted) return;
-
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LolPcScannerScreen(
-            initialImage: File(photo.path),
-            availableQueries: _availableQueries,
-            onDataChanged: _fetchUserData,
-            onNoQueries: () {},
-            mainRole: 'Auto',
-          ),
-        ),
-      );
-      _fetchUserData();
-    } catch (e) {
-      if (!mounted) return;
-      AppSnackBar.showError(
-        context,
-        LanguageService.instance.tr('pc_scanner_camera_error', {'error': '$e'}),
-      );
-    }
+    await prefs.setString(StorageKeys.gameMode, 'wild_rift');
   }
 
   Future<void> _toggleService() async {
@@ -902,7 +722,6 @@ class _IndexScreenState extends State<IndexScreen>
           ),
           bottomNavigationBar: AppBottomNavBar(
             currentTab: _currentTab,
-            briefUnreadCount: _briefUnreadNotificationsCount,
             hasLiveEvent: _liveEvent != null,
             enableCoachChat: AppConfig.enableCoachChat,
             onTabSelected: _onTabSelected,
@@ -924,17 +743,16 @@ class _IndexScreenState extends State<IndexScreen>
       localModelDownloading: _localModelDownloading,
       localModelProgress: _localModelProgress,
       localModelSizeMb: _localModelSizeMb,
-      briefUnreadNotificationsCount: _briefUnreadNotificationsCount,
+      briefUnreadNotificationsCount: _liveEvent != null ? 1 : 0,
       liveEvent: _liveEvent,
       onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
       onOpenAppGuide: _openAppGuide,
-      onOpenBriefNotifications: _openBriefNotificationsFromIndex,
+      onOpenBriefNotifications: _openEventsScreen,
       onOpenStore: _openStoreScreen,
       onOpenSecurityInfo: () => HomeModals.showSecurityInfoDialog(context),
       onOpenEvents: _openEventsScreen,
       onLocalModelTap: _handleLocalModelTap,
       onToggleService: _toggleService,
-      onOpenLolPcScanner: _openLolPcScanner,
       onOpenVoiceProfile: _openVoiceProfileScreen,
       onOpenOtpPicker: _showOtpChampionPickerModal,
     );

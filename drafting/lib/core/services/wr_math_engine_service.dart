@@ -303,12 +303,17 @@ class WrMathEngineService {
     return s.replaceAll("'", '').replaceAll('.', '').replaceAll(' ', '');
   }
 
-  Future<void> ensureLoaded() async {
+  Future<void>? _loadFuture;
+
+  Future<void> ensureLoaded() {
     if (_loaded) {
       unawaited(syncOtaInBackground());
-      return;
+      return Future.value();
     }
+    return _loadFuture ??= _loadInternal();
+  }
 
+  Future<void> _loadInternal() async {
     bool loadedFromOta = false;
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -2,8 +2,6 @@ package database
 
 import (
 	"log"
-	"strconv"
-	"strings"
 	"time"
 
 	"backend/internal/config"
@@ -36,14 +34,8 @@ func Connect() {
 	}
 
 	// Configuración para Producción (Connection Pooling configurable para Supabase Free/Pro y VPS)
-	maxIdle := 10
-	if v, err := strconv.Atoi(strings.TrimSpace(config.GetEnv("DB_MAX_IDLE_CONNS", ""))); err == nil && v >= 2 && v <= 50 {
-		maxIdle = v
-	}
-	maxOpen := 40
-	if v, err := strconv.Atoi(strings.TrimSpace(config.GetEnv("DB_MAX_OPEN_CONNS", ""))); err == nil && v >= maxIdle && v <= 200 {
-		maxOpen = v
-	}
+	maxIdle := config.GetEnvInt("DB_MAX_IDLE_CONNS", 10, 2, 50)
+	maxOpen := config.GetEnvInt("DB_MAX_OPEN_CONNS", 40, maxIdle, 200)
 	sqlDB.SetMaxIdleConns(maxIdle)
 	sqlDB.SetMaxOpenConns(maxOpen)
 	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
@@ -90,40 +82,19 @@ func autoMigrateModels(db *gorm.DB) {
 		&models.User{},
 		&models.ApiUsage{},
 		&models.Transaction{},
-		&models.QueryTransfer{},
-		&models.StreamerApplication{},
-		&models.StreamerCommission{},
-		&models.SponsorInquiry{},
-		&models.TournamentRegistration{},
-		&models.CommunityVote{},
-		&models.NewsletterSubscriber{},
-		&models.FeaturedPromotion{},
+		&models.TrialDevice{},
 		&models.AppEvent{},
 		&models.SocialLinkConfig{},
 		&models.AppVersionConfig{},
 		&models.DonorProfile{},
 		&models.TriviaQuestion{},
 		&models.TriviaUserProgress{},
-		&models.Reel{},
-		&models.ReelLike{},
-		&models.ReelSave{},
-		&models.ReelComment{},
-		&models.ReelCommentReport{},
-		&models.ReelView{},
-		&models.ReelReport{},
-		&models.BannedContentHash{},
 		&models.UserBlock{},
-		&models.UserFollow{},
-		&models.CreatorPayoutRequest{},
 		&models.VoiceRoom{},
 		&models.VoiceRoomParticipant{},
 		&models.VoiceMatchReputation{},
 		&models.VoicePeerRating{},
 		&models.VoiceModerationEvent{},
-		&models.DebatePost{},
-		&models.DebatePostLike{},
-		&models.DebateComment{},
-		&models.DebateCommentLike{},
 		&models.CoachPlayerProfile{},
 	)
 	if err != nil {

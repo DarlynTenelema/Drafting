@@ -123,7 +123,7 @@ var blockedHateTokens = map[string]struct{}{
 	"cholo": {}, "cholos": {}, "mongolico": {}, "mongolica": {}, "subnormal": {},
 	"nazi": {}, "nazis": {}, "kkk": {}, "kys": {},
 	"viado": {}, "viados": {}, "bicha": {}, "bichas": {},
-	"pd": {}, "encule": {}, "sale": {},
+	"encule": {},
 }
 
 // Frases y tokens de contenido sexual explícito (+18)
@@ -157,7 +157,7 @@ var blockedNSFWTokens = map[string]struct{}{
 	"puta": {}, "putas": {}, "zorra": {}, "zorras": {}, "perra": {}, "ramera": {},
 	"whore": {}, "slut": {}, "bitch": {}, "cunt": {}, "dick": {}, "cock": {}, "pussy": {},
 	"caralho": {}, "buceta": {}, "porra": {}, "putaria": {},
-	"salope": {}, "pute": {}, "connasse": {}, "bite": {}, "chatte": {},
+	"salope": {}, "pute": {}, "connasse": {}, "chatte": {},
 }
 
 // Frases de gore real / amenazas graves de violencia
@@ -180,7 +180,7 @@ var blockedGorePhrases = []string{
 
 // Insultos muy graves en español/inglés/portugués/francés (permite jerga normal de LoL: manco, troll, feeder, gg ez)
 var blockedSevereOffensiveTokens = map[string]struct{}{
-	"hijodeputa": {}, "hdp": {}, "hdpta": {}, "hp": {}, "hpta": {},
+	"hijodeputa": {}, "hdp": {}, "hdpta": {}, "hpta": {},
 	"malparido": {}, "malparida": {}, "gonorrea": {},
 	"conchetumare": {}, "ctm": {}, "csm": {}, "conchatumadre": {},
 	"pendejo": {}, "pendeja": {}, "pendejos": {},
@@ -267,10 +267,6 @@ func CheckTextSafety(text string) TextModerationResult {
 	allTokens = append(allTokens, squashedSpaced...)
 
 	for _, tok := range allTokens {
-		// Evitar falso positivo con "sale" en español ("sale partida", "me sale bien")
-		if tok == "sale" {
-			continue
-		}
 		if _, bad := blockedHateTokens[tok]; bad {
 			return TextModerationResult{
 				Blocked:  true,

@@ -20,7 +20,6 @@ import (
 	"backend/internal/middleware"
 	"backend/internal/models"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -648,9 +647,7 @@ func AdminBatchUpsertQuestions(w http.ResponseWriter, r *http.Request) {
 
 // AdminListQuestions permite listar y filtrar preguntas para editar
 func AdminListQuestions(w http.ResponseWriter, r *http.Request) {
-	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
-	if !ok || user == nil || user.Email != AuthorizedAdminEmail {
-		http.Error(w, "Acceso restringido", http.StatusForbidden)
+	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
 
@@ -667,45 +664,61 @@ func AdminListQuestions(w http.ResponseWriter, r *http.Request) {
 
 	var questions []models.TriviaQuestion
 	if err := q.Order("created_at DESC").Limit(300).Find(&questions).Error; err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Error consultando preguntas", http.StatusInternalServerError)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(questions)
+	writeJSON(w, http.StatusOK, questions)
 }
 
-// AdminUpdateQuestion permite editar una pregunta específica existente
+var allowedTriviaUpdateFields = map[string]bool{
+	"category":       true,
+	"game":           true,
+	"question_text":  true,
+	"target_name":    true,
+	"clues":          true,
+	"options":        true,
+	"correct_answer": true,
+	"explanation":    true,
+	"tolerance":      true,
+	"month_tag":      true,
+	"active":         true,
+}
+
+// AdminUpdateQuestion permite editar una pregunta específica existente (con allowlist de campos)
 func AdminUpdateQuestion(w http.ResponseWriter, r *http.Request) {
-	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
-	if !ok || user == nil || user.Email != AuthorizedAdminEmail {
-		http.Error(w, "Acceso restringido", http.StatusForbidden)
+	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
 
-	idStr := chi.URLParam(r, "id")
-	qID, err := uuid.Parse(idStr)
-	if err != nil {
-		http.Error(w, "ID inválido", http.StatusBadRequest)
+	qID, ok := parseUUIDParam(w, r, "id", "ID inválido")
+	if !ok {
 		return
 	}
 
-	var updateData map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
+	var rawData map[string]interface{}
+	if err := json.NewDecoder(r.Body).Decode(&rawData); err != nil {
 		http.Error(w, "JSON inválido", http.StatusBadRequest)
 		return
 	}
 
-	delete(updateData, "id")
-	delete(updateData, "created_at")
-
-	if err := database.DB.Model(&models.TriviaQuestion{}).Where("id = ?", qID).Updates(updateData).Error; err != nil {
-		http.Error(w, "Error actualizando pregunta: "+err.Error(), http.StatusInternalServerError)
+	updateData := make(map[string]interface{}, len(rawData))
+	for k, v := range rawData {
+		if allowedTriviaUpdateFields[k] {
+			updateData[k] = v
+		}
+	}
+	if len(updateData) == 0 {
+		http.Error(w, "No hay campos válidos para actualizar", http.StatusBadRequest)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	if err := database.DB.Model(&models.TriviaQuestion{}).Where("id = ?", qID).Updates(updateData).Error; err != nil {
+		http.Error(w, "Error actualizando pregunta", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Pregunta actualizada correctamente",
 	})

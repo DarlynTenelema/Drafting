@@ -23,6 +23,7 @@ mixin LocalizedStateMixin<T extends StatefulWidget> on State<T> {
   void _handleLanguageChangeInternal() {
     if (!mounted) return;
     onLanguageChanged();
+    if (!mounted) return;
     setState(() {});
   }
 

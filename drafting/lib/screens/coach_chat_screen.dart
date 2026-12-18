@@ -556,6 +556,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
 
     HapticFeedback.lightImpact();
     await _stopSpeaking();
+    if (!mounted) return;
     _inputCtrl.clear();
 
     setState(() {

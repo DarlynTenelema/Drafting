@@ -10,11 +10,23 @@ import (
 	"strings"
 
 	"backend/internal/config"
+	"backend/internal/utils"
 
 	"google.golang.org/genai"
 )
 
-var aiClient *genai.Client
+var (
+	aiClient      *genai.Client
+	tempCredsPath string
+)
+
+// CleanupTempCredentials elimina el archivo temporal de credenciales GCP al apagar el servidor.
+func CleanupTempCredentials() {
+	if tempCredsPath != "" {
+		_ = os.Remove(tempCredsPath)
+		tempCredsPath = ""
+	}
+}
 
 func InitVertexClient() error {
 	ctx := context.Background()
@@ -40,8 +52,9 @@ func InitVertexClient() error {
 		return fmt.Errorf("error escribiendo credenciales: %w", err)
 	}
 	tmpFile.Close()
+	tempCredsPath = tmpFile.Name()
 
-	os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", tmpFile.Name())
+	os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", tempCredsPath)
 
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		Backend:  genai.BackendEnterprise,
@@ -58,187 +71,9 @@ func InitVertexClient() error {
 	return nil
 }
 
-// NormalizeLanguage limpia códigos como "pt_BR", "pt-PT", "en-US", "en_GB", "fr_CA", "es_MX" a "es", "pt", "en", "fr"
+// NormalizeLanguage limpia códigos como "pt_BR", "pt-PT", "en-US", "en_GB", "fr_CA", "es_MX" a "es", "pt", "en", "fr".
 func NormalizeLanguage(raw string) string {
-	clean := strings.ToLower(strings.TrimSpace(raw))
-	if strings.HasPrefix(clean, "pt") {
-		return "pt"
-	}
-	if strings.HasPrefix(clean, "en") {
-		return "en"
-	}
-	if strings.HasPrefix(clean, "fr") {
-		return "fr"
-	}
-	return "es"
-}
-
-func buildDraftPrompt(mainRole, secondaryRole, autofillRole, gameMode, otpChampions, lang string, excludeChampions ...string) string {
-	isPC := strings.EqualFold(strings.TrimSpace(gameMode), "lol_pc") || strings.EqualFold(strings.TrimSpace(gameMode), "pc")
-
-	excludeList := ""
-	if len(excludeChampions) > 0 && strings.TrimSpace(excludeChampions[0]) != "" {
-		excludeList = strings.TrimSpace(excludeChampions[0])
-	}
-
-	wrCatalog := ""
-	if !isPC {
-		wrCatalog = GetWildRiftChampionsContext()
-	}
-
-	var excludeClauseEs, excludeClausePt, excludeClauseEn, excludeClauseFr string
-	if excludeList != "" {
-		excludeClauseEs = fmt.Sprintf("\n\nAVISO DE RECONSULTA: El jugador ya vio las siguientes opciones y solicita nuevas alternativas: %s. ESTÁ ESTRICTAMENTE PROHIBIDO repetir cualquiera de esos campeones. Brinda un nuevo PLAN A óptimo diferente y dos recomendaciones similares distintas.", excludeList)
-		excludeClausePt = fmt.Sprintf("\n\nAVISO DE ATUALIZAÇÃO: O jogador já viu as seguintes opções e solicita novas alternativas: %s. É ESTRITAMENTE PROIBIDO repetir qualquer um desses campeões. Forneça um novo PLANO A ótimo diferente e duas recomendações semelhantes distintas.", excludeList)
-		excludeClauseEn = fmt.Sprintf("\n\nREFRESH NOTICE: The player has already seen these options and requests new alternatives: %s. You are STRICTLY FORBIDDEN from repeating any of these champions. Provide a new, different optimal PLAN A and two different similar recommendations.", excludeList)
-		excludeClauseFr = fmt.Sprintf("\n\nAVIS D'ACTUALISATION : Le joueur a déjà vu ces options et demande de nouvelles alternatives : %s. Il est STRICTEMENT INTERDIT de répéter l'un de ces champions. Fournis un nouveau PLAN A optimal différent et deux recommandations similaires distinctes.", excludeList)
-	}
-
-	var otpClauseEs, otpClausePt, otpClauseEn, otpClauseFr string
-	if cleanOtp := strings.TrimSpace(otpChampions); cleanOtp != "" {
-		otpClauseEs = fmt.Sprintf(`
-
-REGLA ESPECIAL DE JUGADOR OTP (%s) Y DETECCIÓN AUTOMÁTICA DE ROL:
-- El jugador es especialista / OTP con: %s.
-- VIABILIDAD POR ROL Y REGLA DE AUTOFILL:
-  1. Si la línea asignada en pantalla es una posición estándar y VIABLE para su OTP (%s) y no está baneado ni elegido, dale máxima prioridad como PLAN A o explica cómo jugarlo en este emparejamiento.
-  2. Si la línea asignada NO es viable para su OTP (por ejemplo: Autofill a Soporte, ADC, Jungla o Top donde dicho campeón no cumple el rol), ESTÁ ESTRICTAMENTE PROHIBIDO FORZAR SU OTP. En 'Situación' advierte brevemente: '(Tu OTP %s no es viable en el rol asignado)' y recomienda el mejor campeón counter/meta estándar.`, cleanOtp, cleanOtp, cleanOtp, cleanOtp)
-
-		otpClausePt = fmt.Sprintf(`
-
-REGRA ESPECIAL DE JOGADOR OTP (%s) E DETECÇÃO AUTOMÁTICA DE ROTA:
-- O jogador é especialista / OTP com: %s.
-- VIABILIDADE POR ROTA:
-  1. Se a rota atribuída na tela for VIÁVEL para seu OTP (%s) e ele estiver disponível, dê prioridade máxima como PLANO A.
-  2. Se a rota atribuída NÃO for viável para seu OTP, É PROIBIDO FORÇAR SEU OTP. Na linha de 'Situação' alerte brevemente: '(Seu OTP %s não é viável na rota atribuída)' e recomende o melhor campeão ótimo padrão.`, cleanOtp, cleanOtp, cleanOtp, cleanOtp)
-
-		otpClauseEn = fmt.Sprintf(`
-
-SPECIAL OTP PLAYER RULE (%s) & AUTOMATIC ROLE DETECTION:
-- The player is a dedicated OTP / specialist on: %s.
-- ROLE VIABILITY:
-  1. If the assigned lane on screen is a standard and VIABLE role for their OTP champion (%s) and it is available, give it top priority as PLAN A.
-  2. If the assigned lane is NOT viable for their OTP champion, DO NOT FORCE THE OTP. In 'Situation', briefly add: '(Your OTP %s is not viable in the assigned role)' and recommend the best optimal standard counter champion.`, cleanOtp, cleanOtp, cleanOtp, cleanOtp)
-
-		otpClauseFr = fmt.Sprintf(`
-
-RÈGLE SPÉCIALE JOUEUR OTP (%s) ET DÉTECTION AUTOMATIQUE DU RÔLE :
-- Le joueur est spécialiste / OTP sur : %s.
-- VIABILITÉ DU RÔLE :
-  1. Si le rôle assigné à l'écran est VIABLE pour son champion OTP (%s) et qu'il est disponible, donne-lui priorité absolue en PLAN A.
-  2. Si le rôle assigné N'EST PAS viable pour son champion OTP, IL EST INTERDIT DE FORCER L'OTP. Dans 'Situation', indique brièvement : '(Ton OTP %s n'est pas viable sur ce rôle)' et recommande le meilleur champion adapté.`, cleanOtp, cleanOtp, cleanOtp, cleanOtp)
-	}
-
-	gameTitle := "League of Legends: Wild Rift"
-	if isPC {
-		gameTitle = "League of Legends (PC)"
-	}
-
-	switch NormalizeLanguage(lang) {
-	case "pt":
-		return fmt.Sprintf(`Você é um Analista Mestre e Challenger de %s.
-Analise a captura de tela durante a seleção de campeões (draft) detectando AUTOMATICAMENTE:
-1) A rota atribuída ao jogador (Baron/Top, Jungle, Mid, Dragon/ADC ou Support)
-2) Os campeões banidos (bloqueados)
-3) Os campeões já selecionados pelos aliados e inimigos.%s
-
-REGRAS CRÍTICAS DE CONCISÃO E FORMATO (30 SEGUNDOS):
-- O jogador tem apenas 30 segundos. Seja direto, tático e conciso.
-- PROIBIDO TERMINANTEMENTE recomendar runas ou feitiços nesta resposta (apenas campeões e por que são as melhores opções).
-- PROIBIDO escrever introduções, saudações ou usar asteriscos (**). Apenas texto limpo e tópicos com ponto (•).
-- SUA RESPOSTA DEVE COMEÇAR DIRETA E IMEDIATAMENTE COM 'Situação:'.
-- Na última linha, inclua obrigatoriamente a tag de contexto interno: CONTEXTO_DRAFT: {"role":"...","bans":["..."],"allies":["..."],"enemies":["..."],"suggested":["..."]}
-
-ESTRUTURA EXATA (OBRIGATÓRIA):
-Situação: [Rota detectada + diagnóstico breve do que o rival ameaça e do que sua equipe precisa]
-Por que esta escolha: [Explicação clara e tática de por que este campeão é a melhor opção para vencer esta partida]
-
-PLANO A: [Nome do Campeão]
-• Plano de ação: [Quem focar/anular no time rival e melhor sinergia com sua equipe]
-
-Recomendações semelhantes:
-• [Campeão 2]: [Por que é uma excelente alternativa tática nesta partida em 1 linha]
-• [Campeão 3]: [Por que é uma excelente alternativa tática nesta partida em 1 linha]%s%s
-CONTEXTO_DRAFT: {"role":"RotaDetectada","bans":[],"allies":[],"enemies":[],"suggested":[]}`, gameTitle, wrCatalog, excludeClausePt, otpClausePt)
-
-	case "en":
-		return fmt.Sprintf(`You are a Master and Challenger Analyst for %s.
-Analyze the champion select (draft) screenshot by AUTOMATICALLY detecting:
-1) The player's assigned role (Baron/Top, Jungle, Mid, Dragon/ADC, or Support)
-2) Banned champions
-3) Allied and enemy selected champions.%s
-
-CRITICAL CONCISENESS & FORMAT RULES (30 SECONDS):
-- The player only has 30 seconds. Be sharp, direct, and actionable.
-- STRICTLY FORBIDDEN from giving rune or summoner spell advice here (only champions and why they are the best options).
-- DO NOT write intros, greetings, or use asterisks (**). Plain text and bullet points (•) only.
-- YOUR RESPONSE MUST START DIRECTLY AND IMMEDIATELY WITH 'Situation:'.
-- On the very last line, always include the internal context tag: CONTEXTO_DRAFT: {"role":"...","bans":["..."],"allies":["..."],"enemies":["..."],"suggested":["..."]}
-
-EXACT STRUCTURE (MANDATORY):
-Situation: [Detected role + brief match analysis: what the enemy threatens and what your team needs]
-Why this pick: [Clear tactical explanation of why this champion is the best option to win this match]
-
-PLAN A: [Champion Name]
-• Action plan: [Which enemy to counter/target and key synergy with your team]
-
-Similar recommendations:
-• [Champion 2]: [Why it is a strong tactical alternative in this match in 1 line]
-• [Champion 3]: [Why it is a strong tactical alternative in this match in 1 line]%s%s
-CONTEXTO_DRAFT: {"role":"DetectedRole","bans":[],"allies":[],"enemies":[],"suggested":[]}`, gameTitle, wrCatalog, excludeClauseEn, otpClauseEn)
-
-	case "fr":
-		return fmt.Sprintf(`Tu es un Analyste Maître et Challenger de %s.
-Analyse la capture d'écran de sélection des champions (draft) en détectant AUTOMATIQUEMENT :
-1) Le rôle assigné au joueur (Baron/Top, Jungle, Mid, Dragon/ADC ou Support)
-2) Les champions bannis
-3) Les champions sélectionnés par les alliés et les ennemis.%s
-
-RÈGLES CRITIQUES DE CONCISION ET FORMAT (30 SECONDES) :
-- Le joueur n'a que 30 secondes. Sois direct, tactique et concis.
-- INTERDICTION STRICTE de donner des conseils sur les runes ou les sorts d'invocateur ici (uniquement les champions et pourquoi ce sont les meilleures options).
-- INTERDICTION d'utiliser des astérisques (**) ou d'écrire des introductions. Texte brut et puces (•) uniquement.
-- TA RÉPONSE DOIT COMMENCER DIRECTEMENT ET IMMÉDIATEMENT PAR 'Situation :'.
-- Sur la toute dernière ligne, inclus obligatoirement : CONTEXTO_DRAFT: {"role":"...","bans":["..."],"allies":["..."],"enemies":["..."],"suggested":["..."]}
-
-STRUCTURE EXACTE (OBLIGATOIRE) :
-Situation : [Rôle détecté + bref diagnostic : menaces adverses et besoins de ton équipe]
-Pourquoi ce choix : [Explication claire et tactique de pourquoi ce champion est la meilleure option pour gagner]
-
-PLAN A : [Nom du Champion]
-• Plan d'action : [Quel ennemi contrer/cibler et meilleure synergie avec ton équipe]
-
-Recommandations similaires :
-• [Champion 2] : [Pourquoi c'est une excellente alternative tactique en 1 ligne]
-• [Champion 3] : [Pourquoi c'est une excellente alternative tactique en 1 ligne]%s%s
-CONTEXTO_DRAFT: {"role":"RoleDetecte","bans":[],"allies":[],"enemies":[],"suggested":[]}`, gameTitle, wrCatalog, excludeClauseFr, otpClauseFr)
-
-	default:
-		return fmt.Sprintf(`Eres un Analista Maestro y Challenger de %s.
-Analiza la captura de pantalla de selección de campeones (draft) detectando AUTOMÁTICAMENTE:
-1) El rol asignado al jugador (Baron/Top, Jungla, Mid, Dragon/ADC o Soporte)
-2) Los campeones bloqueados (baneados)
-3) Los campeones ya seleccionados por aliados y enemigos.%s
-
-REGLAS CRÍTICAS DE CONCISIÓN Y FORMATO (30 SEGUNDOS):
-- El jugador solo tiene 30 segundos. Sé directo, táctico y accionable.
-- PROHIBIDO TERMINANTEMENTE dar consejos sobre runas o hechizos de invocador en esta respuesta (solo los campeones y explicando por qué son las mejores opciones).
-- PROHIBIDO escribir introducciones como 'Analicemos...', saludar o usar asteriscos (**). Solo texto limpio y viñetas con punto (•).
-- TU RESPUESTA DEBE COMENZAR DIRECTA E INMEDIATAMENTE CON LA PALABRA 'Situación:'.
-- En la última línea incluye obligatoriamente el resumen estructurado para reconsultas: CONTEXTO_DRAFT: {"role":"...","bans":["..."],"allies":["..."],"enemies":["..."],"suggested":["..."]}
-
-ESTRUCTURA EXACTA (OBLIGATORIA):
-Situación: [Rol detectado + análisis breve de qué amenaza el rival y qué necesita tu equipo]
-Por qué este pick: [Explicación clara y táctica de por qué recomendamos a este campeón como la mejor opción para ganar]
-
-PLAN A: [Nombre del Campeón]
-• Plan de acción: [A qué campeón rival priorizar o contrarrestar y tu mejor sinergia con el equipo]
-
-Recomendaciones similares:
-• [Campeón 2]: [Por qué es una excelente opción alternativa para esta partida en 1 línea]
-• [Campeón 3]: [Por qué es una excelente opción alternativa para esta partida en 1 línea]%s%s
-CONTEXTO_DRAFT: {"role":"RolDetectado","bans":[],"allies":[],"enemies":[],"suggested":[]}`, gameTitle, wrCatalog, excludeClauseEs, otpClauseEs)
-	}
+	return utils.NormalizeLanguage(raw)
 }
 
 func extractTextAndDraftContext(raw string) (string, string) {
@@ -1922,9 +1757,7 @@ func CoachChatReply(
 	sysBuilder.WriteString("- Cierra con 1 pregunta breve o mini-misión práctica para ayudar al jugador a reflexionar sobre su próxima partida.\n")
 
 	if mem := strings.TrimSpace(playerMemory); mem != "" {
-		if len(mem) > 1200 {
-			mem = mem[:1200]
-		}
+		mem = utils.TruncateRunes(mem, 1200)
 		sysBuilder.WriteString("\n[PERFIL_DEL_JUGADOR]\n")
 		sysBuilder.WriteString(mem)
 		sysBuilder.WriteString("\nUsa este perfil de forma natural cuando sea relevante para personalizar tus consejos.\n")
@@ -1932,9 +1765,7 @@ func CoachChatReply(
 
 	if len(mcpPatchContext) > 0 {
 		if rag := strings.TrimSpace(mcpPatchContext[0]); rag != "" {
-			if len(rag) > 1400 {
-				rag = rag[:1400]
-			}
+			rag = utils.TruncateRunes(rag, 1400)
 			sysBuilder.WriteString("\n")
 			sysBuilder.WriteString(rag)
 			sysBuilder.WriteString("\n")
@@ -1955,8 +1786,8 @@ func CoachChatReply(
 		if c == "" {
 			continue
 		}
-		if len(c) > maxTurnChars {
-			c = c[:maxTurnChars] + "..."
+		if len([]rune(c)) > maxTurnChars {
+			c = utils.TruncateRunes(c, maxTurnChars) + "..."
 		}
 		role := "user"
 		if strings.EqualFold(h.Role, "assistant") || strings.EqualFold(h.Role, "model") {
@@ -1978,9 +1809,7 @@ func CoachChatReply(
 
 	var userPrompt strings.Builder
 	if shot := strings.TrimSpace(screenshotContext); shot != "" {
-		if len(shot) > 1600 {
-			shot = shot[:1600]
-		}
+		shot = utils.TruncateRunes(shot, 1600)
 		userPrompt.WriteString("[DATOS_DE_CAPTURAS_OCR]\n")
 		userPrompt.WriteString(shot)
 		userPrompt.WriteString("\n\n")
@@ -2008,8 +1837,11 @@ func CoachChatReply(
 	}
 
 	resp, err := aiClient.Models.GenerateContent(ctx, "gemini-2.5-flash", contents, cfg)
-	if err != nil || resp == nil {
+	if err != nil {
 		return CoachChatResult{}, fmt.Errorf("error generando respuesta de Aureon: %w", err)
+	}
+	if resp == nil {
+		return CoachChatResult{}, fmt.Errorf("error generando respuesta de Aureon: respuesta nula")
 	}
 
 	var promptTok, outTok, totalTok int32

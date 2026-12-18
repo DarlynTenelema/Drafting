@@ -14,9 +14,6 @@ class AppDrawer extends StatelessWidget {
   final String selectedGameMode;
   final ValueChanged<String> onGameModeChanged;
   final VoidCallback onOpenEvents;
-  final VoidCallback onOpenBrief;
-  final VoidCallback onOpenCommunity;
-  final VoidCallback onOpenPromoteChannel;
   final VoidCallback onOpenSupport;
   final VoidCallback onOpenSettings;
   final VoidCallback onLogout;
@@ -28,9 +25,6 @@ class AppDrawer extends StatelessWidget {
     required this.selectedGameMode,
     required this.onGameModeChanged,
     required this.onOpenEvents,
-    required this.onOpenBrief,
-    required this.onOpenCommunity,
-    required this.onOpenPromoteChannel,
     required this.onOpenSupport,
     required this.onOpenSettings,
     required this.onLogout,
@@ -98,38 +92,6 @@ class AppDrawer extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).pop();
                         onOpenEvents();
-                      },
-                    ),
-                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
-                    _DrawerOpenItem(
-                      icon: Icons.local_fire_department_rounded,
-                      iconColor: AppTheme.hextechCrimson,
-                      title: 'Brief',
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenBrief();
-                      },
-                    ),
-                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
-                    _DrawerOpenItem(
-                      icon: Icons.forum_outlined,
-                      iconColor: AppTheme.hextechCyan,
-                      title: 'Comunidad',
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenCommunity();
-                      },
-                    ),
-                    Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
-                    _DrawerOpenItem(
-                      icon: Icons.rocket_launch_outlined,
-                      iconColor: AppTheme.hextechPink,
-                      title: 'Impulsa tu canal',
-                      badge: 'PRO',
-                      badgeColor: AppTheme.hextechGold,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenPromoteChannel();
                       },
                     ),
                     Divider(color: dividerColor, height: 1, indent: 18, endIndent: 18),
@@ -274,47 +236,16 @@ class AppDrawer extends StatelessWidget {
                   'Wild Rift',
                   style: AppTypography.display(
                     fontSize: 14,
-                    fontWeight: isWildRift ? FontWeight.w800 : FontWeight.w600,
-                    color: isWildRift ? AppTheme.hextechCyan : Colors.white70,
-                  ),
-                ),
-                const Spacer(),
-                if (isWildRift)
-                  const Icon(
-                    Icons.check_rounded,
+                    fontWeight: FontWeight.w800,
                     color: AppTheme.hextechCyan,
-                    size: 18,
-                  ),
-              ],
-            ),
-          ),
-          const PopupMenuDivider(height: 1),
-          PopupMenuItem<String>(
-            value: 'lol_pc',
-            child: Row(
-              children: [
-                Image.asset(
-                  'assets/images/logo_lol_pc.png',
-                  height: 24,
-                  width: 24,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'LoL PC',
-                  style: AppTypography.display(
-                    fontSize: 14,
-                    fontWeight: !isWildRift ? FontWeight.w800 : FontWeight.w600,
-                    color: !isWildRift ? AppTheme.hextechGold : Colors.white70,
                   ),
                 ),
                 const Spacer(),
-                if (!isWildRift)
-                  const Icon(
-                    Icons.check_rounded,
-                    color: AppTheme.hextechGold,
-                    size: 18,
-                  ),
+                const Icon(
+                  Icons.check_rounded,
+                  color: AppTheme.hextechCyan,
+                  size: 18,
+                ),
               ],
             ),
           ),
@@ -322,10 +253,10 @@ class AppDrawer extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           decoration: BoxDecoration(
-            color: modeColor.withValues(alpha: 0.14),
+            color: AppTheme.hextechCyan.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: modeColor.withValues(alpha: 0.48),
+              color: AppTheme.hextechCyan.withValues(alpha: 0.48),
               width: 1.2,
             ),
           ),
@@ -333,20 +264,18 @@ class AppDrawer extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Image.asset(
-                isWildRift
-                    ? 'assets/images/logo_wild_rift.png'
-                    : 'assets/images/logo_lol_pc.png',
+                'assets/images/logo_wild_rift.png',
                 height: 20,
                 width: 20,
                 fit: BoxFit.contain,
               ),
               const SizedBox(width: 6),
               Text(
-                isWildRift ? 'Wild Rift' : 'LoL PC',
+                'Wild Rift',
                 style: AppTypography.display(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: modeColor,
+                  color: AppTheme.hextechCyan,
                 ),
               ),
               const SizedBox(width: 3),

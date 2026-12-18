@@ -43,6 +43,20 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
         ? widget.initialRole
         : 'Mid';
     _init();
+    WrMathEngineService.instance.otaRevision.addListener(_onOtaUpdated);
+  }
+
+  void _onOtaUpdated() {
+    if (mounted) {
+      _recompute();
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    WrMathEngineService.instance.otaRevision.removeListener(_onOtaUpdated);
+    super.dispose();
   }
 
   Future<void> _init() async {

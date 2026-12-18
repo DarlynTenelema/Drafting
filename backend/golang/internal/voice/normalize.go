@@ -93,8 +93,9 @@ func NormalizeWRTag(raw string) string {
 		}
 	}
 	out := b.String()
-	if len(out) > 16 {
-		out = out[:16]
+	runes := []rune(out)
+	if len(runes) > 16 {
+		out = string(runes[:16])
 	}
 	return out
 }

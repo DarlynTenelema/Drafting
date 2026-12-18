@@ -792,7 +792,7 @@ func (user *User) BeforeCreate(tx *gorm.DB) (err error) {
 		user.ID = uuid.New()
 	}
 	if user.TriviaLives == 0 {
-		user.TriviaLives = 5
+		user.TriviaLives = TriviaDailyMaxLives
 	}
 	if !user.ModelsV2Migrated && user.ClassicDaily == 0 && user.ClassicAd == 0 && user.ClassicPurchased == 0 && user.AvailableQueries == 0 {
 		now := time.Now().UTC()

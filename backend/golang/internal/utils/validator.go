@@ -1,12 +1,108 @@
 package utils
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode"
 )
 
 var urlRegex = regexp.MustCompile(`(?i)(https?://|www\.|[a-z0-9-]+\.(com|net|org|gg|io|me|tv|co|xyz|app|link|ly|be)(/|\b))`)
+
+var hiddenAbbrevExceptions = map[string]bool{
+	"xd":  true,
+	"gg":  true,
+	"wp":  true,
+	"ff":  true,
+	"afk": true,
+	"fps": true,
+	"ms":  true,
+	"jg":  true,
+	"cc":  true,
+	"cd":  true,
+	"cdr": true,
+	"hp":  true,
+	"mr":  true,
+	"vs":  true,
+	"wr":  true,
+	"pc":  true,
+	"tp":  true,
+	"qss": true,
+	"dps": true,
+	"lvl": true,
+}
+
+var profanityReplacer = strings.NewReplacer(
+	"0", "o", "1", "i", "3", "e", "4", "a", "@", "a", "$", "s", "!", "i",
+	".", " ", ",", " ", ";", " ", ":", " ", "?", " ", "¡", " ", "¿", " ",
+	"-", " ", "_", " ", "(", " ", ")", " ", "[", " ", "]", " ",
+)
+
+// TruncateRunes corta un string de forma segura por runas UTF-8 sin romper acentos ni emojis.
+func TruncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes])
+}
+
+// NormalizeLanguage normaliza cualquier código de idioma/Accept-Language a "es", "en", "pt" o "fr".
+func NormalizeLanguage(raw string) string {
+	clean := strings.ToLower(strings.TrimSpace(raw))
+	if clean == "" {
+		return "es"
+	}
+	if idx := strings.IndexAny(clean, ",;-_"); idx != -1 {
+		clean = clean[:idx]
+	}
+	switch {
+	case strings.HasPrefix(clean, "pt"):
+		return "pt"
+	case strings.HasPrefix(clean, "en"):
+		return "en"
+	case strings.HasPrefix(clean, "fr"):
+		return "fr"
+	default:
+		return "es"
+	}
+}
+
+// NormalizeExternalURL valida y normaliza una URL externa (https por defecto) con allowlist opcional de hosts.
+func NormalizeExternalURL(raw string, allowedHosts ...string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", true
+	}
+	if !strings.HasPrefix(strings.ToLower(trimmed), "http://") && !strings.HasPrefix(strings.ToLower(trimmed), "https://") {
+		trimmed = "https://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return "", false
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "", false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if len(allowedHosts) > 0 {
+		matched := false
+		for _, allowed := range allowedHosts {
+			a := strings.ToLower(strings.TrimSpace(allowed))
+			if host == a || strings.HasSuffix(host, "."+a) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return "", false
+		}
+	}
+	return TruncateRunes(parsed.String(), 255), true
+}
 
 var offensiveWords = []string{
 	// Español
@@ -30,29 +126,6 @@ var offensiveWords = []string{
 func HasHiddenAbbreviations(text string) bool {
 	words := strings.Fields(text)
 
-	exceptions := map[string]bool{
-		"xd":  true,
-		"gg":  true,
-		"wp":  true,
-		"ff":  true,
-		"afk": true,
-		"fps": true,
-		"ms":  true,
-		"jg":  true,
-		"cc":  true,
-		"cd":  true,
-		"cdr": true,
-		"hp":  true,
-		"mr":  true,
-		"vs":  true,
-		"wr":  true,
-		"pc":  true,
-		"tp":  true,
-		"qss": true,
-		"dps": true,
-		"lvl": true,
-	}
-
 	for _, w := range words {
 		var cleaned strings.Builder
 		for _, r := range w {
@@ -66,7 +139,7 @@ func HasHiddenAbbreviations(text string) bool {
 			continue
 		}
 
-		if exceptions[cleanWord] {
+		if hiddenAbbrevExceptions[cleanWord] {
 			continue
 		}
 
@@ -75,6 +148,8 @@ func HasHiddenAbbreviations(text string) bool {
 			switch r {
 			case 'a', 'e', 'i', 'o', 'u', 'y', 'á', 'é', 'í', 'ó', 'ú', 'ä', 'ë', 'ï', 'ö', 'ü':
 				hasVowel = true
+			}
+			if hasVowel {
 				break
 			}
 		}
@@ -90,12 +165,7 @@ func HasHiddenAbbreviations(text string) bool {
 // ContainsProfanity verifica si el texto contiene insultos o palabras groseras
 func ContainsProfanity(text string) bool {
 	lower := strings.ToLower(text)
-	replacer := strings.NewReplacer(
-		"0", "o", "1", "i", "3", "e", "4", "a", "@", "a", "$", "s", "!", "i",
-		".", " ", ",", " ", ";", " ", ":", " ", "?", " ", "¡", " ", "¿", " ",
-		"-", " ", "_", " ", "(", " ", ")", " ", "[", " ", "]", " ",
-	)
-	normalized := " " + replacer.Replace(lower) + " "
+	normalized := " " + profanityReplacer.Replace(lower) + " "
 
 	for _, bad := range offensiveWords {
 		if strings.Contains(normalized, " "+bad+" ") {

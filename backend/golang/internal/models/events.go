@@ -3,13 +3,12 @@ package models
 import (
 	"time"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 // AppEvent almacena los directos en vivo, torneos, sorteos y publicaciones de redes sociales para la pantalla de Eventos
 type AppEvent struct {
-	ID            uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	BaseUUIDModel
 	Title         string         `gorm:"type:varchar(160);not null" json:"title"`
 	Subtitle      string         `gorm:"type:varchar(500);not null" json:"subtitle"`
 	TitlePT       string         `gorm:"type:varchar(160);default:''" json:"title_pt,omitempty"`
@@ -18,9 +17,9 @@ type AppEvent struct {
 	SubtitleEN    string         `gorm:"type:varchar(500);default:''" json:"subtitle_en,omitempty"`
 	TitleFR       string         `gorm:"type:varchar(160);default:''" json:"title_fr,omitempty"`
 	SubtitleFR    string         `gorm:"type:varchar(500);default:''" json:"subtitle_fr,omitempty"`
-	Platform      string         `gorm:"type:varchar(50);not null;default:'tiktok'" json:"platform"`     // tiktok, facebook, x, discord, twitch, kick, youtube
-	EventType     string         `gorm:"type:varchar(40);not null;default:'event'" json:"event_type"`    // live, event, post
-	ActionURL     string         `gorm:"type:varchar(500);not null" json:"action_url"`                   // Enlace directo al stream o publicación
+	Platform      string         `gorm:"type:varchar(50);not null;default:'tiktok'" json:"platform"`  // tiktok, facebook, x, discord, twitch, kick, youtube
+	EventType     string         `gorm:"type:varchar(40);not null;default:'event'" json:"event_type"` // live, event, post
+	ActionURL     string         `gorm:"type:varchar(500);not null" json:"action_url"`                // Enlace directo al stream o publicación
 	BadgeText     string         `gorm:"type:varchar(64);default:'EVENTO OFICIAL'" json:"badge_text"`
 	EventDateText string         `gorm:"type:varchar(80);default:''" json:"event_date_text"`
 	IsLive        bool           `gorm:"default:false;index" json:"is_live"`
@@ -31,16 +30,9 @@ type AppEvent struct {
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-func (e *AppEvent) BeforeCreate(tx *gorm.DB) (err error) {
-	if e.ID == uuid.Nil {
-		e.ID = uuid.New()
-	}
-	return
-}
-
 // SocialLinkConfig almacena los enlaces oficiales a las redes sociales de Drafting configurables en caliente
 type SocialLinkConfig struct {
-	ID          uuid.UUID `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	BaseUUIDModel
 	Platform    string    `gorm:"type:varchar(50);uniqueIndex;not null" json:"platform"` // facebook, tiktok, x, discord, twitch, kick, youtube
 	Name        string    `gorm:"type:varchar(80);not null" json:"name"`
 	Handle      string    `gorm:"type:varchar(100);default:''" json:"handle"`
@@ -49,13 +41,6 @@ type SocialLinkConfig struct {
 	Active      bool      `gorm:"default:true" json:"active"`
 	SortOrder   int       `gorm:"default:1" json:"sort_order"`
 	UpdatedAt   time.Time `json:"updated_at"`
-}
-
-func (s *SocialLinkConfig) BeforeCreate(tx *gorm.DB) (err error) {
-	if s.ID == uuid.Nil {
-		s.ID = uuid.New()
-	}
-	return
 }
 
 // AppVersionConfig almacena en PostgreSQL la política de versión activa para sobrevivir reinicios de servidor

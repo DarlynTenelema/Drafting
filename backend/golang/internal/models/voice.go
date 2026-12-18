@@ -113,3 +113,11 @@ type VoiceModerationEvent struct {
 func (VoiceModerationEvent) TableName() string {
 	return "voice_moderation_events"
 }
+
+// UserBlock registra usuarios bloqueados por un jugador (usado por matchmaking de voz).
+type UserBlock struct {
+	ID        uuid.UUID `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	BlockerID uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_user_block_pair" json:"blocker_id"`
+	BlockedID uuid.UUID `gorm:"type:uuid;not null;index;uniqueIndex:uq_user_block_pair" json:"blocked_id"`
+	CreatedAt time.Time `json:"created_at"`
+}

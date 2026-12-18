@@ -41,14 +41,20 @@ func (h *SignalHub) Register(userID uuid.UUID) chan []byte {
 
 func (h *SignalHub) Unregister(userID uuid.UUID, ch chan []byte) {
 	h.mu.Lock()
+	removed := false
 	if set, ok := h.clients[userID]; ok {
-		delete(set, ch)
+		if _, exists := set[ch]; exists {
+			delete(set, ch)
+			removed = true
+		}
 		if len(set) == 0 {
 			delete(h.clients, userID)
 		}
 	}
 	h.mu.Unlock()
-	close(ch)
+	if removed {
+		close(ch)
+	}
 }
 
 func (h *SignalHub) IsOnline(userID uuid.UUID) bool {
@@ -57,14 +63,7 @@ func (h *SignalHub) IsOnline(userID uuid.UUID) bool {
 	return len(h.clients[userID]) > 0
 }
 
-// SendToUser entrega un evento JSON a todas las sesiones activas de un usuario.
-// Devuelve true si al menos una conexión activa recibió el evento.
-func (h *SignalHub) SendToUser(userID uuid.UUID, eventType string, payload any) bool {
-	data, err := json.Marshal(SignalEvent{Type: eventType, Payload: payload})
-	if err != nil {
-		return false
-	}
-
+func (h *SignalHub) deliverRaw(userID uuid.UUID, data []byte) bool {
 	h.mu.RLock()
 	set := h.clients[userID]
 	if len(set) == 0 {
@@ -84,9 +83,26 @@ func (h *SignalHub) SendToUser(userID uuid.UUID, eventType string, payload any) 
 	return delivered
 }
 
-// BroadcastToUsers envía un evento a múltiples usuarios (ej. todos los participantes de una sala).
+// SendToUser entrega un evento JSON a todas las sesiones activas de un usuario.
+// Devuelve true si al menos una conexión activa recibió el evento.
+func (h *SignalHub) SendToUser(userID uuid.UUID, eventType string, payload any) bool {
+	data, err := json.Marshal(SignalEvent{Type: eventType, Payload: payload})
+	if err != nil {
+		return false
+	}
+	return h.deliverRaw(userID, data)
+}
+
+// BroadcastToUsers envía un evento a múltiples usuarios serializando el JSON una sola vez.
 func (h *SignalHub) BroadcastToUsers(userIDs []uuid.UUID, eventType string, payload any) {
+	if len(userIDs) == 0 {
+		return
+	}
+	data, err := json.Marshal(SignalEvent{Type: eventType, Payload: payload})
+	if err != nil {
+		return
+	}
 	for _, id := range userIDs {
-		h.SendToUser(id, eventType, payload)
+		h.deliverRaw(id, data)
 	}
 }

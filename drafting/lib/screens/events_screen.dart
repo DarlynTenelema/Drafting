@@ -520,7 +520,12 @@ class EventsScreenState extends State<EventsScreen>
           },
         );
       },
-    );
+    ).whenComplete(() {
+      titleCtrl.dispose();
+      subtitleCtrl.dispose();
+      urlCtrl.dispose();
+      badgeCtrl.dispose();
+    });
   }
 
   @override

@@ -127,12 +127,15 @@ class WomboRoomClient {
     return code;
   }
 
+  int _connectEpoch = 0;
+
   Future<void> connect({
     required String code,
     required String playerName,
     required String championId,
   }) async {
     await disconnect();
+    final int epoch = ++_connectEpoch;
     roomCode = code.trim().toUpperCase();
     _setStatus(WomboConnectionStatus.connecting, null);
 
@@ -147,15 +150,24 @@ class WomboRoomClient {
 
       final WebSocket ws = await WebSocket.connect(uri.toString())
           .timeout(const Duration(seconds: 8));
+      // Si se llamó a disconnect() o a otro connect() mientras esperábamos, cerrar el socket sin fugas.
+      if (epoch != _connectEpoch) {
+        try {
+          await ws.close();
+        } catch (_) {}
+        return;
+      }
       ws.pingInterval = const Duration(seconds: 20);
       _socket = ws;
 
       _subscription = ws.listen(
         _handleMessage,
         onError: (Object err) {
+          if (epoch != _connectEpoch) return;
           _setStatus(WomboConnectionStatus.error, 'Conexión interrumpida');
         },
         onDone: () {
+          if (epoch != _connectEpoch) return;
           if (status != WomboConnectionStatus.error) {
             _setStatus(WomboConnectionStatus.disconnected, null);
           }
@@ -165,6 +177,7 @@ class WomboRoomClient {
 
       _setStatus(WomboConnectionStatus.connected, null);
     } catch (e) {
+      if (epoch != _connectEpoch) return;
       debugPrint('Error conectando a sala Wombo $roomCode: $e');
       _setStatus(
         WomboConnectionStatus.error,
@@ -272,13 +285,16 @@ class WomboRoomClient {
     } catch (_) {}
   }
 
+  static double _round1(double v) => (v * 10).round() / 10.0;
+  static double _round2(double v) => (v * 100).round() / 100.0;
+
   void sendMove(double x, double y, double fx, double fy) {
     _send({
       'type': 'move',
-      'x': double.parse(x.toStringAsFixed(1)),
-      'y': double.parse(y.toStringAsFixed(1)),
-      'fx': double.parse(fx.toStringAsFixed(2)),
-      'fy': double.parse(fy.toStringAsFixed(2)),
+      'x': _round1(x),
+      'y': _round1(y),
+      'fx': _round2(fx),
+      'fy': _round2(fy),
     });
   }
 
@@ -294,18 +310,18 @@ class WomboRoomClient {
       'type': 'cast',
       'abilityIndex': safeIdx,
       'isUltimate': safeIdx == 3,
-      if (x != null) 'x': double.parse(x.toStringAsFixed(1)),
-      if (y != null) 'y': double.parse(y.toStringAsFixed(1)),
-      if (fx != null) 'fx': double.parse(fx.toStringAsFixed(2)),
-      if (fy != null) 'fy': double.parse(fy.toStringAsFixed(2)),
+      if (x != null) 'x': _round1(x),
+      if (y != null) 'y': _round1(y),
+      if (fx != null) 'fx': _round2(fx),
+      if (fy != null) 'fy': _round2(fy),
     });
   }
 
   void sendFlash(double x, double y) {
     _send({
       'type': 'flash',
-      'x': double.parse(x.toStringAsFixed(1)),
-      'y': double.parse(y.toStringAsFixed(1)),
+      'x': _round1(x),
+      'y': _round1(y),
     });
   }
 
@@ -335,6 +351,7 @@ class WomboRoomClient {
   }
 
   Future<void> disconnect() async {
+    _connectEpoch++;
     await _subscription?.cancel();
     _subscription = null;
     try {

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -90,27 +92,51 @@ func powerCurveLabel(pc []int) string {
 	return fmt.Sprintf("Early:%s/Mid:%s/Late:%s", lvl(pc[0]), lvl(pc[1]), lvl(pc[2]))
 }
 
+func loadFallbackVectorsFromDisk() (string, string) {
+	candidates := []string{
+		filepath.Join("..", "json", "wr_vectors.json"),
+		filepath.Join("backend", "json", "wr_vectors.json"),
+		filepath.Join("json", "wr_vectors.json"),
+		filepath.Join("..", "..", "drafting", "assets", "data", "wr_vectors.json"),
+	}
+	for _, p := range candidates {
+		if data, err := os.ReadFile(p); err == nil && len(data) > 5000 {
+			sum := sha256.Sum256(data)
+			return string(data), hex.EncodeToString(sum[:])
+		}
+	}
+	return "", ""
+}
+
 // BuildCoachMiniRAG extrae ÚNICAMENTE los datos oficiales del parche OTA vigente (publicado por MCP)
 // para los 1-4 campeones mencionados en la pregunta/captura del jugador (~120-180 tokens máx).
 func BuildCoachMiniRAG(userMessage, screenshotContext, playerMemory string) string {
+	var rawVectors, sha, patchVer string
 	bundle := loadActiveWrBundle()
-	if bundle == nil || strings.TrimSpace(bundle.VectorsJSON) == "" {
+	if bundle != nil && strings.TrimSpace(bundle.VectorsJSON) != "" {
+		rawVectors = bundle.VectorsJSON
+		sha = bundle.Sha256
+		patchVer = strings.TrimSpace(bundle.PatchVersion)
+	} else {
+		rawVectors, sha = loadFallbackVectorsFromDisk()
+	}
+	if strings.TrimSpace(rawVectors) == "" {
 		return ""
 	}
 
 	wrOtaMu.RLock()
 	parsed := wrOtaParsed
-	shaMatch := wrOtaParsedSha == bundle.Sha256
+	shaMatch := wrOtaParsedSha == sha
 	wrOtaMu.RUnlock()
 
 	if parsed == nil || !shaMatch {
 		var next otaVectorsParsed
-		if err := json.Unmarshal([]byte(bundle.VectorsJSON), &next); err != nil || len(next.Champions) == 0 {
+		if err := json.Unmarshal([]byte(rawVectors), &next); err != nil || len(next.Champions) == 0 {
 			return ""
 		}
 		wrOtaMu.Lock()
 		wrOtaParsed = &next
-		wrOtaParsedSha = bundle.Sha256
+		wrOtaParsedSha = sha
 		parsed = wrOtaParsed
 		wrOtaMu.Unlock()
 	}
@@ -146,7 +172,7 @@ func BuildCoachMiniRAG(userMessage, screenshotContext, playerMemory string) stri
 		return ""
 	}
 
-	ver := strings.TrimSpace(bundle.PatchVersion)
+	ver := patchVer
 	if ver == "" {
 		ver = parsed.Version
 	}

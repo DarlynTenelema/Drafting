@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -32,11 +33,20 @@ var (
 	runtimeVersion *AppVersionInfo
 )
 
+func cloneAppVersionInfo(src AppVersionInfo) AppVersionInfo {
+	cp := src
+	cp.ReleaseNotesI18n = make(map[string]string, len(src.ReleaseNotesI18n))
+	for k, v := range src.ReleaseNotesI18n {
+		cp.ReleaseNotesI18n[k] = v
+	}
+	return cp
+}
+
 // GetCurrentAppVersionInfo construye la configuración vigente de versión de la app (combinando BD y Env)
 func GetCurrentAppVersionInfo() AppVersionInfo {
 	versionMutex.RLock()
 	if runtimeVersion != nil {
-		cp := *runtimeVersion
+		cp := cloneAppVersionInfo(*runtimeVersion)
 		versionMutex.RUnlock()
 		return cp
 	}
@@ -120,7 +130,8 @@ func GetCurrentAppVersionInfo() AppVersionInfo {
 	}
 
 	versionMutex.Lock()
-	runtimeVersion = &info
+	stored := cloneAppVersionInfo(info)
+	runtimeVersion = &stored
 	versionMutex.Unlock()
 
 	return info
@@ -201,7 +212,7 @@ func SetAppVersion(w http.ResponseWriter, r *http.Request) {
 		providedSecret = headerSecret
 	}
 
-	if expectedSecret == "" || providedSecret != expectedSecret {
+	if expectedSecret == "" || subtle.ConstantTimeCompare([]byte(providedSecret), []byte(expectedSecret)) != 1 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -254,7 +265,8 @@ func SetAppVersion(w http.ResponseWriter, r *http.Request) {
 	}
 
 	versionMutex.Lock()
-	runtimeVersion = &current
+	stored := cloneAppVersionInfo(current)
+	runtimeVersion = &stored
 	versionMutex.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")

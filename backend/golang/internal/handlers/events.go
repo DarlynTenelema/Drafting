@@ -219,12 +219,17 @@ func defaultSeedEvents() []models.AppEvent {
 	}
 }
 
+var eventsHubSeeded bool
+
 func ensureDefaultHubSeeded(db *gorm.DB) {
 	if db == nil {
 		return
 	}
 	seedEventsMutex.Lock()
 	defer seedEventsMutex.Unlock()
+	if eventsHubSeeded {
+		return
+	}
 
 	var socialCount int64
 	if err := db.Model(&models.SocialLinkConfig{}).Count(&socialCount).Error; err == nil && socialCount == 0 {
@@ -239,6 +244,7 @@ func ensureDefaultHubSeeded(db *gorm.DB) {
 			db.Create(&ev)
 		}
 	}
+	eventsHubSeeded = true
 }
 
 // GetEventsHub devuelve el estado de directo actual, la lista de eventos/noticias y las redes sociales oficiales

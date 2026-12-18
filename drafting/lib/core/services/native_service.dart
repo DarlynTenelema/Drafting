@@ -3,13 +3,17 @@ import '../config/app_config.dart';
 import 'package:flutter/foundation.dart';
 
 class NativeService {
+  NativeService._();
+
   static const MethodChannel _channel = MethodChannel('com.drafting.app/capture');
   static const EventChannel _eventChannel = EventChannel('com.drafting.app/events');
+  static Stream<Map<dynamic, dynamic>>? _cachedEventStream;
 
   static Stream<Map<dynamic, dynamic>> get onEvent {
-    return _eventChannel.receiveBroadcastStream().map((dynamic event) {
-      return event as Map<dynamic, dynamic>;
-    });
+    return _cachedEventStream ??= _eventChannel
+        .receiveBroadcastStream()
+        .where((dynamic event) => event is Map<dynamic, dynamic>)
+        .cast<Map<dynamic, dynamic>>();
   }
 
   static Future<bool> startCaptureService({

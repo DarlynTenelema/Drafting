@@ -143,7 +143,37 @@ func (s *DraftSyncStore) pruneLocked(now time.Time) {
 	}
 }
 
-// FindMatchingLobby busca un lobby activo cuya similitud con la captura actual sea >= 90%.
+func cloneLobbyEntry(e *DraftLobbyEntry) *DraftLobbyEntry {
+	if e == nil {
+		return nil
+	}
+	cp := *e
+	cp.Slots = append([]DraftRosterSlot(nil), e.Slots...)
+	cp.SlotByNickname = make(map[string]DraftRosterSlot, len(e.SlotByNickname))
+	for k, v := range e.SlotByNickname {
+		cp.SlotByNickname[k] = v
+	}
+	cp.MemberIDs = make(map[uuid.UUID]struct{}, len(e.MemberIDs))
+	for k := range e.MemberIDs {
+		cp.MemberIDs[k] = struct{}{}
+	}
+	cp.NotifiedUserIDs = make(map[uuid.UUID]struct{}, len(e.NotifiedUserIDs))
+	for k := range e.NotifiedUserIDs {
+		cp.NotifiedUserIDs[k] = struct{}{}
+	}
+	cp.PairDecisions = make(map[uuid.UUID]map[uuid.UUID]string, len(e.PairDecisions))
+	for k, inner := range e.PairDecisions {
+		innerCopy := make(map[uuid.UUID]string, len(inner))
+		for tk, tv := range inner {
+			innerCopy[tk] = tv
+		}
+		cp.PairDecisions[k] = innerCopy
+	}
+	return &cp
+}
+
+// FindMatchingLobby busca un lobby activo cuya similitud con la captura actual sea >= 80%.
+// Devuelve un snapshot clonado para evitar data races tras liberar el mutex.
 func (s *DraftSyncStore) FindMatchingLobby(slots []DraftRosterSlot, now time.Time) (*DraftLobbyEntry, int, float64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -164,7 +194,7 @@ func (s *DraftSyncStore) FindMatchingLobby(slots []DraftRosterSlot, now time.Tim
 			best = entry
 		}
 	}
-	return best, bestOverlap, bestRatio
+	return cloneLobbyEntry(best), bestOverlap, bestRatio
 }
 
 // RegisterLobby registra un nuevo lobby en espera cuando el Jugador A captura primero.

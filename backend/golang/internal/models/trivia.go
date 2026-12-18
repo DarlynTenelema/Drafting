@@ -42,9 +42,9 @@ func IsValidTriviaCategory(cat TriviaCategory) bool {
 }
 
 type TriviaQuestion struct {
-	ID            uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	Category      TriviaCategory `gorm:"type:varchar(32);index;not null" json:"category"` // item_cost, build_path, counter, power_spike, level_duel, best_rune, best_item
-	Game          string         `gorm:"type:varchar(32);default:'wild_rift';index" json:"game"` // wild_rift o lol_pc
+	BaseUUIDModel
+	Category      TriviaCategory `gorm:"type:varchar(32);index;not null" json:"category"`          // item_cost, build_path, counter, power_spike, level_duel, best_rune, best_item
+	Game          string         `gorm:"type:varchar(32);default:'wild_rift';index" json:"game"`   // wild_rift o lol_pc
 	QuestionText  string         `gorm:"type:text;not null" json:"question_text"`
 	TargetName    string         `gorm:"type:varchar(128);not null" json:"target_name"` // ej: "Fuerza de la Trinidad", "Darius"
 	Clues         string         `gorm:"type:text;default:''" json:"clues"`             // pistas / componentes / nivel
@@ -57,13 +57,6 @@ type TriviaQuestion struct {
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
-}
-
-func (t *TriviaQuestion) BeforeCreate(tx *gorm.DB) error {
-	if t.ID == uuid.Nil {
-		t.ID = uuid.New()
-	}
-	return nil
 }
 
 // GetOptions decodifica el campo Options de JSON a slice de strings
@@ -96,7 +89,7 @@ func (t *TriviaQuestion) SetOptions(opts []string) {
 // para garantizar que las preguntas respondidas correctamente no se repitan
 // y solo aparezcan preguntas no vistas o falladas previamente en orden aleatorio.
 type TriviaUserProgress struct {
-	ID            uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	BaseUUIDModel
 	UserID        uuid.UUID      `gorm:"type:uuid;index;not null" json:"user_id"`
 	QuestionID    uuid.UUID      `gorm:"type:uuid;index;not null" json:"question_id"`
 	Category      TriviaCategory `gorm:"type:varchar(32);index;not null" json:"category"`
@@ -105,12 +98,5 @@ type TriviaUserProgress struct {
 	LastAttemptAt time.Time      `json:"last_attempt_at"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
-}
-
-func (p *TriviaUserProgress) BeforeCreate(tx *gorm.DB) error {
-	if p.ID == uuid.Nil {
-		p.ID = uuid.New()
-	}
-	return nil
 }
 

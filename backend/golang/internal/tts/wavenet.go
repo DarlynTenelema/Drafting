@@ -1,6 +1,7 @@
 package tts
 
 import (
+	"backend/internal/utils"
 	"context"
 	"fmt"
 	"log"
@@ -9,6 +10,17 @@ import (
 
 	texttospeech "google.golang.org/api/texttospeech/v1"
 )
+
+// Synthesizer define el contrato de síntesis de voz para facilitar DI y pruebas.
+type Synthesizer interface {
+	Synthesize(ctx context.Context, text string, lang string) (string, int, error)
+}
+
+// WaveNetService implementa Synthesizer sobre Google Cloud Text-to-Speech.
+type WaveNetService struct{}
+
+// DefaultSynthesizer es la instancia por defecto del sintetizador WaveNet.
+var DefaultSynthesizer Synthesizer = &WaveNetService{}
 
 var (
 	ttsOnce   sync.Once
@@ -34,7 +46,7 @@ func InitWaveNetClient() error {
 }
 
 func selectWaveNetVoice(lang string) (languageCode string, voiceName string) {
-	switch strings.ToLower(strings.TrimSpace(lang)) {
+	switch utils.NormalizeLanguage(lang) {
 	case "pt":
 		return "pt-BR", "pt-BR-Wavenet-B"
 	case "en":
@@ -54,17 +66,12 @@ func SynthesizeWaveNet(ctx context.Context, text string, lang string) (string, i
 		return "", 0, nil
 	}
 
-	if ttsClient == nil {
-		if err := InitWaveNetClient(); err != nil || ttsClient == nil {
-			return "", 0, fmt.Errorf("WaveNet TTS no inicializado: %w", err)
-		}
+	// Llamar siempre a InitWaveNetClient (protegido por sync.Once) evita data race sobre ttsClient.
+	if err := InitWaveNetClient(); err != nil || ttsClient == nil {
+		return "", 0, fmt.Errorf("WaveNet TTS no inicializado: %w", err)
 	}
 
-	// Límite duro de seguridad para mantener latencia y costo bajo control
-	runes := []rune(clean)
-	if len(runes) > 1400 {
-		clean = string(runes[:1400])
-	}
+	clean = utils.TruncateRunes(clean, 1400)
 	charCount := len([]rune(clean))
 
 	langCode, voiceName := selectWaveNetVoice(lang)
@@ -91,4 +98,8 @@ func SynthesizeWaveNet(ctx context.Context, text string, lang string) (string, i
 
 	log.Printf("🔊 [WaveNet %s] Audio sintetizado (%d caracteres)", voiceName, charCount)
 	return resp.AudioContent, charCount, nil
+}
+
+func (s *WaveNetService) Synthesize(ctx context.Context, text string, lang string) (string, int, error) {
+	return SynthesizeWaveNet(ctx, text, lang)
 }

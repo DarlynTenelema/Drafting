@@ -9,39 +9,6 @@ import (
 )
 
 func seedInitialData(db *gorm.DB) {
-	// Semillas iniciales para promociones destacadas si la tabla está vacía
-	var promoCount int64
-	db.Model(&models.FeaturedPromotion{}).Count(&promoCount)
-	if promoCount == 0 {
-		defaultPromos := []models.FeaturedPromotion{
-			{
-				Title:     "SC XXIII Oficial",
-				Subtitle:  "Organizador Oficial de la Copa Latino Americana Anónima (C.L.A) • Sorteos y Transmisiones",
-				Platform:  "Facebook Gaming",
-				StreamURL: "https://www.facebook.com/profile.php?id=61556052170755",
-				BadgeText: "ORGANIZADOR OFICIAL C.L.A",
-				PromoCode: "SC23CLA",
-				IsLive:    true,
-				Active:    true,
-				Priority:  10,
-			},
-			{
-				Title:     "Convocatoria Casters C.L.A",
-				Subtitle:  "¿Narrarás los Octavos de Final el 6 de Diciembre? Postúlate y patrocina tu canal",
-				Platform:  "Twitch / TikTok Live",
-				StreamURL: "/torneo",
-				BadgeText: "CONVOCATORIA ABIERTA",
-				PromoCode: "CASTERCLA",
-				IsLive:    true,
-				Active:    true,
-				Priority:  8,
-			},
-		}
-		for _, p := range defaultPromos {
-			db.Create(&p)
-		}
-	}
-
 	seedInitialTrivia(db)
 }
 

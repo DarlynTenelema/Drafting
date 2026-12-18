@@ -46,6 +46,53 @@ func IsAdminEmail(email string) bool {
 	return strings.EqualFold(strings.TrimSpace(email), adminEmail)
 }
 
+// IsAdminUser unifica la verificación de permisos de administrador en toda la API.
+func IsAdminUser(user *models.User) bool {
+	if user == nil {
+		return false
+	}
+	return IsAdminEmail(user.Email) || strings.EqualFold(strings.TrimSpace(user.Role), "admin")
+}
+
+// AuthenticateToken valida un JWT de sesión contra la base de datos y devuelve el usuario activo.
+func AuthenticateToken(sessionToken string) (*models.User, int, string) {
+	sessionToken = strings.TrimSpace(sessionToken)
+	if sessionToken == "" {
+		return nil, http.StatusUnauthorized, "Unauthorized"
+	}
+
+	sub, jti, err := auth.ValidateJWT(sessionToken)
+	if err != nil {
+		return nil, http.StatusUnauthorized, "Unauthorized: invalid token"
+	}
+
+	db := database.GetDB()
+	if db == nil {
+		return nil, http.StatusServiceUnavailable, "Service unavailable"
+	}
+
+	var user models.User
+	var dbErr error
+	if _, errUUID := uuid.Parse(sub); errUUID == nil {
+		dbErr = db.Where("id = ?", sub).First(&user).Error
+	} else {
+		dbErr = db.Where("google_id = ?", sub).First(&user).Error
+	}
+	if dbErr != nil {
+		return nil, http.StatusUnauthorized, "Unauthorized or session expired"
+	}
+
+	if user.SessionToken != jti {
+		return nil, http.StatusUnauthorized, "Session expired or logged in from another device"
+	}
+
+	if user.Banned {
+		return nil, http.StatusForbidden, "Tu cuenta ha sido bloqueada por violar las normas de la comunidad."
+	}
+
+	return &user, http.StatusOK, ""
+}
+
 func IsGlobalFreeTrialActive() bool {
 	startStr := config.GetEnv("GLOBAL_FREE_TRIAL_START_DATE", "")
 	endStr := config.GetEnv("GLOBAL_FREE_TRIAL_END_DATE", "")
@@ -88,34 +135,7 @@ func authenticateBearer(r *http.Request) (*models.User, int, string) {
 	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
 		return nil, http.StatusUnauthorized, "Unauthorized"
 	}
-
-	sessionToken := strings.TrimPrefix(authHeader, "Bearer ")
-
-	sub, jti, err := auth.ValidateJWT(sessionToken)
-	if err != nil {
-		return nil, http.StatusUnauthorized, "Unauthorized: invalid token"
-	}
-
-	var user models.User
-	var dbErr error
-	if _, errUUID := uuid.Parse(sub); errUUID == nil {
-		dbErr = database.DB.Where("id = ?", sub).First(&user).Error
-	} else {
-		dbErr = database.DB.Where("google_id = ?", sub).First(&user).Error
-	}
-	if dbErr != nil {
-		return nil, http.StatusUnauthorized, "Unauthorized or session expired"
-	}
-
-	if user.SessionToken != jti {
-		return nil, http.StatusUnauthorized, "Session expired or logged in from another device"
-	}
-
-	if user.Banned {
-		return nil, http.StatusForbidden, "Tu cuenta ha sido bloqueada por violar las normas de la comunidad."
-	}
-
-	return &user, http.StatusOK, ""
+	return AuthenticateToken(strings.TrimPrefix(authHeader, "Bearer "))
 }
 
 func Auth(next http.Handler) http.Handler {
@@ -151,7 +171,7 @@ func RequireAdmin(next http.Handler) http.Handler {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
-		if !IsAdminEmail(user.Email) {
+		if !IsAdminUser(user) {
 			http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
 			return
 		}

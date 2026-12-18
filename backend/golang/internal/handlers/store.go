@@ -311,57 +311,6 @@ func localizePack(p PackConfig, lang string) PackConfig {
 	return p
 }
 
-func localizeSubscription(s SubscriptionConfig, lang string) SubscriptionConfig {
-	switch lang {
-	case "pt":
-		switch s.ID {
-		case "sub_plus":
-			s.Name = "Passe Plus"
-			s.Tag = "Básico Mensal"
-			s.Description = "300 consultas/mês acumuláveis + Enviar até 10/dia para amigos"
-		case "sub_pro":
-			s.Name = "Passe Pro"
-			s.Tag = "Avançado"
-			s.Description = "600 consultas/mês acumuláveis + Enviar até 10/dia para amigos"
-		case "sub_ultra":
-			s.Name = "Passe Ultra"
-			s.Tag = "Challenger"
-			s.Description = "1.200 consultas/mês acumuláveis + Enviar até 10/dia para amigos"
-		}
-	case "en":
-		switch s.ID {
-		case "sub_plus":
-			s.Name = "Plus Pass"
-			s.Tag = "Monthly Basic"
-			s.Description = "300 stackable queries/month + Gift up to 10/day to friends"
-		case "sub_pro":
-			s.Name = "Pro Pass"
-			s.Tag = "Advanced"
-			s.Description = "600 stackable queries/month + Gift up to 10/day to friends"
-		case "sub_ultra":
-			s.Name = "Ultra Pass"
-			s.Tag = "Challenger"
-			s.Description = "1,200 stackable queries/month + Gift up to 10/day to friends"
-		}
-	case "fr":
-		switch s.ID {
-		case "sub_plus":
-			s.Name = "Passe Plus"
-			s.Tag = "Mensuel Basique"
-			s.Description = "300 consultations/mois cumulables + Offrir jusqu'à 10/jour aux amis"
-		case "sub_pro":
-			s.Name = "Passe Pro"
-			s.Tag = "Avancé"
-			s.Description = "600 consultations/mois cumulables + Offrir jusqu'à 10/jour aux amis"
-		case "sub_ultra":
-			s.Name = "Passe Ultra"
-			s.Tag = "Challenger"
-			s.Description = "1 200 consultations/mois cumulables + Offrir jusqu'à 10/jour aux amis"
-		}
-	}
-	return s
-}
-
 // GetStoreCatalog retorna los paquetes y suscripciones disponibles según el estado del usuario
 func GetStoreCatalog(w http.ResponseWriter, r *http.Request) {
 	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
@@ -561,7 +510,7 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 	// Si la compra ya fue procesada antes, devolver 200 OK con already_processed=true y 0 consultas añadidas
 	// para que la app consuma el artículo en Google Play sin volver a regalar consultas ni mostrar alertas repetidas.
 	var existing models.Transaction
-	idempotencyQuery := tx.Where("status = 'completed' AND (provider_transaction_id = ?", txID)
+	idempotencyQuery := tx
 	if purchaseToken != "" {
 		idempotencyQuery = tx.Where(
 			"status = 'completed' AND (provider_transaction_id = ? OR provider_transaction_id = ? OR (purchase_token != '' AND purchase_token = ?))",
@@ -662,7 +611,7 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 5. Acreditar comisión al Streamer Afiliado si el jugador fue referido por un creador
-	CreditStreamerCommissionIfApplicable(tx, &lockedUser, &transactionRecord)
+	// Comisión de afiliados removida tras archivar el módulo de ecosistema.
 
 	if err := tx.Commit().Error; err != nil {
 		log.Printf("[STORE] Error confirmando transacción de compra: %v", err)
@@ -847,7 +796,7 @@ func Subscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Acreditar comisión al Streamer Afiliado si el jugador fue referido por un creador
-	CreditStreamerCommissionIfApplicable(tx, &lockedUser, &transactionRecord)
+	// Comisión de afiliados removida tras archivar el módulo de ecosistema.
 
 	if err := tx.Commit().Error; err != nil {
 		log.Printf("[STORE] Error confirmando suscripción: %v", err)
@@ -1081,18 +1030,7 @@ func TransferQueries(w http.ResponseWriter, r *http.Request) {
 	*user = lockedSender
 	targetUser = lockedTarget
 
-	// Registrar transferencia para auditoría (no bloqueante ante esquemas legacy)
-	transferLog := models.QueryTransfer{
-		FromUserID:       user.ID,
-		FromReferralCode: user.ReferralCode,
-		ToUserID:         targetUser.ID,
-		ToReferralCode:   targetUser.ReferralCode,
-		Amount:           req.Amount,
-		CreatedAt:        time.Now().UTC(),
-	}
-	if err := database.DB.Create(&transferLog).Error; err != nil {
-		log.Printf("[STORE] Warning: no se pudo guardar auditoría de transferencia: %v", err)
-	}
+	// TransferQueries archivado (sin cliente activo en la app).
 
 	remainingToday := 10 - user.DailyTransferredToday
 	if remainingToday < 0 {

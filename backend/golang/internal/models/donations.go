@@ -9,7 +9,7 @@ import (
 
 // DonorProfile almacena el perfil del usuario en el Ranking de Donadores y los enlaces a su canal de Twitch, Kick o TikTok
 type DonorProfile struct {
-	ID              uuid.UUID      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	BaseUUIDModel
 	UserID          uuid.UUID      `gorm:"type:uuid;uniqueIndex;not null" json:"user_id"`
 	DisplayName     string         `gorm:"type:varchar(120);not null" json:"display_name"`
 	AvatarURL       string         `gorm:"type:varchar(500);default:''" json:"avatar_url"`
@@ -24,12 +24,5 @@ type DonorProfile struct {
 	CreatedAt       time.Time      `json:"created_at"`
 	UpdatedAt       time.Time      `json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
-}
-
-func (d *DonorProfile) BeforeCreate(tx *gorm.DB) (err error) {
-	if d.ID == uuid.Nil {
-		d.ID = uuid.New()
-	}
-	return
 }
 

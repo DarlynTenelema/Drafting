@@ -5,12 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"backend/internal/auth"
-	"backend/internal/database"
-	"backend/internal/models"
+	"backend/internal/middleware"
 	"backend/internal/voice"
 
-	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 )
 
@@ -43,25 +40,9 @@ func HandleVoiceSignalWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sub, jti, err := auth.ValidateJWT(token)
-	if err != nil {
-		http.Error(w, "Unauthorized: invalid token", http.StatusUnauthorized)
-		return
-	}
-
-	var user models.User
-	db := database.GetDB()
-	if uid, parseErr := uuid.Parse(sub); parseErr == nil {
-		err = db.Where("id = ?", uid).First(&user).Error
-	} else {
-		err = db.Where("google_id = ? OR email = ?", sub, sub).First(&user).Error
-	}
-	if err != nil || user.Banned {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if jti != "" && user.SessionToken != "" && user.SessionToken != jti {
-		http.Error(w, "Session expired", http.StatusUnauthorized)
+	user, status, errMsg := middleware.AuthenticateToken(token)
+	if user == nil {
+		http.Error(w, errMsg, status)
 		return
 	}
 

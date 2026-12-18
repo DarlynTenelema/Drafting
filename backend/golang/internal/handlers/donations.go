@@ -412,10 +412,9 @@ func UpdateDonorProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	donor.UpdatedAt = time.Now().UTC()
 
-	if err != nil {
-		db.Create(&donor)
-	} else {
-		db.Save(&donor)
+	if err := db.Save(&donor).Error; err != nil {
+		http.Error(w, "Error actualizando el perfil de donador", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -435,15 +434,11 @@ type IosLaunchPushRequest struct {
 // SendIosLaunchPushCampaign permite al administrador enviar las notificaciones push de la campaña
 // "Salida a iOS" únicamente a los usuarios que aún no han donado (tópico FCM: ios_launch_campaign).
 func SendIosLaunchPushCampaign(w http.ResponseWriter, r *http.Request) {
-	user, ok := r.Context().Value(middleware.UserContextKey).(*models.User)
-	if !ok || user == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	user, ok := requireAdmin(w, r)
+	if !ok {
 		return
 	}
-	if !strings.EqualFold(strings.TrimSpace(user.Email), "0805409802d@gmail.com") && !strings.EqualFold(user.Role, "admin") {
-		http.Error(w, "Forbidden", http.StatusForbidden)
-		return
-	}
+	_ = user
 
 	var req IosLaunchPushRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

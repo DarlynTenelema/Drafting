@@ -81,17 +81,11 @@ class _TemplateItem {
   final String emoji;
   final String title;
   final String subtitle;
-  final String? sendPrompt;
-  final String? prefillPrompt;
-  final bool openPhotoPicker;
 
   const _TemplateItem({
     required this.emoji,
     required this.title,
     required this.subtitle,
-    this.sendPrompt,
-    this.prefillPrompt,
-    this.openPhotoPicker = false,
   });
 }
 

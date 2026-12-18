@@ -29,7 +29,6 @@ class HomeTabView extends StatelessWidget {
   final VoidCallback onOpenEvents;
   final VoidCallback onLocalModelTap;
   final VoidCallback onToggleService;
-  final VoidCallback onOpenLolPcScanner;
   final VoidCallback onOpenVoiceProfile;
   final VoidCallback onOpenOtpPicker;
 
@@ -53,7 +52,6 @@ class HomeTabView extends StatelessWidget {
     required this.onOpenEvents,
     required this.onLocalModelTap,
     required this.onToggleService,
-    required this.onOpenLolPcScanner,
     required this.onOpenVoiceProfile,
     required this.onOpenOtpPicker,
   });
@@ -87,19 +85,10 @@ class HomeTabView extends StatelessWidget {
             if (liveEvent != null) _buildLiveEventBanner(lang),
             const Spacer(flex: 3),
             Center(
-              child: selectedGameMode == 'wild_rift'
-                  ? HextechOrb(
-                      isActive: isActive,
-                      onTap: onToggleService,
-                    )
-                  : HextechOrb(
-                      isActive: true,
-                      onTap: onOpenLolPcScanner,
-                      label: 'ESCANEAR',
-                      icon: Icons.photo_camera_rounded,
-                      customOrbColor: AppTheme.accent,
-                      customGlowColor: AppColors.accentDark,
-                    ),
+              child: HextechOrb(
+                isActive: isActive,
+                onTap: onToggleService,
+              ),
             ),
             const SizedBox(height: 26),
             _buildOrbStatusPill(lang),
