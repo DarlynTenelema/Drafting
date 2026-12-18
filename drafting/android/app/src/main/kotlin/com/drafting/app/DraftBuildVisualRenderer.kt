@@ -172,8 +172,23 @@ object DraftBuildVisualRenderer {
         }
     }
 
+    private val itemAliases = mapOf(
+        "botas blindadas" to "grebas de metal",
+        "cota de espinas" to "malla de espinas",
+        "placa del hombre muerto" to "coraza del muerto",
+        "corazon helado" to "corazon de hielo",
+        "recordatorio mortal" to "recordatorio letal",
+        "tridente oceanico" to "tridente de oceanida",
+        "velo de la banshee" to "velo del hada de la muerte",
+        "rostro espiritual" to "rookern kaenico",
+        "creador de grietas" to "creagrietas",
+        "fuerza de la trinidad" to "fuerza de trinidad",
+        "ultimo suspiro" to "ultimas palabras"
+    )
+
     private fun findAsset(map: Map<String, String>, rawName: String): String? {
-        val key = normalizeKey(rawName)
+        val rawKey = normalizeKey(rawName)
+        val key = itemAliases[rawKey] ?: rawKey
         map[key]?.let { return it }
         for ((k, path) in map) {
             if (k.length >= 5 && (key.contains(k) || k.contains(key))) return path
@@ -281,17 +296,31 @@ object DraftBuildVisualRenderer {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
 
-                // 2 cuadritos de objetos counter
+                // 2 cuadritos de objetos counter (con respaldo de texto si un ícono OTA aún no descargó)
                 val sz = dp(context, 34)
                 for (itName in sc.items.take(2)) {
-                    row.addView(ImageView(context).apply {
-                        layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginStart = dp(context, 5) }
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = roundedBg(context, "#1B2434", "#C89B3C", 5)
-                        setPadding(dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1))
-                        contentDescription = itName
-                        loadItemBitmap(context, itName)?.let { setImageBitmap(it) }
-                    })
+                    val bmp = loadItemBitmap(context, itName)
+                    if (bmp != null) {
+                        row.addView(ImageView(context).apply {
+                            layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginStart = dp(context, 5) }
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            background = roundedBg(context, "#1B2434", "#C89B3C", 5)
+                            setPadding(dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1))
+                            contentDescription = itName
+                            setImageBitmap(bmp)
+                        })
+                    } else {
+                        row.addView(TextView(context).apply {
+                            layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginStart = dp(context, 5) }
+                            gravity = Gravity.CENTER
+                            text = itName.split(" ").take(2).joinToString("\n").take(10)
+                            setTextColor(Color.parseColor("#E2E8F0"))
+                            textSize = 7f
+                            maxLines = 2
+                            background = roundedBg(context, "#1B2434", "#C89B3C", 5)
+                            setPadding(dp(context, 2), dp(context, 2), dp(context, 2), dp(context, 2))
+                        })
+                    }
                 }
                 container.addView(row)
             }

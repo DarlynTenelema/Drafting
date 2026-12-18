@@ -142,8 +142,8 @@ object DraftMathEngine {
     private var wSyn: Array<DoubleArray> = emptyArray()
     private val hardCounters = mutableMapOf<String, Set<String>>()
     private val duos = mutableMapOf<String, Set<String>>()
-    private val neverAgainstApNorm = mutableSetOf("presagio de randuin", "corazon helado", "botas blindadas")
-    private val neverAgainstAdNorm = mutableSetOf("fuerza de la naturaleza", "rostro espiritual", "fauces de malmortius", "velo de la banshee")
+    private val neverAgainstApNorm = mutableSetOf("presagio de randuin", "corazon de hielo", "grebas de metal")
+    private val neverAgainstAdNorm = mutableSetOf("fuerza de la naturaleza", "rookern kaenico", "fauces de malmortius", "velo del hada de la muerte")
     private val manalessChampsNorm = mutableSetOf(
         "aatrox", "akali", "ambessa", "dr. mundo", "garen", "gnar", "katarina",
         "kennen", "lee sin", "mordekaiser", "renekton", "rengar", "riven",
@@ -151,13 +151,13 @@ object DraftMathEngine {
         "vladimir", "yasuo", "yone", "zed"
     )
     private val manaItemsNorm = mutableSetOf(
-        "corazon helado", "eco de luden", "vara de las edades", "baston del arcangel",
-        "antorcha de fuego negro", "malignidad", "manamune", "llegada del invierno"
+        "corazon de hielo", "eco de luden", "vara de las edades", "baston del arcangel",
+        "antorcha de fuego negro", "manamune", "llegada del invierno"
     )
     private val uniquePassiveGroups = mutableMapOf<String, Set<String>>(
         "lifeline" to setOf("calibrador de sterak", "fauces de malmortius", "arcoescudo inmortal"),
-        "armor_pen_pct" to setOf("recordatorio mortal", "recordatorio letal", "rencor de serylda", "ultimo suspiro"),
-        "spellblade" to setOf("fuerza de la trinidad", "desgarrador divino", "guantelete de hielo", "perdicion del liche", "segador de esencia")
+        "armor_pen_pct" to setOf("recordatorio letal", "recuerdos de lord dominik", "rencor de serylda", "ultimas palabras"),
+        "spellblade" to setOf("fuerza de trinidad", "desgarrador divino", "guantelete de hielo", "perdicion del liche", "segador de esencia")
     )
     private val critChampionsNorm = mutableSetOf(
         "yasuo", "yone", "tryndamere", "jinx", "caitlyn", "tristana",
@@ -1119,7 +1119,7 @@ object DraftMathEngine {
         val isAdc = myInfo.roles.contains("Dragon") && myInfo.vec[AD] >= 3
         return when {
             enemyCc >= 2 || enemyAp > enemyAd + 3 -> "Botas de mercurio"
-            enemyAd >= enemyAp + 3 || isTankOrBruiser -> "Botas blindadas"
+            enemyAd >= enemyAp + 3 || isTankOrBruiser -> "Grebas de metal"
             isMage -> "Botas de maná"
             isAdc -> "Grebas de berserker"
             else -> "Botas jonias de la lucidez"
@@ -1171,44 +1171,44 @@ object DraftMathEngine {
 
         val rawCandidates = when {
             eHeal >= 3 -> when {
-                myIsTank -> if (enemyIsAp) listOf("Rostro espiritual", "Fuerza de la naturaleza", "Cota de espinas") else listOf("Cota de espinas", "Corazón helado", "Placa del hombre muerto")
-                myIsAp -> listOf("Morellonomicón", "Reloj de arena de Zhonya", "Velo de la banshee")
-                myIsAdc -> listOf("Recordatorio mortal", "Sanguinaria", "Ángel de la guarda")
+                myIsTank -> if (enemyIsAp) listOf("Rookern kaénico", "Fuerza de la naturaleza", "Malla de espinas") else listOf("Malla de espinas", "Corazón de hielo", "Coraza del muerto")
+                myIsAp -> listOf("Morellonomicón", "Reloj de arena de Zhonya", "Velo del hada de la muerte")
+                myIsAdc -> listOf("Recordatorio letal", "Sanguinaria", "Ángel de la guarda")
                 else -> listOf("Mecanoespada punki", if (enemyIsAp) "Fauces de Malmortius" else "Baile de la muerte", "Ángel de la guarda")
             }
             eShield >= 3 -> when {
-                myIsAp -> listOf("Tridente oceánico", "Bastón del Vacío", "Reloj de arena de Zhonya")
-                myIsTank -> if (enemyIsAp) listOf("Fuerza de la naturaleza", "Rostro espiritual") else listOf("Cota de espinas", "Placa del hombre muerto", "Corazón helado")
+                myIsAp -> listOf("Tridente de oceánida", "Bastón del Vacío", "Reloj de arena de Zhonya")
+                myIsTank -> if (enemyIsAp) listOf("Fuerza de la naturaleza", "Rookern kaénico") else listOf("Malla de espinas", "Coraza del muerto", "Corazón de hielo")
                 else -> listOf("Colmillo de serpiente", if (enemyIsAp) "Fauces de Malmortius" else "Rencor de Serylda", "Ángel de la guarda")
             }
             enemyIsAp -> when {
-                myIsTank -> listOf("Fuerza de la naturaleza", "Rostro espiritual", "Manto de la medianoche")
-                myIsAp -> listOf("Velo de la banshee", "Reloj de arena de Zhonya", "Corona de la reina quebrada")
-                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Redención", "Velo de la banshee")
+                myIsTank -> listOf("Fuerza de la naturaleza", "Rookern kaénico", "Armadura de Warmog")
+                myIsAp -> listOf("Velo del hada de la muerte", "Reloj de arena de Zhonya", "Impulso cósmico")
+                myIsSupport -> listOf("Medallón de los Solari de Hierro", "Redención", "Velo del amanecer")
                 else -> listOf("Fauces de Malmortius", "Final del ingenio", "Cimitarra mercurial")
             }
             eTank >= 3 -> when {
-                myIsAp -> listOf("Tormento de Liandry", "Bastón del Vacío", "Creador de grietas")
-                myIsAdc -> listOf("Hoja del rey arruinado", "Recordatorio mortal", "Verdugo de krakens")
+                myIsAp -> listOf("Tormento de Liandry", "Bastón del Vacío", "Creagrietas")
+                myIsAdc -> listOf("Hoja del rey arruinado", "Recordatorio letal", "Recuerdos de Lord Dominik")
                 else -> listOf("Desgarrador divino", "Cuchilla negra", "Hoja del rey arruinado")
             }
             enemyIsCrit -> when {
-                myIsTank -> listOf("Presagio de Randuin", "Cota de espinas", "Placa del hombre muerto")
-                myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                myIsTank -> listOf("Presagio de Randuin", "Malla de espinas", "Coraza del muerto")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Velo del hada de la muerte")
                 myIsAdc -> listOf("Ángel de la guarda", "Arcoescudo inmortal", "Sanguinaria")
                 myIsSupport -> listOf("Medallón de los Solari de Hierro", "Protector pétreo de gárgola")
                 else -> listOf("Baile de la muerte", "Ángel de la guarda", "Calibrador de Sterak")
             }
             eBurst >= 3 && eAd >= 2 -> when {
-                myIsTank -> listOf("Cota de espinas", "Placa del hombre muerto", "Corazón helado")
-                myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                myIsTank -> listOf("Malla de espinas", "Coraza del muerto", "Corazón de hielo")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Velo del hada de la muerte")
                 myIsAdc -> listOf("Arcoescudo inmortal", "Ángel de la guarda", "Sanguinaria")
                 myIsSupport -> listOf("Medallón de los Solari de Hierro", "Protector pétreo de gárgola")
                 else -> listOf("Baile de la muerte", "Calibrador de Sterak", "Ángel de la guarda")
             }
             else -> when {
-                myIsTank -> listOf("Cota de espinas", "Placa del hombre muerto", "Corazón helado")
-                myIsAp -> listOf("Reloj de arena de Zhonya", "Sombrero mortal de Rabadon", "Velo de la banshee")
+                myIsTank -> listOf("Malla de espinas", "Coraza del muerto", "Corazón de hielo")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Sombrero mortal de Rabadon", "Velo del hada de la muerte")
                 myIsAdc -> listOf("Ángel de la guarda", "Arcoescudo inmortal", "Sanguinaria")
                 myIsSupport -> listOf("Redención", "Convergencia de Zeke", "Medallón de los Solari de Hierro")
                 else -> listOf("Baile de la muerte", "Ángel de la guarda", "Calibrador de Sterak")
@@ -1238,14 +1238,14 @@ object DraftMathEngine {
 
         val fallbacks = if (enemyIsAp) {
             when {
-                myIsTank -> listOf("Fuerza de la naturaleza", "Rostro espiritual")
-                myIsAp -> listOf("Velo de la banshee", "Reloj de arena de Zhonya")
+                myIsTank -> listOf("Fuerza de la naturaleza", "Rookern kaénico")
+                myIsAp -> listOf("Velo del hada de la muerte", "Reloj de arena de Zhonya")
                 else -> listOf("Final del ingenio", "Cimitarra mercurial")
             }
         } else {
             when {
-                myIsTank -> listOf("Placa del hombre muerto", "Cota de espinas")
-                myIsAp -> listOf("Reloj de arena de Zhonya", "Corona de la reina quebrada")
+                myIsTank -> listOf("Coraza del muerto", "Malla de espinas")
+                myIsAp -> listOf("Reloj de arena de Zhonya", "Velo del hada de la muerte")
                 else -> listOf("Ángel de la guarda", "Baile de la muerte")
             }
         }

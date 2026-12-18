@@ -1,16 +1,16 @@
 {
-  "version": "1.1",
-  "description": "Reglas deterministas anti-error para recomendaciones locales de objetos y runas en Wild Rift. Extensible vía OTA MCP.",
+  "version": "1.2",
+  "description": "Reglas deterministas anti-error para recomendaciones locales de objetos y runas en Wild Rift. Nombres alineados 100% con icon_manifest.json.",
   "never_against_ap": [
     "Presagio de Randuin",
-    "Corazón helado",
-    "Botas blindadas"
+    "Corazón de hielo",
+    "Grebas de metal"
   ],
   "never_against_ad": [
     "Fuerza de la naturaleza",
-    "Rostro espiritual",
+    "Rookern kaénico",
     "Fauces de Malmortius",
-    "Velo de la banshee"
+    "Velo del hada de la muerte"
   ],
   "manaless_champions": [
     "Aatrox", "Akali", "Ambessa", "Dr. Mundo", "Garen", "Gnar", "Katarina",
@@ -19,12 +19,11 @@
     "Vladimir", "Yasuo", "Yone", "Zed"
   ],
   "mana_items": [
-    "Corazón helado",
+    "Corazón de hielo",
     "Eco de Luden",
     "Vara de las edades",
     "Bastón del arcángel",
     "Antorcha de fuego negro",
-    "Malignidad",
     "Manamune",
     "Llegada del invierno"
   ],
@@ -35,13 +34,13 @@
       "Arcoescudo inmortal"
     ],
     "armor_pen_pct": [
-      "Recordatorio mortal",
       "Recordatorio letal",
+      "Recuerdos de Lord Dominik",
       "Rencor de Serylda",
-      "Último suspiro"
+      "Últimas palabras"
     ],
     "spellblade": [
-      "Fuerza de la trinidad",
+      "Fuerza de trinidad",
       "Desgarrador divino",
       "Guantelete de hielo",
       "Perdición del liche",

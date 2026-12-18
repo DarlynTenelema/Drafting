@@ -1984,15 +1984,6 @@ class CaptureService : Service() {
                         tierGridOverlay = TierGridOverlayController(this@CaptureService, windowManager)
                     }
                     tierGridOverlay?.showBadges(placements)
-                    // Opción 2: activar vigilante silencioso local ($0 Cloud) para abrir
-                    // automáticamente la mini-pantalla de Runas + Build + por qué es Tier S+..D
-                    // en cuanto el usuario toque un campeón en Wild Rift.
-                    startAutoPickWatcher(
-                        baseVision = vision,
-                        tierMap = tierMap,
-                        unavailable = unavailable,
-                        baseReqId = reqId
-                    )
                 } else {
                     tierGridOverlay?.clear()
                     showToast("No se detectó la grilla de campeones en pantalla.")
