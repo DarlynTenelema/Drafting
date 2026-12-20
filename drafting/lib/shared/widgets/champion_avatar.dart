@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/v4_knowledge_sync_service.dart';
 import '../../core/services/wr_icon_service.dart';
 import '../../theme/app_theme.dart';
 
@@ -93,7 +94,8 @@ class ChampionAvatar extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) {
-            final remoteUrl = WrIconService.instance.championRemoteUrl(championName);
+            final localV4File = V4KnowledgeSyncService.instance
+                .localIconFileSync('champions', toSlug(championName));
             final fallbackInitial = Center(
               child: Text(
                 initial,
@@ -104,6 +106,16 @@ class ChampionAvatar extends StatelessWidget {
                 ),
               ),
             );
+            if (localV4File != null) {
+              return Image.file(
+                localV4File,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallbackInitial,
+              );
+            }
+            final remoteUrl = WrIconService.instance.championRemoteUrl(championName);
             if (remoteUrl != null && remoteUrl.isNotEmpty) {
               return Image.network(
                 remoteUrl,

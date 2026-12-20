@@ -196,20 +196,41 @@ object DraftBuildVisualRenderer {
         return null
     }
 
+    fun invalidateOtaCache() {
+        bitmapCache.evictAll()
+        loadedOtaManifestRaw = ""
+    }
+
+    private fun loadV4DiskIcon(context: Context, category: String, slug: String): Bitmap? {
+        val file = V4KnowledgeStore.findIconFile(context, category, slug) ?: return null
+        val cacheKey = "v4:$category:$slug"
+        bitmapCache.get(cacheKey)?.let { if (!it.isRecycled) return it }
+        return try {
+            val bmp = BitmapFactory.decodeFile(file.absolutePath)
+            if (bmp != null) bitmapCache.put(cacheKey, bmp)
+            bmp
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun loadItemBitmap(context: Context, name: String): Bitmap? {
         ensureManifest(context)
+        loadV4DiskIcon(context, "items", normalizeKey(name).replace(" ", "_"))?.let { return it }
         findAsset(itemAssets, name)?.let { loadAssetBitmap(context, it)?.let { bmp -> return bmp } }
         return findAsset(otaItemUrls, name)?.let { loadOtaCachedBitmap(context, it) }
     }
 
     private fun loadRuneBitmap(context: Context, name: String): Bitmap? {
         ensureManifest(context)
+        loadV4DiskIcon(context, "runes", normalizeKey(name).replace(" ", "_"))?.let { return it }
         findAsset(runeAssets, name)?.let { loadAssetBitmap(context, it)?.let { bmp -> return bmp } }
         return findAsset(otaRuneUrls, name)?.let { loadOtaCachedBitmap(context, it) }
     }
 
     private fun loadChampBitmap(context: Context, name: String): Bitmap? {
         ensureManifest(context)
+        loadV4DiskIcon(context, "champions", champSlug(name))?.let { return it }
         loadAssetBitmap(context, "flutter_assets/assets/champions/${champSlug(name)}.webp")?.let { return it }
         return findAsset(otaChampUrls, name)?.let { loadOtaCachedBitmap(context, it) }
     }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import 'v4_knowledge_sync_service.dart';
 import 'wr_icon_service.dart';
 
 /// Opción concreta de runas + objetos core para un rol/estilo de juego.
@@ -308,6 +309,7 @@ class WrMathEngineService {
   Future<void> ensureLoaded() {
     if (_loaded) {
       unawaited(syncOtaInBackground());
+      unawaited(V4KnowledgeSyncService.instance.syncIfDue());
       return Future.value();
     }
     return _loadFuture ??= _loadInternal();

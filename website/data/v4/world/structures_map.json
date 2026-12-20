@@ -1,0 +1,68 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "description": "Estructura del mapa y torretas de Wild Rift. Permite adaptar consejos macro si Riot cambia tiempos de placas, daño de torretas o mecánicas de temporada.",
+  "turrets": {
+    "outer_turret": {
+      "plating_fall_sec": 450,
+      "first_turret_bonus": true,
+      "tags": [
+        "turret_plates",
+        "early_snowball"
+      ],
+      "macro_rule": "Prioriza placas antes del minuto 7:30 y evita perder oleadas bajo torre al rotar."
+    },
+    "inner_turret": {
+      "tags": [
+        "map_control",
+        "gold_swing"
+      ],
+      "macro_rule": "Derribar torres interiores abre la jungla enemiga para invadir y controlar visión de Nashor."
+    },
+    "inhibitor_turret": {
+      "tags": [
+        "inhibitor",
+        "super_minions"
+      ],
+      "macro_rule": "Al caer una torre de inhibidor salen supersúbditos que fuerzan a un rival a defender, regalando ventaja numérica en objetivos."
+    },
+    "nexus": {
+      "tags": [
+        "game_ender"
+      ],
+      "macro_rule": "El Nexo en Wild Rift se defiende atacando automáticamente; asegúrate de entrar con oleada o tanque al frente."
+    }
+  },
+  "map_mechanics": [
+    {
+      "id": "fruto_de_miel",
+      "name": "Fruto de miel",
+      "tags": [
+        "lane_sustain",
+        "river_control"
+      ],
+      "effect": "Restaura vida y maná; se potencia con la runa Botanista.",
+      "ext": {}
+    },
+    {
+      "id": "flor_del_adivino",
+      "name": "Flor del adivino",
+      "tags": [
+        "vision_control"
+      ],
+      "effect": "Revela enemigos y centinelas en un cono antes de acercarte a objetivos o arbustos.",
+      "ext": {}
+    },
+    {
+      "id": "cono_explosivo",
+      "name": "Cono explosivo",
+      "tags": [
+        "mobility",
+        "escape"
+      ],
+      "effect": "Permite saltar muros para robar objetivos o escapar sin gastar Destello.",
+      "ext": {}
+    }
+  ],
+  "ext": {}
+}

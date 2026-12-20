@@ -35,6 +35,11 @@ func main() {
 	// 2. Connect to database
 	database.Connect()
 
+	// Background maintenance worker (purga de telemetría >45 días + refresco de churn_risk)
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	defer workerCancel()
+	database.StartTelemetryMaintenanceWorker(workerCtx)
+
 	// Initialize Vertex AI (Agent Platform) Client
 	if err := gemini.InitVertexClient(); err != nil {
 		log.Fatalf("Failed to initialize Vertex AI client: %v", err)
@@ -106,6 +111,7 @@ func main() {
 		// Authenticated Routes
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Auth)
+			r.Use(handlers.PassiveEngagementMiddleware)
 			r.Get("/auth/me", handlers.Me)
 			r.Put("/auth/me", handlers.UpdateProfile)
 			r.Post("/draft/analyze", handlers.AnalyzeDraft)
@@ -166,6 +172,10 @@ func main() {
 			r.Get("/reports/admin/{id}", handlers.AdminGetBugReportDetail)
 			r.Put("/reports/admin/{id}/status", handlers.AdminUpdateBugReportStatus)
 			r.Delete("/reports/admin/{id}", handlers.AdminDeleteBugReport)
+
+			// Fase 2 — Telemetría ligera en lote y resumen de retención admin
+			r.Post("/telemetry/batch", handlers.IngestTelemetryBatch)
+			r.Get("/admin/analytics/summary", handlers.AdminGetAnalyticsSummary)
 		})
 	}
 
@@ -197,6 +207,7 @@ func main() {
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
 	log.Println("Shutting down server...")
+	workerCancel()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

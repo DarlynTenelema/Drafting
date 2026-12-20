@@ -12,6 +12,7 @@ import 'core/services/api_client.dart';
 import 'core/services/iap_service.dart';
 import 'core/services/language_service.dart';
 import 'core/services/push_notification_service.dart';
+import 'core/services/telemetry_service.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -87,6 +88,11 @@ Future<void> _initializeBackgroundServices() async {
       );
     });
     await PushNotificationService.instance.initialize();
+  } catch (_) {}
+
+  // 5. Inicializar Telemetría silenciosa en lote (Fase 2)
+  try {
+    TelemetryService.instance.initialize();
   } catch (_) {}
 }
 

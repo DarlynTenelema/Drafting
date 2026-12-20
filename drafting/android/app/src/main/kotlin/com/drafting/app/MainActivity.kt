@@ -712,6 +712,13 @@ class MainActivity : FlutterActivity() {
             } else if (call.method == "releaseCoachModel") {
                 CoachLlmEngine.releaseModel()
                 result.success(true)
+            } else if (call.method == "getV4KnowledgeDir") {
+                result.success(V4KnowledgeStore.getRootDir(applicationContext).absolutePath)
+            } else if (call.method == "reloadV4Knowledge") {
+                V4KnowledgeStore.invalidate()
+                DraftBuildVisualRenderer.invalidateOtaCache()
+                LocalBanVisionEngine.reloadEmbeddingsIfUpdated(applicationContext)
+                result.success(true)
             } else if (call.method == "parseCoachScreenshot") {
                 val imagePath = call.argument<String>("imagePath") ?: ""
                 kotlin.concurrent.thread {

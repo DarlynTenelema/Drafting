@@ -32,8 +32,26 @@ class AppConfig {
     defaultValue: 'https://drafting-production-0963.up.railway.app',
   );
 
+  /// URL pública del árbol V4 (`website/data/v4/` en Vercel o Railway).
+  /// Configurable en compilación con `--dart-define=V4_DATA_BASE_URL=https://tu-web.vercel.app/data/v4`.
+  static const String _v4DataBaseUrl = String.fromEnvironment(
+    'V4_DATA_BASE_URL',
+    defaultValue: '',
+  );
 
   static String get apiBaseUrl => _apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+
+  /// Lista ordenada de orígenes para sincronización OTA V4 (primero web Vercel si está definida,
+  /// luego respaldo en Railway `/data/v4`).
+  static List<String> get v4DataCandidateBaseUrls {
+    final list = <String>[];
+    final custom = _v4DataBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (custom.isNotEmpty) {
+      list.add(custom);
+    }
+    list.add('$apiBaseUrl/data/v4');
+    return list;
+  }
 
   static Uri apiUri(String path) {
     final normalizedPath = path.startsWith('/') ? path : '/$path';

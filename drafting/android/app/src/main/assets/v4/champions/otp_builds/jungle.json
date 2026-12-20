@@ -1,0 +1,2479 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "lane": "Jungle",
+  "total_champions": 53,
+  "champions": {
+    "Aatrox": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Letalidad / Drain",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        },
+        {
+          "label": "Jungla Bruiser",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Ambessa": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Amumu": {
+      "branches": [
+        "tank_resistances",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Tanque + Quemadura",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Égida de fuego solar",
+            "Tormento de Liandry",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Jungla AP Bruiser",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Creagrietas",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Camille": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Cho'Gath": {
+      "branches": [
+        "tank_resistances",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Armadura de Warmog"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Armadura de Warmog"
+          ]
+        }
+      ]
+    },
+    "Darius": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Calibrador de Sterak",
+            "Coraza del muerto"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Diana": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Bruiser (Nashor)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Jungla Burst",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Orbe infinito",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Dr. Mundo": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Ekko": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Burst (Liche)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Diente de Nashor",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Evelynn": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Fiddlesticks": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Tormento de Liandry",
+            "Orbe infinito",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Fizz": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Asesino AP (Estándar)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Gragas": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla AP Burst",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Graves": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Navaja de asalto",
+            "Cañón de fuego rápido",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Gwen": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Hecarim": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Fuerza de trinidad",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Jarvan IV": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Jax": {
+      "branches": [
+        "mage_ap",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "hp",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Final del ingenio"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Kayn": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Asesino Azul (Burst)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Rhaast Rojo (Anti-Tanques)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Kha'Zix": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Kindred": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Recaudadora",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Recaudadora",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Lee Sin": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Bruiser Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Asesino Letalidad",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Filo de la noche"
+          ]
+        }
+      ]
+    },
+    "Lillia": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Creagrietas",
+            "Impulso cósmico"
+          ]
+        }
+      ]
+    },
+    "Maestro Yi": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Final del ingenio",
+            "Hoja de furia de Guinsoo"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Final del ingenio",
+            "Hoja de furia de Guinsoo"
+          ]
+        }
+      ]
+    },
+    "Maokai": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Morgana": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Nautilus": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Nidalee": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Nilah": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Crítico + Robo de Vida",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Brutal, Último esfuerzo, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Recaudadora",
+            "Sanguinaria",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Anti-Burst (Escudo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Recaudadora",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Nocturne": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Letalidad / Bruiser (Estándar)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Jungla Asesino Anti-Squishy",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Precisión: Triunfo",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Filo de la noche"
+          ]
+        }
+      ]
+    },
+    "Nunu y Willump": {
+      "branches": [
+        "tank_resistances",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Égida de fuego solar",
+            "Coraza del muerto",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Olaf": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Pantheon": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Burst (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        },
+        {
+          "label": "Jungla Luchador (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Poppy": {
+      "branches": [
+        "tank_resistances",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "armor",
+        "haste",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Rammus": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Malla de espinas",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Rek'Sai": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "hp",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Bruiser (OTP Estándar)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Jungla Letalidad / Snowball",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Precisión: Triunfo",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Filo de la noche"
+          ]
+        }
+      ]
+    },
+    "Rengar": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Riven": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Tempo / Burst",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        },
+        {
+          "label": "Jungla Bruiser",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Shen": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Shyvana": {
+      "branches": [
+        "mage_ap",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Hoja del rey arruinado",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Skarner": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Sylas": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Taliyah": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Cetro de cristal de Rylai",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Talon": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Tryndamere": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla DPS / Duelo",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Compás letal | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Filoveloz de Navori",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Vi": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Viego": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Bruiser Reset (Estándar)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Jungla Crítico / Burst",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Brutal, Golpe de gracia, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Recaudadora",
+            "Arcoescudo inmortal"
+          ]
+        }
+      ]
+    },
+    "Volibear": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Corazón de acero",
+            "Desgarrador divino",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Warwick": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Wukong": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Desgarrador divino",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Xin Zhao": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Firmamento desgarrado",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Yone": {
+      "branches": [
+        "mage_ap",
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Jungla Estándar (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Jungla Agresiva (Dominación · Rojo)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Conquistador | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Cuchilla negra"
+          ]
+        }
+      ]
+    },
+    "Zed": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "lethality",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Castigo"
+        ],
+        "situational": {
+          "extended_fights": [
+            "Fantasmal",
+            "Castigo"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Castigo"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    }
+  }
+}

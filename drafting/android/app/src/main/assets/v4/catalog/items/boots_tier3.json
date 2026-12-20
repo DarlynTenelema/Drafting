@@ -1,0 +1,459 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "branch": "boots_tier3",
+  "system_note": "En Wild Rift 7.3+ las botas evolucionan a Nivel 3 (2000-2200g). Los activos como Zhonya, Cimitarra, Gárgola, Solari o Redención son objetos completos en sus ramas de ítems.",
+  "tier2_boots": [
+    {
+      "id": "grebas_codiciosas",
+      "name": "Grebas codiciosas",
+      "media": {
+        "asset_slug": "grebas_codiciosas",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1000,
+      "effect": "Fuerza adaptable y omnisucción.",
+      "tags": [
+        "omnivamp",
+        "sustain_boots"
+      ],
+      "counters": [
+        "extended_fights"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "marksman",
+        "assassin_ad"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "botas_jonias_de_la_lucidez",
+      "name": "Botas jonias de la lucidez",
+      "media": {
+        "asset_slug": "botas_jonias_de_la_lucidez",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1000,
+      "effect": "Reduce el enfriamiento de las habilidades y de los hechizos de invocador.",
+      "tags": [
+        "haste_boots",
+        "utility"
+      ],
+      "counters": [
+        "extended_fights"
+      ],
+      "good_for_branches": [
+        "support_utility",
+        "mage_ap",
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "grebas_de_berserker",
+      "name": "Grebas de berserker",
+      "media": {
+        "asset_slug": "grebas_de_berserker",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1200,
+      "effect": "Daño de ataque y aumenta la velocidad de ataque.",
+      "tags": [
+        "as_boots",
+        "dps"
+      ],
+      "counters": [
+        "snowball"
+      ],
+      "good_for_branches": [
+        "marksman",
+        "fighter_bruiser"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "botas_de_mercurio",
+      "name": "Botas de mercurio",
+      "media": {
+        "asset_slug": "botas_de_mercurio",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1200,
+      "effect": "Aumenta la resistencia mágica y reduce el daño mágico recibido.",
+      "tags": [
+        "anti_ap",
+        "mr_boots"
+      ],
+      "counters": [
+        "heavy_ap",
+        "heavy_magic_burst"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "tank_resistances",
+        "assassin_ad",
+        "mage_ap",
+        "marksman",
+        "support_utility"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "botas_blindadas",
+      "name": "Botas blindadas",
+      "media": {
+        "asset_slug": "botas_blindadas",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1200,
+      "effect": "Armadura y reduce el daño físico de los ataques de campeones.",
+      "tags": [
+        "anti_ad",
+        "armor_boots"
+      ],
+      "counters": [
+        "heavy_ad",
+        "heavy_crit"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "tank_resistances",
+        "assassin_ad",
+        "mage_ap",
+        "marksman",
+        "support_utility"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "botas_de_mana",
+      "name": "Botas de maná",
+      "media": {
+        "asset_slug": "botas_de_mana",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1200,
+      "effect": "Poder de habilidad, penetración mágica plana y regeneración de maná.",
+      "tags": [
+        "ap_boots",
+        "magic_pen_flat",
+        "mana"
+      ],
+      "counters": [
+        "snowball",
+        "squishy_enemies"
+      ],
+      "good_for_branches": [
+        "mage_ap"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "botas_dinamicas",
+      "name": "Botas dinámicas",
+      "media": {
+        "asset_slug": "botas_dinamicas",
+        "icon_url": ""
+      },
+      "tier": 2,
+      "cost": 1200,
+      "effect": "Daño de ataque y penetración de armadura plana.",
+      "tags": [
+        "ad_boots",
+        "lethality"
+      ],
+      "counters": [
+        "snowball",
+        "squishy_enemies"
+      ],
+      "good_for_branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    }
+  ],
+  "tier3_boots": [
+    {
+      "id": "botas_inmortales",
+      "name": "Botas inmortales",
+      "media": {
+        "asset_slug": "botas_inmortales",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2000,
+      "effect": "Inflige daño adicional u otorga poder de curaciones y escudos.",
+      "tags": [
+        "heal_shield_or_damage",
+        "sustain_boots",
+        "tier3_boot"
+      ],
+      "counters": [
+        "extended_fights"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "support_utility",
+        "marksman"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Grebas codiciosas"
+    },
+    {
+      "id": "lucidez_carmesi",
+      "name": "Lucidez carmesí",
+      "media": {
+        "asset_slug": "lucidez_carmesi",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2000,
+      "effect": "Reduce aún más el enfriamiento de las habilidades.",
+      "tags": [
+        "haste_boots",
+        "tier3_boot",
+        "utility"
+      ],
+      "counters": [
+        "extended_fights"
+      ],
+      "good_for_branches": [
+        "support_utility",
+        "mage_ap",
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Botas jonias de la lucidez"
+    },
+    {
+      "id": "grebas_de_metal",
+      "name": "Grebas de metal",
+      "media": {
+        "asset_slug": "grebas_de_metal",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2200,
+      "effect": "Otorga velocidad de ataque adicional y velocidad de movimiento.",
+      "tags": [
+        "as_boots",
+        "dps",
+        "tier3_boot"
+      ],
+      "counters": [
+        "snowball"
+      ],
+      "good_for_branches": [
+        "marksman",
+        "fighter_bruiser"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Grebas de berserker"
+    },
+    {
+      "id": "trituradoras_encadenadas",
+      "name": "Trituradoras encadenadas",
+      "media": {
+        "asset_slug": "trituradoras_encadenadas",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2200,
+      "effect": "Otorga un escudo mágico al recibir daño mágico.",
+      "tags": [
+        "anti_ap",
+        "magic_shield",
+        "tier3_boot"
+      ],
+      "counters": [
+        "heavy_ap",
+        "heavy_magic_burst"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "tank_resistances",
+        "assassin_ad",
+        "mage_ap",
+        "marksman",
+        "support_utility"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Botas de mercurio"
+    },
+    {
+      "id": "avance_blindado",
+      "name": "Avance blindado",
+      "media": {
+        "asset_slug": "avance_blindado",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2200,
+      "effect": "Otorga armadura adicional y un escudo físico.",
+      "tags": [
+        "anti_ad",
+        "physical_shield",
+        "tier3_boot"
+      ],
+      "counters": [
+        "heavy_ad",
+        "heavy_crit"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "tank_resistances",
+        "assassin_ad",
+        "mage_ap",
+        "marksman",
+        "support_utility"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Botas blindadas"
+    },
+    {
+      "id": "botas_del_lanzahechizos",
+      "name": "Botas del lanzahechizos",
+      "media": {
+        "asset_slug": "botas_del_lanzahechizos",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2200,
+      "effect": "Mayor poder mágico e inflige daño adicional a súbditos.",
+      "tags": [
+        "ap_boots",
+        "magic_pen_flat",
+        "tier3_boot"
+      ],
+      "counters": [
+        "snowball",
+        "squishy_enemies"
+      ],
+      "good_for_branches": [
+        "mage_ap"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Botas de maná"
+    },
+    {
+      "id": "botas_quebrantarmaduras",
+      "name": "Botas quebrantarmaduras",
+      "media": {
+        "asset_slug": "botas_quebrantarmaduras",
+        "icon_url": ""
+      },
+      "tier": 3,
+      "cost": 2200,
+      "effect": "Mayor letalidad y otorga velocidad de movimiento fuera de combate.",
+      "tags": [
+        "ad_boots",
+        "lethality",
+        "tier3_boot"
+      ],
+      "counters": [
+        "snowball",
+        "squishy_enemies"
+      ],
+      "good_for_branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {},
+      "evolves_from": "Botas dinámicas"
+    }
+  ]
+}

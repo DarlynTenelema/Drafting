@@ -1,0 +1,1114 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "branch": "marksman",
+  "category_es": "Tirador",
+  "total_upgraded": 28,
+  "upgraded_items": [
+    {
+      "id": "dardos_rastreademonios",
+      "name": "Dardos rastreademonios",
+      "media": {
+        "asset_slug": "dardos_rastreademonios",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as",
+        "crit"
+      ],
+      "tags": [
+        "crit",
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tras usar tu habilidad definitiva, obtienes velocidad de ataque y tus siguientes ataques asestan impactos críticos.",
+      "ext": {}
+    },
+    {
+      "id": "canon_de_fuego_rapido",
+      "name": "Cañón de fuego rápido",
+      "media": {
+        "asset_slug": "canon_de_fuego_rapido",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta el alcance de tu ataque con vigor e inflige daño mágico adicional.",
+      "ext": {}
+    },
+    {
+      "id": "huracan_de_runaan",
+      "name": "Huracán de Runaan",
+      "media": {
+        "asset_slug": "huracan_de_runaan",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques a distancia disparan proyectiles adicionales hasta a 2 objetivos cercanos aplicando efectos de impacto.",
+      "ext": {}
+    },
+    {
+      "id": "bailarin_espectral",
+      "name": "Bailarín espectral",
+      "media": {
+        "asset_slug": "bailarin_espectral",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga gran velocidad de movimiento y velocidad de ataque adicional al atacar.",
+      "ext": {}
+    },
+    {
+      "id": "filoveloz_de_navori",
+      "name": "Filoveloz de Navori",
+      "media": {
+        "asset_slug": "filoveloz_de_navori",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "ability_haste"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques básicos reducen el enfriamiento restante de tus habilidades básicas.",
+      "ext": {}
+    },
+    {
+      "id": "final_del_ingenio",
+      "name": "Final del ingenio",
+      "media": {
+        "asset_slug": "final_del_ingenio",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as",
+        "mr"
+      ],
+      "tags": [
+        "anti_ap",
+        "on_hit_or_as"
+      ],
+      "counters": [
+        "heavy_ap"
+      ],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Resistencia mágica, velocidad de ataque y daño mágico al impacto que te cura cuando tienes poca vida.",
+      "ext": {}
+    },
+    {
+      "id": "punal_de_statikk",
+      "name": "Puñal de Statikk",
+      "media": {
+        "asset_slug": "punal_de_statikk",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques con vigor lanzan relámpagos en cadena que infligen daño mágico.",
+      "ext": {}
+    },
+    {
+      "id": "optica_hextech_c44",
+      "name": "Óptica hextech C44",
+      "media": {
+        "asset_slug": "optica_hextech_c44",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta el daño infligido cuanto más lejos estés del objetivo y otorga alcance adicional en eliminaciones.",
+      "ext": {}
+    },
+    {
+      "id": "verdugo_de_krakens",
+      "name": "Verdugo de krakens",
+      "media": {
+        "asset_slug": "verdugo_de_krakens",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Cada tercer ataque consecutivo inflige daño físico adicional creciente.",
+      "ext": {}
+    },
+    {
+      "id": "diente_de_nashor",
+      "name": "Diente de Nashor",
+      "media": {
+        "asset_slug": "diente_de_nashor",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Velocidad de ataque, fuerza adaptable y daño mágico adicional en cada ataque.",
+      "ext": {}
+    },
+    {
+      "id": "manamune",
+      "name": "Manamune",
+      "media": {
+        "asset_slug": "manamune",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Convierte el maná en daño de ataque.",
+      "ext": {}
+    },
+    {
+      "id": "flechas_de_los_yun_tal",
+      "name": "Flechas de los Yun Tal",
+      "media": {
+        "asset_slug": "flechas_de_los_yun_tal",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as",
+        "crit"
+      ],
+      "tags": [
+        "crit",
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques otorgan probabilidad de crítico acumulable y ráfaga de velocidad de ataque.",
+      "ext": {}
+    },
+    {
+      "id": "hoja_de_furia_de_guinsoo",
+      "name": "Hoja de furia de Guinsoo",
+      "media": {
+        "asset_slug": "hoja_de_furia_de_guinsoo",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Velocidad de ataque acumulable y aplica dos veces los efectos de impacto cada pocos ataques.",
+      "ext": {}
+    },
+    {
+      "id": "recordatorio_letal",
+      "name": "Recordatorio letal",
+      "media": {
+        "asset_slug": "recordatorio_letal",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "crit"
+      ],
+      "tags": [
+        "anti_heal",
+        "anti_tank",
+        "armor_pen_pct",
+        "crit"
+      ],
+      "counters": [
+        "heavy_heal",
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "armor_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Crítico, Penetración de armadura (%) y reducción de curaciones enemigas (Heridas Graves).",
+      "ext": {}
+    },
+    {
+      "id": "fauces_de_malmortius",
+      "name": "Fauces de Malmortius",
+      "media": {
+        "asset_slug": "fauces_de_malmortius",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "mr"
+      ],
+      "tags": [
+        "anti_ap"
+      ],
+      "counters": [
+        "heavy_ap"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "lifeline",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga un escudo de daño mágico al recibir daño.",
+      "ext": {}
+    },
+    {
+      "id": "segador_de_esencia",
+      "name": "Segador de esencia",
+      "media": {
+        "asset_slug": "segador_de_esencia",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "crit",
+        "mana"
+      ],
+      "tags": [
+        "crit",
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "spellblade",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tras lanzar una habilidad, tu próximo ataque inflige daño adicional potenciado por crítico y restaura maná.",
+      "ext": {}
+    },
+    {
+      "id": "arcoescudo_inmortal",
+      "name": "Arcoescudo inmortal",
+      "media": {
+        "asset_slug": "arcoescudo_inmortal",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "crit"
+      ],
+      "tags": [
+        "anti_burst",
+        "crit",
+        "sustain"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "lifeline",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Crítico y robo de vida; recibes un escudo salvavidas cuando te queda poca vida.",
+      "ext": {}
+    },
+    {
+      "id": "recaudadora",
+      "name": "Recaudadora",
+      "media": {
+        "asset_slug": "recaudadora",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Ejecuta a los campeones con poca vida.",
+      "ext": {}
+    },
+    {
+      "id": "el_final",
+      "name": "El final",
+      "media": {
+        "asset_slug": "el_final",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "mr"
+      ],
+      "tags": [
+        "resistances_scaling"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Alterna entre ataques de Luz y Oscuridad que aumentan tu armadura/RM y tu penetración de armadura y mágica.",
+      "ext": {}
+    },
+    {
+      "id": "navaja_de_asalto",
+      "name": "Navaja de asalto",
+      "media": {
+        "asset_slug": "navaja_de_asalto",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques con vigor infligen daño adicional, ralentizan y otorgan velocidad de movimiento.",
+      "ext": {}
+    },
+    {
+      "id": "viento_huracanado",
+      "name": "Viento huracanado",
+      "media": {
+        "asset_slug": "viento_huracanado",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": true,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "active_item"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Otorga un deslizamiento en una dirección y dispara proyectiles que infligen daño adicional a enemigos heridos.",
+      "ext": {}
+    },
+    {
+      "id": "cimitarra_mercurial",
+      "name": "Cimitarra mercurial",
+      "media": {
+        "asset_slug": "cimitarra_mercurial",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": true,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "active_item",
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Disipa el control de adversario.",
+      "ext": {}
+    },
+    {
+      "id": "hoja_del_rey_arruinado",
+      "name": "Hoja del rey arruinado",
+      "media": {
+        "asset_slug": "hoja_del_rey_arruinado",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "anti_tank"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques infligen daño adicional por vida actual.",
+      "ext": {}
+    },
+    {
+      "id": "angel_de_la_guarda",
+      "name": "Ángel de la guarda",
+      "media": {
+        "asset_slug": "angel_de_la_guarda",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Revive tras morir.",
+      "ext": {}
+    },
+    {
+      "id": "sanguinaria",
+      "name": "Sanguinaria",
+      "media": {
+        "asset_slug": "sanguinaria",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "sustain"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Obtienes robo de vida y escudo por sobrecuración.",
+      "ext": {}
+    },
+    {
+      "id": "recuerdos_de_lord_dominik",
+      "name": "Recuerdos de lord Dominik",
+      "media": {
+        "asset_slug": "recuerdos_de_lord_dominik",
+        "icon_url": ""
+      },
+      "cost": 3300,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "crit",
+        "hp"
+      ],
+      "tags": [
+        "anti_tank",
+        "armor_pen_pct",
+        "crit"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "armor_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Crítico, Penetración de armadura (%) y daño adicional contra objetivos con más vida máxima que tú.",
+      "ext": {}
+    },
+    {
+      "id": "fuerza_de_trinidad",
+      "name": "Fuerza de trinidad",
+      "media": {
+        "asset_slug": "fuerza_de_trinidad",
+        "icon_url": ""
+      },
+      "cost": 3333,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "spellblade",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Equilibrado con Hoja encantada.",
+      "ext": {}
+    },
+    {
+      "id": "filo_infinito",
+      "name": "Filo infinito",
+      "media": {
+        "asset_slug": "filo_infinito",
+        "icon_url": ""
+      },
+      "cost": 3400,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "crit"
+      ],
+      "tags": [
+        "crit"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta masivamente el daño de ataque y el daño de tus golpes críticos.",
+      "ext": {}
+    }
+  ],
+  "mid_tier_items": [
+    {
+      "id": "fragmento_de_kircheis",
+      "name": "Fragmento de Kircheis",
+      "media": {
+        "asset_slug": "fragmento_de_kircheis",
+        "icon_url": ""
+      },
+      "cost": 800,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Inflige daño mágico adicional con vigor.",
+      "ext": {}
+    },
+    {
+      "id": "arco_curvo",
+      "name": "Arco curvo",
+      "media": {
+        "asset_slug": "arco_curvo",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Velocidad de ataque y daño físico al impacto.",
+      "ext": {}
+    },
+    {
+      "id": "carcaj_del_mediodia",
+      "name": "Carcaj del mediodía",
+      "media": {
+        "asset_slug": "carcaj_del_mediodia",
+        "icon_url": ""
+      },
+      "cost": 1300,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "crit"
+      ],
+      "tags": [
+        "crit"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+20 Daño de ataque y +15% Probabilidad de crítico.",
+      "ext": {}
+    },
+    {
+      "id": "fervor",
+      "name": "Fervor",
+      "media": {
+        "asset_slug": "fervor",
+        "icon_url": ""
+      },
+      "cost": 1400,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as",
+        "crit"
+      ],
+      "tags": [
+        "crit",
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Velocidad de ataque, crítico y velocidad de movimiento.",
+      "ext": {}
+    },
+    {
+      "id": "espadon",
+      "name": "Espadón",
+      "media": {
+        "asset_slug": "espadon",
+        "icon_url": ""
+      },
+      "cost": 1500,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+40 Daño de ataque.",
+      "ext": {}
+    }
+  ]
+}

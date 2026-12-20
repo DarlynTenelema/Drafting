@@ -21,9 +21,9 @@ class LlamaCppSlmBackend : LocalLlmEngine.NativeSlmBackend {
 
     companion object {
         private const val TAG = "LlamaCppSlmBackend"
-        const val CONTEXT_LENGTH = 384
-        const val DEFAULT_MAX_TOKENS = 72
-        private const val STREAM_TIMEOUT_SECONDS = 18L
+        const val CONTEXT_LENGTH = 768
+        const val DEFAULT_MAX_TOKENS = 160
+        private const val STREAM_TIMEOUT_SECONDS = 24L
 
         private val STOP_MARKERS = listOf(
             "<|im_end|>",
@@ -154,6 +154,15 @@ class LlamaCppSlmBackend : LocalLlmEngine.NativeSlmBackend {
     ): String? {
         synchronized(lock) {
             if (!loaded) return null
+            try {
+                LlamaBridge.updateGenerateParams(
+                    temperature = 0.25f,
+                    maxTokens = maxTokens.coerceIn(48, 220),
+                    topP = 0.88f,
+                    topK = 30,
+                    repeatPenalty = 1.10f
+                )
+            } catch (_: Throwable) {}
             val tStart = System.nanoTime()
             var tFirstToken = 0L
             var chunkCount = 0

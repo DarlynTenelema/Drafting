@@ -28,35 +28,36 @@ object LocalModelManager {
         val ready: Boolean
     )
 
-    private const val HF_BASE = "https://huggingface.co/DarlynTenelema/model_draft_V3/resolve/main"
+    private const val HF_BASE_V3 = "https://huggingface.co/DarlynTenelema/model_draft_V3/resolve/main"
+    private const val HF_BASE_V4 = "https://huggingface.co/DarlynTenelema/model_draft_V4/resolve/main"
 
     /**
      * Catálogo de especialistas por idioma.
-     * Cuando subas `en`, `pt` o `fr` a Hugging Face, pega su SHA-256 y cambia `ready = true`.
-     * Mientras `ready = false`, el sistema usa automáticamente el modelo `es` verificado sin fallar.
+     * - ES y EN ya operan en V4 (Agnóstico al Parche, `DarlynTenelema/model_draft_V4`).
+     * - PT y FR permanecen seguros en V3 hasta entrenar sus variantes V4.
      */
     private val modelCatalog: Map<String, LanguageModelSpec> = mapOf(
         "es" to LanguageModelSpec(
             lang = "es",
-            filename = "drafting_wr_local_v3_q4_0.gguf",
-            displayName = "Drafting Local v3 ES (Q4_0)",
-            url = "$HF_BASE/drafting_wr_local_v3_q4_0.gguf",
-            sha256 = "f79046fe9b015b09132ea7d44846b7a97d4d19c2c03136bb183da19929ab6763",
+            filename = "drafting_wr_local_v4_es_q4_0.gguf",
+            displayName = "Drafting Local V4 ES (Q4_0)",
+            url = "$HF_BASE_V4/drafting_wr_local_v4_es_q4_0.gguf",
+            sha256 = "011bc1effa0b3aab5f9db61ccf245518b938557a434297ff07175d7cd17077d9",
             ready = true
         ),
         "en" to LanguageModelSpec(
             lang = "en",
-            filename = "drafting_wr_local_v3_en_q4_0.gguf",
-            displayName = "Drafting Local v3 EN (Q4_0)",
-            url = "$HF_BASE/drafting_wr_local_v3_en_q4_0.gguf",
-            sha256 = "2f4b1a903974907274473425875fa5f1d89dda092f71113db9672f17b0354e48",
+            filename = "drafting_wr_local_v4_en_q4_0.gguf",
+            displayName = "Drafting Local V4 EN (Q4_0)",
+            url = "$HF_BASE_V4/drafting_wr_local_v4_en_q4_0.gguf",
+            sha256 = "606fd26efbd5db82d563b18f6abd96ea23f631a328c6554bbcdb9a089be588de",
             ready = true
         ),
         "pt" to LanguageModelSpec(
             lang = "pt",
             filename = "drafting_wr_local_v3_pt_q4_0.gguf",
             displayName = "Drafting Local v3 PT (Q4_0)",
-            url = "$HF_BASE/drafting_wr_local_v3_pt_q4_0.gguf",
+            url = "$HF_BASE_V3/drafting_wr_local_v3_pt_q4_0.gguf",
             sha256 = "bd93981d31c56ef386cfbd46d44a8d6b2d90e957fba82c1c075c66ccc5a9bddd",
             ready = true
         ),
@@ -64,7 +65,7 @@ object LocalModelManager {
             lang = "fr",
             filename = "drafting_wr_local_v3_fr_q4_0.gguf",
             displayName = "Drafting Local v3 FR (Q4_0)",
-            url = "$HF_BASE/drafting_wr_local_v3_fr_q4_0.gguf",
+            url = "$HF_BASE_V3/drafting_wr_local_v3_fr_q4_0.gguf",
             sha256 = "7b8eda5f7af80b9efb75711e5ea05f8b51baa68ce357c32d412a86d414b5140a",
             ready = true
         )

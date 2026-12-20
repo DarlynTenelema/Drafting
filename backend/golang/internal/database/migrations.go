@@ -542,4 +542,38 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 		updated_at timestamp with time zone DEFAULT NOW(),
 		PRIMARY KEY (category, slug)
 	)`)
+
+	// Fase 1 — Telemetría ligera (purga automática a 45 días) + Resumen compacto por usuario (1 fila/usuario)
+	db.Exec(`CREATE TABLE IF NOT EXISTS telemetry_events (
+		id bigserial PRIMARY KEY,
+		user_id uuid NOT NULL,
+		event_name varchar(48) NOT NULL,
+		screen_name varchar(48) NOT NULL DEFAULT '',
+		duration_sec integer NOT NULL DEFAULT 0,
+		metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+		created_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_telemetry_events_created_at ON telemetry_events(created_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_telemetry_events_user_created ON telemetry_events(user_id, created_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_telemetry_events_screen_created ON telemetry_events(screen_name, created_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_telemetry_events_name_created ON telemetry_events(event_name, created_at DESC)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS user_engagement_stats (
+		user_id uuid PRIMARY KEY,
+		first_seen_at timestamp with time zone NOT NULL DEFAULT NOW(),
+		last_seen_at timestamp with time zone NOT NULL DEFAULT NOW(),
+		last_active_date varchar(10) NOT NULL DEFAULT '',
+		current_streak_days integer NOT NULL DEFAULT 1,
+		max_streak_days integer NOT NULL DEFAULT 1,
+		active_days_30d integer NOT NULL DEFAULT 1,
+		total_sessions integer NOT NULL DEFAULT 1,
+		total_events integer NOT NULL DEFAULT 0,
+		favorite_screen varchar(48) NOT NULL DEFAULT '',
+		screen_counts_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+		churn_risk varchar(16) NOT NULL DEFAULT 'active',
+		updated_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_user_engagement_last_seen ON user_engagement_stats(last_seen_at DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_user_engagement_streak ON user_engagement_stats(current_streak_days DESC, max_streak_days DESC)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_user_engagement_churn_risk ON user_engagement_stats(churn_risk, last_seen_at DESC)`)
 }

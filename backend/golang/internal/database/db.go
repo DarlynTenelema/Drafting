@@ -51,8 +51,8 @@ func Connect() {
 	DB = db
 }
 
-// ensureSupabaseRLS activa Row Level Security y revoca acceso a anon/authenticated
-// en cualquier tabla del esquema public que aún no lo tenga activado (compatible con Postgres local).
+// ensureSupabaseRLS activa Row Level Security y revoca acceso directo a anon/authenticated
+// en todas las tablas del esquema public (solo el backend Go con rol postgres/service_role accede).
 func ensureSupabaseRLS(db *gorm.DB) {
 	db.Exec(`DO $$
 	DECLARE
@@ -64,12 +64,13 @@ func ensureSupabaseRLS(db *gorm.DB) {
 		) INTO has_supabase_roles;
 
 		FOR tbl IN
-			SELECT tablename
+			SELECT tablename, rowsecurity
 			FROM pg_tables
 			WHERE schemaname = 'public'
-			  AND NOT rowsecurity
 		LOOP
-			EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl.tablename);
+			IF NOT tbl.rowsecurity THEN
+				EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl.tablename);
+			END IF;
 			IF has_supabase_roles THEN
 				EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated;', tbl.tablename);
 			END IF;
@@ -97,6 +98,8 @@ func autoMigrateModels(db *gorm.DB) {
 		&models.VoiceModerationEvent{},
 		&models.CoachPlayerProfile{},
 		&models.SystemBugReport{},
+		&models.TelemetryEvent{},
+		&models.UserEngagementStats{},
 	)
 	if err != nil {
 		log.Printf("Warning: Non-fatal AutoMigrate notice: %v", err)

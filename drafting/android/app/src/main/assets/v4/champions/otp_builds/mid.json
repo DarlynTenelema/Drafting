@@ -1,0 +1,2422 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "lane": "Mid",
+  "total_champions": 48,
+  "champions": {
+    "Ahri": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Eco de Luden",
+            "Sobrecarga tormentosa",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Akali": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Asesina Burst",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Orbe infinito",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Mid Bruiser Sostenido",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Creagrietas",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Akshan": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Recaudadora",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Annie": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Sobrecarga tormentosa",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Aurelion Sol": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Cetro de cristal de Rylai",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Aurora": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Sobrecarga tormentosa",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Brand": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Morellonomicón"
+          ]
+        }
+      ]
+    },
+    "Corki": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
+          "core_items": [
+            "Manamune",
+            "Fuerza de trinidad",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Diana": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Asesina AP",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Orbe infinito",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Mid Duelo",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Ekko": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Burst",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Fizz": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Asesino Burst",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Mid Seguro vs Poke (Zhonya temprano)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Fuerzas renovadas",
+          "core_items": [
+            "Perdición del liche",
+            "Reloj de arena de Zhonya",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Galio": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid AP Bruiser",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Impulso cósmico",
+            "Reloj de arena de Zhonya"
+          ]
+        },
+        {
+          "label": "Mid AP Burst",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Heimerdinger": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Hwei": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Control / Quemadura (Estándar)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Antorcha de fuego negro",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Mid Burst / Poke",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Precisión infalible",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Irelia": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Final del ingenio"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Jayce": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
+          "core_items": [
+            "Manamune",
+            "Fuerza de trinidad",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Karma": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Poke / Burst",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Kassadin": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Vara de las edades",
+            "Bastón del arcángel",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Katarina": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "AP Burst (Orbe)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Orbe infinito",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "AP Conquistador (Peleas Largas)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Orbe infinito"
+          ]
+        }
+      ]
+    },
+    "Kayle": {
+      "branches": [
+        "mage_ap",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "hp",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Kennen": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Explosivo",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Orbe infinito",
+            "Sobrecarga tormentosa",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Lissandra": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Lux": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Burst AP",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Sombrero mortal de Rabadon",
+            "Orbe infinito"
+          ]
+        }
+      ]
+    },
+    "Mel": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Antorcha de fuego negro",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Morgana": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Norra": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eco de Luden",
+            "Sobrecarga tormentosa",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Orianna": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eco de Luden",
+            "Bastón del arcángel",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Rumble": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Burst",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Ryze": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Bastón del arcángel",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Seraphine": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Mago Control",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Swain": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai"
+          ]
+        }
+      ]
+    },
+    "Sylas": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Syndra": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Taliyah": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Cetro de cristal de Rylai",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Talon": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Teemo": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Diente de Nashor",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Twisted Fate": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid AP Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Perdición del liche",
+            "Reloj de arena de Zhonya"
+          ]
+        },
+        {
+          "label": "Mid AD / Velocidad",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Navaja de asalto",
+            "Cañón de fuego rápido",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Veigar": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Sombrero mortal de Rabadon",
+            "Bastón del Vacío"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Vel'Koz": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Antorcha de fuego negro",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Vex": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Viktor": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eco de Luden",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Vladimir": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Mid Escalado / Fase (Estándar)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Trascendencia, Celeridad, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Creagrietas",
+            "Impulso cósmico",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Mid Burst / Zhonya",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Orbe infinito",
+            "Reloj de arena de Zhonya",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Yasuo": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Yone": {
+      "branches": [
+        "mage_ap",
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Zed": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "lethality",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Ziggs": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Zoe": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_burst": [
+            "Destello",
+            "Barrera"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Zyra": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Morellonomicón"
+          ]
+        }
+      ]
+    }
+  }
+}

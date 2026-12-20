@@ -1,0 +1,1551 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "lane": "Support",
+  "total_champions": 33,
+  "champions": {
+    "Alistar": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Bardo": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Mandato imperial",
+            "Coraza del muerto",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Blitzcrank": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Brand": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Utilidad / Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Daño / Poke",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Morellonomicón"
+          ]
+        }
+      ]
+    },
+    "Braum": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Galio": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Guardián",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Hwei": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Poke / Control",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Antorcha de fuego negro",
+            "Mandato imperial",
+            "Morellonomicón"
+          ]
+        }
+      ]
+    },
+    "Janna": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Bastón de aguas fluidas",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Karma": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Bastón de aguas fluidas",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Leona": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Lulu": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Encantadora (Estándar)",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Incensario ardiente",
+            "Eco armónico",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Anti-Burst (Guardián)",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Medallón de los Solari de Hierro",
+            "Eco armónico",
+            "Bendición de Mikael"
+          ]
+        }
+      ]
+    },
+    "Lux": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Poke / Utilidad",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Antorcha de fuego negro",
+            "Reloj de arena de Zhonya"
+          ]
+        },
+        {
+          "label": "Soporte Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Malphite": {
+      "branches": [
+        "tank_resistances",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "armor",
+        "ap",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Iniciador",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        },
+        {
+          "label": "Soporte AP Poke",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Orbe infinito"
+          ]
+        }
+      ]
+    },
+    "Maokai": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Iniciador",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        },
+        {
+          "label": "Soporte Guardián",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Milio": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Morgana": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Utilidad / Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Daño / Poke",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Nami": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Nautilus": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Iniciador",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        },
+        {
+          "label": "Soporte Guardián",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Ornn": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "mr",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Iniciador",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        },
+        {
+          "label": "Soporte Guardián",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Pyke": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Filoscuro de Draktharr",
+            "Rencor de Serylda"
+          ]
+        },
+        {
+          "label": "Escalado (Primer golpe)",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Primer golpe | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Filo fantasmal de Youmuu",
+            "Eclipse",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Rakan": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Rell": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Senna": {
+      "branches": [
+        "marksman",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Utilidad / Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Daño / Poke",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Navaja de asalto",
+            "Cañón de fuego rápido",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Seraphine": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Escudos / Utilidad",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Bastón de aguas fluidas",
+            "Eco armónico",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Sona": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Bastón de aguas fluidas",
+            "Incensario ardiente"
+          ]
+        }
+      ]
+    },
+    "Soraka": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Redención",
+            "Armadura de Warmog"
+          ]
+        }
+      ]
+    },
+    "Swain": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Iniciador",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        },
+        {
+          "label": "Soporte Guardián",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Thresh": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Guardián | Valor: Fuente de vida, Revestimiento de huesos, Revitalizar | Inspiración: Trascendencia",
+          "core_items": [
+            "Promesa de caballero",
+            "Medallón de los Solari de Hierro",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Veigar": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Utilidad / Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Daño / Poke",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Sombrero mortal de Rabadon",
+            "Bastón del Vacío"
+          ]
+        }
+      ]
+    },
+    "Vel'Koz": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Utilidad / Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Daño / Poke",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Antorcha de fuego negro",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Yuumi": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Zilean": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Bastón de aguas fluidas",
+            "Impulso cósmico",
+            "Redención"
+          ]
+        }
+      ]
+    },
+    "Zyra": {
+      "branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Extenuación"
+        ],
+        "situational": {
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ],
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Soporte Utilidad / Escudos",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Aery | Inspiración: Banda de maná, Trascendencia, Piroláser | Valor: Revitalizar",
+          "core_items": [
+            "Eco armónico",
+            "Incensario ardiente",
+            "Redención"
+          ]
+        },
+        {
+          "label": "Soporte Daño / Poke",
+          "spells": [
+            "Destello",
+            "Extenuación"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai",
+            "Morellonomicón"
+          ]
+        }
+      ]
+    }
+  }
+}

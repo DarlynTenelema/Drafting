@@ -304,6 +304,28 @@ class NativeService {
     return {'isDownloaded': false, 'isDownloading': false, 'sizeMb': 0.0};
   }
 
+  /// Devuelve el directorio interno compartido en disco (`filesDir/v4_knowledge/`) para OTA V4.
+  static Future<String?> getV4KnowledgeDir() async {
+    try {
+      return await _channel.invokeMethod<String>('getV4KnowledgeDir');
+    } catch (e) {
+      debugPrint("Failed to get V4 knowledge dir: $e");
+      return null;
+    }
+  }
+
+  /// Notifica a los motores nativos (V4KnowledgeStore, DraftBuildVisualRenderer, LocalBanVisionEngine)
+  /// que hay archivos OTA nuevos en `filesDir/v4_knowledge/`.
+  static Future<bool> reloadV4Knowledge() async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('reloadV4Knowledge');
+      return ok ?? false;
+    } catch (e) {
+      debugPrint("Failed to reload V4 knowledge: $e");
+      return false;
+    }
+  }
+
   /// Inicia descarga On-Demand del modelo GGUF cuantizado con verificación SHA-256
   static Future<bool> downloadLocalModel({String? url, String? sha256}) async {
     try {

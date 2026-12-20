@@ -1,0 +1,384 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "branch": "assassin_ad",
+  "category_es": "Asesino",
+  "total_upgraded": 10,
+  "upgraded_items": [
+    {
+      "id": "colmillo_de_serpiente",
+      "name": "Colmillo de serpiente",
+      "media": {
+        "asset_slug": "colmillo_de_serpiente",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "anti_shield"
+      ],
+      "counters": [
+        "heavy_shield"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Antiescudos: reduce drásticamente los escudos actuales y futuros del enemigo.",
+      "ext": {}
+    },
+    {
+      "id": "filo_fantasmal_de_youmuu",
+      "name": "Filo fantasmal de Youmuu",
+      "media": {
+        "asset_slug": "filo_fantasmal_de_youmuu",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta la velocidad de movimiento fuera de combate y otorga velocidad de ataque al atacar.",
+      "ext": {}
+    },
+    {
+      "id": "manamune",
+      "name": "Manamune",
+      "media": {
+        "asset_slug": "manamune",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Convierte el maná en daño de ataque.",
+      "ext": {}
+    },
+    {
+      "id": "filoscuro_de_draktharr",
+      "name": "Filoscuro de Draktharr",
+      "media": {
+        "asset_slug": "filoscuro_de_draktharr",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tu primer ataque contra un campeón inflige daño físico adicional y ralentiza.",
+      "ext": {}
+    },
+    {
+      "id": "fauces_de_malmortius",
+      "name": "Fauces de Malmortius",
+      "media": {
+        "asset_slug": "fauces_de_malmortius",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "mr"
+      ],
+      "tags": [
+        "anti_ap"
+      ],
+      "counters": [
+        "heavy_ap"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "lifeline",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga un escudo de daño mágico al recibir daño.",
+      "ext": {}
+    },
+    {
+      "id": "filo_de_la_noche",
+      "name": "Filo de la noche",
+      "media": {
+        "asset_slug": "filo_de_la_noche",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "anti_cc",
+        "lethality"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga letalidad y un escudo de hechizos que bloquea la primera habilidad enemiga.",
+      "ext": {}
+    },
+    {
+      "id": "recaudadora",
+      "name": "Recaudadora",
+      "media": {
+        "asset_slug": "recaudadora",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad",
+        "crit"
+      ],
+      "tags": [
+        "crit",
+        "lethality"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Crítico y letalidad; ejecuta instantáneamente a los campeones que bajen del 5% de vida.",
+      "ext": {}
+    },
+    {
+      "id": "cimitarra_mercurial",
+      "name": "Cimitarra mercurial",
+      "media": {
+        "asset_slug": "cimitarra_mercurial",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": true,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "active_item",
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Disipa el control de adversario.",
+      "ext": {}
+    },
+    {
+      "id": "rencor_de_serylda",
+      "name": "Rencor de Serylda",
+      "media": {
+        "asset_slug": "rencor_de_serylda",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "anti_tank",
+        "armor_pen_pct"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "armor_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Penetración de armadura (%) y ralentización en habilidades.",
+      "ext": {}
+    },
+    {
+      "id": "angel_de_la_guarda",
+      "name": "Ángel de la guarda",
+      "media": {
+        "asset_slug": "angel_de_la_guarda",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Revive tras morir.",
+      "ext": {}
+    }
+  ],
+  "mid_tier_items": [
+    {
+      "id": "daga_dentada",
+      "name": "Daga dentada",
+      "media": {
+        "asset_slug": "daga_dentada",
+        "icon_url": ""
+      },
+      "cost": 1000,
+      "active": false,
+      "damage_type": "ad",
+      "stats": {},
+      "scales_with": [
+        "ad"
+      ],
+      "tags": [
+        "lethality"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Daño de ataque y Penetración de armadura plana (Letalidad).",
+      "ext": {}
+    }
+  ]
+}

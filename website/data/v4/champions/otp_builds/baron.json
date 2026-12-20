@@ -1,0 +1,2610 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "lane": "Baron",
+  "total_champions": 52,
+  "champions": {
+    "Aatrox": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Bruiser (Precisión)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Aguante (Valor)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Calibrador de Sterak",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Akali": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Bruiser AP (Conquistador)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Creagrietas",
+            "Tormento de Liandry",
+            "Orbe infinito"
+          ]
+        },
+        {
+          "label": "Top Burst (Electrocutar)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Orbe infinito",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Ambessa": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Firmamento desgarrado",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Aurora": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Inspiración: Banda de maná",
+          "core_items": [
+            "Sobrecarga tormentosa",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Control / Poke (Cometa)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Tormento de Liandry",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Camille": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Cho'Gath": {
+      "branches": [
+        "tank_resistances",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Armadura de Warmog"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Armadura de Warmog"
+          ]
+        }
+      ]
+    },
+    "Darius": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Calibrador de Sterak",
+            "Coraza del muerto"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Calibrador de Sterak",
+            "Coraza del muerto"
+          ]
+        }
+      ]
+    },
+    "Dr. Mundo": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Fiora": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Desgarrador divino",
+            "Hoja del rey arruinado",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Garen": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Cuchilla negra",
+            "Calibrador de Sterak",
+            "Coraza del muerto"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Gnar": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Cuchilla negra",
+            "Fuerza de trinidad",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Gragas": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top AP Fase / Aguante",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Impulso cósmico",
+            "Reloj de arena de Zhonya"
+          ]
+        },
+        {
+          "label": "Top Tanque",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Gwen": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Irelia": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Final del ingenio"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Jarvan IV": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Jax": {
+      "branches": [
+        "mage_ap",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "hp",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Final del ingenio"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Firmamento desgarrado",
+            "Final del ingenio"
+          ]
+        }
+      ]
+    },
+    "Jayce": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
+          "core_items": [
+            "Manamune",
+            "Fuerza de trinidad",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "K'Sante": {
+      "branches": [
+        "tank_resistances",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "armor",
+        "mr",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Kayle": {
+      "branches": [
+        "mage_ap",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "hp",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Diente de Nashor",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Kennen": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Teamfight Burst",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon",
+            "Cintomisil hextech"
+          ]
+        },
+        {
+          "label": "Top Anti-Tanques",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Cometa arcano | Inspiración: Trascendencia, Celeridad, Piroláser | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Malphite": {
+      "branches": [
+        "tank_resistances",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "armor",
+        "ap",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Tanque Anti-AD",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Malla de espinas"
+          ]
+        },
+        {
+          "label": "Top AP Cometa",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Eco de Luden",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Maokai": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Mordekaiser": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Creagrietas",
+            "Cetro de cristal de Rylai",
+            "Tormento de Liandry"
+          ]
+        }
+      ]
+    },
+    "Nasus": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Barón Escalado / Duelo (Estándar)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Desgarrador divino",
+            "Corazón de hielo",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Barón Split-Push (Trinidad)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Pies veloces | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Fuerza de trinidad",
+            "Guantelete de hielo",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Nautilus": {
+      "branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "scales_with": [
+        "armor",
+        "haste",
+        "hp",
+        "mana",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Convergencia de Zeke",
+            "Medallón de los Solari de Hierro",
+            "Protector pétreo de gárgola"
+          ]
+        }
+      ]
+    },
+    "Nidalee": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Impacto repentino, Tirano, Colección de globos oculares | Inspiración: Trascendencia",
+          "core_items": [
+            "Perdición del liche",
+            "Orbe infinito",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Olaf": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Ornn": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "mr",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Pantheon": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Bruiser (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Top Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Cuchilla negra",
+            "Firmamento desgarrado",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Poppy": {
+      "branches": [
+        "tank_resistances",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "armor",
+        "haste",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Rek'Sai": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "hp",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Barón Duelo y Sustain",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Firmamento desgarrado",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Renekton": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Riven": {
+      "branches": [
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Haste / Bruiser",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Aguante (Valor)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Cuchilla negra",
+            "Firmamento desgarrado",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Rumble": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Quemadura / Bruiser",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Cometa arcano | Inspiración: Trascendencia, Celeridad, Piroláser | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Creagrietas",
+            "Sombrero mortal de Rabadon"
+          ]
+        },
+        {
+          "label": "Top Burst Teamfight",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Electrocutar | Dominación: Golpe bajo, Asalto encadenado, Colección de globos oculares | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Tormento de Liandry",
+            "Orbe infinito",
+            "Reloj de arena de Zhonya"
+          ]
+        }
+      ]
+    },
+    "Ryze": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Bastón del arcángel",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Sett": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Hidra titánica",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Más Daño (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Corazón de acero",
+            "Hidra titánica",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Shen": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Singed": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Banda de maná, Trascendencia, Se avecina tormenta | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Cetro de cristal de Rylai",
+            "Tormento de Liandry",
+            "Coraza del muerto"
+          ]
+        }
+      ]
+    },
+    "Sion": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Skarner": {
+      "branches": [
+        "tank_resistances"
+      ],
+      "scales_with": [
+        "armor",
+        "hp",
+        "mr"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Garras del inmortal | Valor: Demoler, Fuerzas renovadas, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        },
+        {
+          "label": "Iniciación en Equipo",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Soberano gélido | Valor: Coraje del coloso, Revestimiento de huesos, Sobrecrecimiento | Inspiración: Trascendencia",
+          "core_items": [
+            "Corazón de acero",
+            "Égida de fuego solar",
+            "Coraza dual purpúrea"
+          ]
+        }
+      ]
+    },
+    "Swain": {
+      "branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "heal_shield_power",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Tormento de Liandry",
+            "Cetro de cristal de Rylai"
+          ]
+        }
+      ]
+    },
+    "Sylas": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Velocidad | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Vara de las edades",
+            "Perdición del liche",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Teemo": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Cometa arcano | Inspiración: Banda de maná, Trascendencia, Piroláser | Dominación: Golpe bajo",
+          "core_items": [
+            "Diente de Nashor",
+            "Tormento de Liandry",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Tryndamere": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Barón Crítico Split-Push (Estándar)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Compás letal | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Demoler",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Filoveloz de Navori",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Urgot": {
+      "branches": [
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Cuchilla negra",
+            "Hidra titánica",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Más Aguante (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Eclipse",
+            "Cuchilla negra",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Viego": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Barón Duelo Sostenido",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Fuerzas renovadas",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Vladimir": {
+      "branches": [
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ap",
+        "haste"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Barón Sustento / Fase",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Irrupción de fase | Inspiración: Trascendencia, Celeridad, Se avecina tormenta | Valor: Fuerzas renovadas",
+          "core_items": [
+            "Creagrietas",
+            "Impulso cósmico",
+            "Sombrero mortal de Rabadon"
+          ]
+        }
+      ]
+    },
+    "Volibear": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Teleportar"
+        ],
+        "situational": {
+          "kill_pressure": [
+            "Destello",
+            "Prender"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Corazón de acero",
+            "Desgarrador divino",
+            "Calibrador de Sterak"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Teleportar"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Corazón de acero",
+            "Desgarrador divino",
+            "Calibrador de Sterak"
+          ]
+        }
+      ]
+    },
+    "Warwick": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Fuerza de trinidad",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Wukong": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Desgarrador divino",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Desgarrador divino",
+            "Cuchilla negra",
+            "Baile de la muerte"
+          ]
+        }
+      ]
+    },
+    "Yasuo": {
+      "branches": [
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "haste",
+        "hp"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Yone": {
+      "branches": [
+        "mage_ap",
+        "assassin_ad",
+        "fighter_bruiser"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "haste",
+        "lethality"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Prender"
+        ],
+        "situational": {
+          "split_push": [
+            "Destello",
+            "Teleportar"
+          ],
+          "extended_fights": [
+            "Destello",
+            "Fantasmal"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Top Estándar (Valor · Verde)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Valor: Fuerzas renovadas, Revestimiento de huesos, Sobrecrecimiento | Precisión: Triunfo",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Top Duelo (Precisión · Amarillo)",
+          "spells": [
+            "Destello",
+            "Prender"
+          ],
+          "runes": "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        }
+      ]
+    }
+  }
+}

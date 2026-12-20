@@ -16,6 +16,7 @@ import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
 import '../core/services/push_notification_service.dart';
 import '../core/services/session_service.dart';
+import '../core/services/telemetry_service.dart';
 import '../core/services/update_service.dart';
 import '../features/home/widgets/app_bottom_nav_bar.dart';
 import '../features/home/widgets/app_drawer.dart';
@@ -101,6 +102,7 @@ class _IndexScreenState extends State<IndexScreen>
     _fetchUserData();
     _listenToNativeEvents();
     _refreshLocalModelStatus();
+    TelemetryService.instance.trackScreen(_telemetryNameForTab(_currentTab));
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -432,6 +434,23 @@ class _IndexScreenState extends State<IndexScreen>
     );
   }
 
+  String _telemetryNameForTab(int index) {
+    switch (index) {
+      case 0:
+        return 'builds';
+      case 1:
+        return 'manual_draft';
+      case 2:
+        return 'index';
+      case 3:
+        return AppConfig.enableCoachChat ? 'coach_chat' : 'simulator_hub';
+      case 4:
+        return 'simulator_hub';
+      default:
+        return 'index';
+    }
+  }
+
   Future<void> _onTabSelected(int index) async {
     final int gameTabIndex = AppConfig.enableCoachChat ? 4 : 3;
     if (_currentTab == gameTabIndex && index != gameTabIndex) {
@@ -442,6 +461,7 @@ class _IndexScreenState extends State<IndexScreen>
       _visitedTabs.add(index);
       _currentTab = index;
     });
+    TelemetryService.instance.trackScreen(_telemetryNameForTab(index));
     _fetchUserData();
   }
 

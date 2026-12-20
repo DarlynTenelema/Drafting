@@ -22,7 +22,8 @@ object LocalLlmEngine {
     // y mantienen fluido Wild Rift en segundo plano.
     const val MAX_CPU_THREADS = 2
     private const val MIN_FREE_RAM_MB_FOR_SLM = 1100L
-    private const val TACTIC_MAX_TOKENS = 72
+    private const val TACTIC_MAX_TOKENS_V3 = 72
+    private const val TACTIC_MAX_TOKENS_V4 = 160
 
     data class LocalDraftResponse(
         val recommendation: String,
@@ -54,24 +55,43 @@ object LocalLlmEngine {
     @Volatile
     private var isWarmingUp = false
 
-    // Prompts ultra-compactos por idioma (idénticos carácter por carácter a generate_dataset.py)
-    private fun systemPromptFor(lang: String): String = when (lang.lowercase().take(2)) {
-        "en" ->
-            "You are a Wild Rift tactical coach. Speak directly to the player in second person, " +
-                "NO asterisks, NO lists, NO headers. Write at most 2 concrete sentences: " +
-                "how to win your lane and what to do in teamfights."
-        "pt" ->
-            "Você é um coach tático de Wild Rift. Fale em português do Brasil direto ao jogador, " +
-                "SEM asteriscos, SEM listas e SEM títulos. Escreva no máximo 2 frases concretas: " +
-                "como vencer sua rota e o que fazer nas lutas em equipe."
-        "fr" ->
-            "Tu es un coach tactique Wild Rift. Parle en français directement au joueur à la deuxième personne, " +
-                "SANS astérisques, SANS listes ni titres. Écris au maximum 2 phrases concrètes : " +
-                "comment gagner ta voie et quoi faire en combats d'équipe."
-        else ->
-            "Eres coach táctico de Wild Rift. Habla en español directo en segunda persona, " +
-                "SIN asteriscos, SIN listas ni encabezados. Escribe máximo 2 frases concretas: " +
-                "cómo ganar tu línea y qué hacer en peleas de equipo."
+    // Prompts ultra-compactos por idioma (V3 para PT/FR y V4 agnóstico al parche para ES/EN)
+    private fun systemPromptFor(lang: String, isV4: Boolean = false): String {
+        val code = lang.lowercase().take(2)
+        if (isV4) {
+            return when (code) {
+                "en" ->
+                    "You are Drafting's V4 Wild Rift tactical engine. Speak directly to the player in second person, " +
+                        "NO asterisks, NO lists, NO headers. Use ONLY the champions, spells, boots, runes, and items " +
+                        "provided in the JSON context (including newly introduced patch items). Write exactly 3 concrete " +
+                        "sentences: matchup plan and summoner spells, why your runes and Tier 3 boots fit, and how your " +
+                        "situational items win the game."
+                else ->
+                    "Eres el motor táctico V4 de Wild Rift en Drafting. Habla en español directo en segunda persona, " +
+                        "SIN asteriscos, SIN listas ni encabezados. Usa EXCLUSIVAMENTE los campeones, hechizos, botas, " +
+                        "runas y objetos presentes en el contexto JSON (incluso si son nuevos de un parche futuro). " +
+                        "Escribe exactamente 3 frases concretas: plan ante amenazas y hechizos, justificación de runas y " +
+                        "bota nivel 3, e impacto de tus objetos situacionales."
+            }
+        }
+        return when (code) {
+            "en" ->
+                "You are a Wild Rift tactical coach. Speak directly to the player in second person, " +
+                    "NO asterisks, NO lists, NO headers. Write at most 2 concrete sentences: " +
+                    "how to win your lane and what to do in teamfights."
+            "pt" ->
+                "Você é um coach tático de Wild Rift. Fale em português do Brasil direto ao jogador, " +
+                    "SEM asteriscos, SEM listas e SEM títulos. Escreva no máximo 2 frases concretas: " +
+                    "como vencer sua rota e o que fazer nas lutas em equipe."
+            "fr" ->
+                "Tu es un coach tactique Wild Rift. Parle en français directement au joueur à la deuxième personne, " +
+                    "SANS astérisques, SANS listes ni titres. Écris au maximum 2 phrases concrètes : " +
+                    "comment gagner ta voie et quoi faire en combats d'équipe."
+            else ->
+                "Eres coach táctico de Wild Rift. Habla en español directo en segunda persona, " +
+                    "SIN asteriscos, SIN listas ni encabezados. Escribe máximo 2 frases concretas: " +
+                    "cómo ganar tu línea y qué hacer en peleas de equipo."
+        }
     }
 
     private data class SkeletonLabels(
@@ -443,14 +463,28 @@ object LocalLlmEngine {
                     )
                 }
 
-                val compactPrompt = buildCompactUserPrompt(mathRes, effectiveLang)
                 val modelNameLower = modelFile.name.lowercase()
-                val assistantPrefix = if (modelNameLower.contains("v3")) "" else TACTIC_ASSISTANT_PREFIX
+                val isV4Model = modelNameLower.contains("v4")
+                val v4Analysis = if (isV4Model && mathRes.top3.isNotEmpty()) {
+                    V4ReasoningEngine.analyzeMatchup(
+                        context = context,
+                        champion = mathRes.top3[0].name,
+                        role = mathRes.role,
+                        allies = mathRes.allies,
+                        enemies = mathRes.enemies,
+                        laneRival = mathRes.laneRival.takeIf { it.isNotBlank() }
+                    )
+                } else {
+                    null
+                }
+                val userPrompt = v4Analysis?.slmV4ContextJson ?: buildCompactUserPrompt(mathRes, effectiveLang)
+                val assistantPrefix = if (isV4Model || modelNameLower.contains("v3")) "" else TACTIC_ASSISTANT_PREFIX
+                val maxToks = if (isV4Model && v4Analysis != null) TACTIC_MAX_TOKENS_V4 else TACTIC_MAX_TOKENS_V3
                 val tacticText = backend.generateStream(
-                    systemPrompt = systemPromptFor(effectiveLang),
-                    userPrompt = compactPrompt,
+                    systemPrompt = systemPromptFor(effectiveLang, isV4 = isV4Model && v4Analysis != null),
+                    userPrompt = userPrompt,
                     assistantPrefix = assistantPrefix,
-                    maxTokens = TACTIC_MAX_TOKENS,
+                    maxTokens = maxToks,
                     onPartial = { partialTactic ->
                         onPartialRecommendation?.invoke(buildSkeletonText(mathRes, partialTactic, effectiveLang))
                     }
