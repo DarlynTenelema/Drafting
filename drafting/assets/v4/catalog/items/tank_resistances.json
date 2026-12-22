@@ -1,0 +1,1382 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "branch": "tank_resistances",
+  "category_es": "Defensa",
+  "total_upgraded": 30,
+  "upgraded_items": [
+    {
+      "id": "mascara_abisal",
+      "name": "Máscara abisal",
+      "media": {
+        "asset_slug": "mascara_abisal",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "mr"
+      ],
+      "tags": [
+        "anti_ap"
+      ],
+      "counters": [
+        "heavy_ap"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Resistencia mágica; almacena daño mágico recibido y al inmovilizar a un enemigo explota infligiendo daño mágico.",
+      "ext": {}
+    },
+    {
+      "id": "convergencia_de_zeke",
+      "name": "Convergencia de Zeke",
+      "media": {
+        "asset_slug": "convergencia_de_zeke",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al lanzar tu habilidad definitiva, te rodea una tormenta que ralentiza y quema a los enemigos cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "trampa_para_yordles",
+      "name": "Trampa para yordles",
+      "media": {
+        "asset_slug": "trampa_para_yordles",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Inmovilizar enemigos los marca, potenciando a tus aliados y otorgando oro adicional si el enemigo muere.",
+      "ext": {}
+    },
+    {
+      "id": "promesa_de_caballero",
+      "name": "Promesa de caballero",
+      "media": {
+        "asset_slug": "promesa_de_caballero",
+        "icon_url": ""
+      },
+      "cost": 2450,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Te vincula a un aliado para redirigir parte del daño que recibe hacia ti y curarte con el daño que él inflija.",
+      "ext": {}
+    },
+    {
+      "id": "medallon_de_los_solari_de_hierro",
+      "name": "Medallón de los Solari de Hierro",
+      "media": {
+        "asset_slug": "medallon_de_los_solari_de_hierro",
+        "icon_url": ""
+      },
+      "cost": 2500,
+      "active": true,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "active_item",
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Otorga un escudo absorbente en área para ti y todos los aliados cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "corazon_de_hielo",
+      "name": "Corazón de hielo",
+      "media": {
+        "asset_slug": "corazon_de_hielo",
+        "icon_url": ""
+      },
+      "cost": 2550,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "as",
+        "mana"
+      ],
+      "tags": [
+        "anti_ad",
+        "mana",
+        "on_hit_or_as"
+      ],
+      "counters": [
+        "heavy_ad"
+      ],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Alta armadura y maná; aplica acumulaciones que reducen drásticamente la velocidad de ataque de los enemigos.",
+      "ext": {}
+    },
+    {
+      "id": "tunica_del_mediodia",
+      "name": "Túnica del mediodía",
+      "media": {
+        "asset_slug": "tunica_del_mediodia",
+        "icon_url": ""
+      },
+      "cost": 2550,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "hp"
+      ],
+      "tags": [
+        "anti_tank"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al bajar de vida, aumenta temporalmente tu vida máxima y regenera vida para resistir ráfagas.",
+      "ext": {}
+    },
+    {
+      "id": "llegada_del_invierno",
+      "name": "Llegada del invierno",
+      "media": {
+        "asset_slug": "llegada_del_invierno",
+        "icon_url": ""
+      },
+      "cost": 2600,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Convierte el maná en vida y evoluciona a El Fimbulwinter (otorgando escudos al inmovilizar o ralentizar).",
+      "ext": {}
+    },
+    {
+      "id": "virtud_radiante",
+      "name": "Virtud radiante",
+      "media": {
+        "asset_slug": "virtud_radiante",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "hp"
+      ],
+      "tags": [
+        "anti_tank"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al lanzar tu habilidad definitiva, aumenta tu vida máxima y cura en área a ti y a tus aliados.",
+      "ext": {}
+    },
+    {
+      "id": "velo_del_amanecer",
+      "name": "Velo del amanecer",
+      "media": {
+        "asset_slug": "velo_del_amanecer",
+        "icon_url": ""
+      },
+      "cost": 2700,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Cuando inmovilizas o te inmovilizan, inflige daño mágico en área y revela a los enemigos cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "fulgor_vano",
+      "name": "Fulgor vano",
+      "media": {
+        "asset_slug": "fulgor_vano",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Resistencia mágica; quema a los enemigos cercanos y detona ondas de daño al eliminar unidades.",
+      "ext": {}
+    },
+    {
+      "id": "presagio_de_randuin",
+      "name": "Presagio de Randuin",
+      "media": {
+        "asset_slug": "presagio_de_randuin",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor"
+      ],
+      "tags": [
+        "anti_ad",
+        "anti_crit"
+      ],
+      "counters": [
+        "heavy_crit"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Contrarresta el daño crítico: reduce el daño de impactos críticos y acumula curación contra ellos.",
+      "ext": {}
+    },
+    {
+      "id": "coraza_del_muerto",
+      "name": "Coraza del muerto",
+      "media": {
+        "asset_slug": "coraza_del_muerto",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Acumula velocidad de movimiento al desplazarte y ralentiza en tu primer ataque básico.",
+      "ext": {}
+    },
+    {
+      "id": "fuerza_de_la_naturaleza",
+      "name": "Fuerza de la naturaleza",
+      "media": {
+        "asset_slug": "fuerza_de_la_naturaleza",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "mr"
+      ],
+      "tags": [
+        "anti_ap"
+      ],
+      "counters": [
+        "heavy_ap"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Recibir daño mágico acumula velocidad de movimiento y reduce un gran porcentaje de todo el daño mágico posterior.",
+      "ext": {}
+    },
+    {
+      "id": "corazon_de_acero",
+      "name": "Corazón de acero",
+      "media": {
+        "asset_slug": "corazon_de_acero",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "hp"
+      ],
+      "tags": [
+        "anti_tank"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Carga un ataque colosal contra campeones que inflige daño físico y aumenta permanentemente tu vida máxima.",
+      "ext": {}
+    },
+    {
+      "id": "rookern_kaenico",
+      "name": "Rookern kaénico",
+      "media": {
+        "asset_slug": "rookern_kaenico",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "mr"
+      ],
+      "tags": [
+        "anti_ap"
+      ],
+      "counters": [
+        "heavy_ap"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga un enorme escudo contra daño mágico que se regenera al salir de combate.",
+      "ext": {}
+    },
+    {
+      "id": "malla_de_espinas",
+      "name": "Malla de espinas",
+      "media": {
+        "asset_slug": "malla_de_espinas",
+        "icon_url": ""
+      },
+      "cost": 2850,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor"
+      ],
+      "tags": [
+        "anti_ad",
+        "anti_heal"
+      ],
+      "counters": [
+        "heavy_ad",
+        "heavy_heal"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al recibir ataques básicos refleja daño mágico y aplica Heridas Graves (corta-curas) al atacante.",
+      "ext": {}
+    },
+    {
+      "id": "armadura_de_warmog",
+      "name": "Armadura de Warmog",
+      "media": {
+        "asset_slug": "armadura_de_warmog",
+        "icon_url": ""
+      },
+      "cost": 2850,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Regenera rápidamente toda tu vida cuando estás fuera de combate.",
+      "ext": {}
+    },
+    {
+      "id": "protector_petreo_de_gargola",
+      "name": "Protector pétreo de gárgola",
+      "media": {
+        "asset_slug": "protector_petreo_de_gargola",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": true,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [
+        "active_item",
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Otorga un gran escudo personal que aumenta si hay 3 o más enemigos cerca.",
+      "ext": {}
+    },
+    {
+      "id": "egida_de_fuego_solar",
+      "name": "Égida de fuego solar",
+      "media": {
+        "asset_slug": "egida_de_fuego_solar",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Quema constantemente a los enemigos cercanos escalando con tu vida adicional.",
+      "ext": {}
+    },
+    {
+      "id": "velo_del_hada_de_la_muerte",
+      "name": "Velo del hada de la muerte",
+      "media": {
+        "asset_slug": "velo_del_hada_de_la_muerte",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Bloquea una habilidad enemiga.",
+      "ext": {}
+    },
+    {
+      "id": "desesperanza_eterna",
+      "name": "Desesperanza eterna",
+      "media": {
+        "asset_slug": "desesperanza_eterna",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [
+        "sustain"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Cada pocos segundos en combate contra campeones, drena vida en área curándote según el daño infligido.",
+      "ext": {}
+    },
+    {
+      "id": "guantelete_de_hielo",
+      "name": "Guantelete de hielo",
+      "media": {
+        "asset_slug": "guantelete_de_hielo",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor"
+      ],
+      "tags": [
+        "anti_ad"
+      ],
+      "counters": [
+        "heavy_ad"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "spellblade",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tras usar una habilidad, tu siguiente ataque crea un campo helado que ralentiza (escala con tu armadura).",
+      "ext": {}
+    },
+    {
+      "id": "hidra_titanica",
+      "name": "Hidra titánica",
+      "media": {
+        "asset_slug": "hidra_titanica",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Inflige daño adicional en área.",
+      "ext": {}
+    },
+    {
+      "id": "sangria_del_soberano",
+      "name": "Sangría del soberano",
+      "media": {
+        "asset_slug": "sangria_del_soberano",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Obtienes daño de ataque según tu vida y vida faltante.",
+      "ext": {}
+    },
+    {
+      "id": "angel_de_la_guarda",
+      "name": "Ángel de la guarda",
+      "media": {
+        "asset_slug": "angel_de_la_guarda",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Revive tras morir.",
+      "ext": {}
+    },
+    {
+      "id": "calibrador_de_sterak",
+      "name": "Calibrador de Sterak",
+      "media": {
+        "asset_slug": "calibrador_de_sterak",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "lifeline",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Recibir daño activa un escudo.",
+      "ext": {}
+    },
+    {
+      "id": "coraza_dual_purpurea",
+      "name": "Coraza dual purpúrea",
+      "media": {
+        "asset_slug": "coraza_dual_purpurea",
+        "icon_url": ""
+      },
+      "cost": 3200,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "mr"
+      ],
+      "tags": [
+        "anti_cc",
+        "resistances_scaling"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "En combates prolongados aumenta tu tamaño, otorga tenacidad y amplifica un gran porcentaje tu armadura y RM.",
+      "ext": {}
+    },
+    {
+      "id": "reloj_de_arena_de_zhonya",
+      "name": "Reloj de arena de Zhonya",
+      "media": {
+        "asset_slug": "reloj_de_arena_de_zhonya",
+        "icon_url": ""
+      },
+      "cost": 3300,
+      "active": true,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [
+        "active_item",
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Se vuelve invulnerable.",
+      "ext": {}
+    },
+    {
+      "id": "baile_de_la_muerte",
+      "name": "Baile de la muerte",
+      "media": {
+        "asset_slug": "baile_de_la_muerte",
+        "icon_url": ""
+      },
+      "cost": 3300,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Retrasa el daño recibido.",
+      "ext": {}
+    }
+  ],
+  "mid_tier_items": [
+    {
+      "id": "armadura_lunar_alada",
+      "name": "Armadura lunar alada",
+      "media": {
+        "asset_slug": "armadura_lunar_alada",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Vida y velocidad de movimiento.",
+      "ext": {}
+    },
+    {
+      "id": "chaleco_de_cadenas",
+      "name": "Chaleco de cadenas",
+      "media": {
+        "asset_slug": "chaleco_de_cadenas",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+40 Armadura.",
+      "ext": {}
+    },
+    {
+      "id": "capa_negatron",
+      "name": "Capa negatrón",
+      "media": {
+        "asset_slug": "capa_negatron",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+40 Resistencia mágica.",
+      "ext": {}
+    },
+    {
+      "id": "gema_avivadora",
+      "name": "Gema avivadora",
+      "media": {
+        "asset_slug": "gema_avivadora",
+        "icon_url": ""
+      },
+      "cost": 1000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "ability_haste"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+175 Vida y +10 Velocidad de habilidades.",
+      "ext": {}
+    },
+    {
+      "id": "cinturon_de_gigante",
+      "name": "Cinturón de gigante",
+      "media": {
+        "asset_slug": "cinturon_de_gigante",
+        "icon_url": ""
+      },
+      "cost": 1000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+300 Vida.",
+      "ext": {}
+    },
+    {
+      "id": "chaleco_de_zarzas",
+      "name": "Chaleco de zarzas",
+      "media": {
+        "asset_slug": "chaleco_de_zarzas",
+        "icon_url": ""
+      },
+      "cost": 1000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor"
+      ],
+      "tags": [
+        "anti_ad",
+        "anti_heal"
+      ],
+      "counters": [
+        "heavy_ad",
+        "heavy_heal"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Refleja daño y reduce la curación enemiga al ser atacado.",
+      "ext": {}
+    },
+    {
+      "id": "sudario_glacial",
+      "name": "Sudario glacial",
+      "media": {
+        "asset_slug": "sudario_glacial",
+        "icon_url": ""
+      },
+      "cost": 1000,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "haste",
+        "mana"
+      ],
+      "tags": [
+        "ability_haste",
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+20 Armadura, +150 Maná y +10 Velocidad de habilidades.",
+      "ext": {}
+    },
+    {
+      "id": "malla_del_guardian",
+      "name": "Malla del guardián",
+      "media": {
+        "asset_slug": "malla_del_guardian",
+        "icon_url": ""
+      },
+      "cost": 1050,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "as"
+      ],
+      "tags": [
+        "anti_ad",
+        "on_hit_or_as"
+      ],
+      "counters": [
+        "heavy_ad"
+      ],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Reduce la velocidad de ataque de los enemigos que te golpean.",
+      "ext": {}
+    },
+    {
+      "id": "habito_del_espectro",
+      "name": "Hábito del espectro",
+      "media": {
+        "asset_slug": "habito_del_espectro",
+        "icon_url": ""
+      },
+      "cost": 1100,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Resistencia mágica y regeneración de vida al recibir daño.",
+      "ext": {}
+    },
+    {
+      "id": "rescoldo_de_bami",
+      "name": "Rescoldo de Bami",
+      "media": {
+        "asset_slug": "rescoldo_de_bami",
+        "icon_url": ""
+      },
+      "cost": 1200,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Quema a los enemigos cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "puno_de_jaurim",
+      "name": "Puño de Jaurim",
+      "media": {
+        "asset_slug": "puno_de_jaurim",
+        "icon_url": ""
+      },
+      "cost": 1200,
+      "active": false,
+      "damage_type": "tank",
+      "stats": {},
+      "scales_with": [
+        "armor",
+        "hp"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+200 Vida y +15 Daño de ataque.",
+      "ext": {}
+    }
+  ]
+}

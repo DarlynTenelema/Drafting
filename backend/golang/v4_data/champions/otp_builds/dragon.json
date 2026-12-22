@@ -1,0 +1,1269 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "lane": "Dragon",
+  "total_champions": 23,
+  "champions": {
+    "Ashe": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Caitlyn": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Recaudadora",
+            "Filo infinito",
+            "Cañón de fuego rápido"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Recaudadora",
+            "Filo infinito",
+            "Cañón de fuego rápido"
+          ]
+        }
+      ]
+    },
+    "Corki": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
+          "core_items": [
+            "Manamune",
+            "Fuerza de trinidad",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Draven": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Sanguinaria",
+            "Recaudadora",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Ezreal": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
+          "core_items": [
+            "Manamune",
+            "Fuerza de trinidad",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Jhin": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Navaja de asalto",
+            "Cañón de fuego rápido",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Jinx": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Huracán de Runaan",
+            "Filo infinito",
+            "Cañón de fuego rápido"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Huracán de Runaan",
+            "Filo infinito",
+            "Cañón de fuego rápido"
+          ]
+        }
+      ]
+    },
+    "Kai'Sa": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Verdugo de krakens",
+            "Hoja de furia de Guinsoo",
+            "Diente de Nashor"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Verdugo de krakens",
+            "Hoja de furia de Guinsoo",
+            "Diente de Nashor"
+          ]
+        }
+      ]
+    },
+    "Kalista": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Sanguinaria"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Sanguinaria"
+          ]
+        }
+      ]
+    },
+    "Kog'Maw": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Hoja de furia de Guinsoo"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Hoja de furia de Guinsoo"
+          ]
+        }
+      ]
+    },
+    "Lucian": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Segador de esencia",
+            "Filoveloz de Navori",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Miss Fortune": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Recaudadora",
+            "Filo infinito",
+            "Sanguinaria"
+          ]
+        }
+      ]
+    },
+    "Samira": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Crítico Explosivo",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Brutal, Último esfuerzo, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Recaudadora",
+            "Sanguinaria",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Supervivencia",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Conquistador | Precisión: Brutal, Último esfuerzo, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Recaudadora",
+            "Arcoescudo inmortal",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Senna": {
+      "branches": [
+        "marksman",
+        "support_utility"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Navaja de asalto",
+            "Cañón de fuego rápido",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Sivir": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Segador de esencia",
+            "Filoveloz de Navori",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Segador de esencia",
+            "Filoveloz de Navori",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Smolder": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Revestimiento de huesos",
+          "core_items": [
+            "Segador de esencia",
+            "Manamune",
+            "Fuerza de trinidad"
+          ]
+        }
+      ]
+    },
+    "Tristana": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Dragón Crítico Burst (Estándar)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Fortalecimiento | Precisión: Brutal, Golpe de gracia, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Sanguinaria",
+            "Filo infinito",
+            "Cañón de fuego rápido"
+          ]
+        },
+        {
+          "label": "Dragón DPS Anti-Tanques",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Flechas de los Yun Tal",
+            "Filo infinito",
+            "Recuerdos de lord Dominik"
+          ]
+        }
+      ]
+    },
+    "Twitch": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Varus": {
+      "branches": [
+        "marksman",
+        "mage_ap"
+      ],
+      "scales_with": [
+        "ad",
+        "ap",
+        "as",
+        "crit",
+        "haste",
+        "mana"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "On-Hit (Velocidad de Ataque)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Huracán de Runaan",
+            "Hoja de furia de Guinsoo"
+          ]
+        },
+        {
+          "label": "Poke / Letalidad",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Primer golpe | Inspiración: Banda de maná, Trascendencia, Piroláser | Precisión: Golpe de gracia",
+          "core_items": [
+            "Manamune",
+            "Filo fantasmal de Youmuu",
+            "Rencor de Serylda"
+          ]
+        }
+      ]
+    },
+    "Vayne": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Hoja de furia de Guinsoo",
+            "Final del ingenio"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Hoja del rey arruinado",
+            "Hoja de furia de Guinsoo",
+            "Final del ingenio"
+          ]
+        }
+      ]
+    },
+    "Xayah": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Filoveloz de Navori",
+            "Filo infinito",
+            "Sanguinaria"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Filoveloz de Navori",
+            "Filo infinito",
+            "Sanguinaria"
+          ]
+        }
+      ]
+    },
+    "Yunara": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Dragón Crítico / Velocidad (Estándar)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Flechas de los Yun Tal",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Dragón Sostenimiento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Flechas de los Yun Tal",
+            "Sanguinaria",
+            "Filo infinito"
+          ]
+        }
+      ]
+    },
+    "Zeri": {
+      "branches": [
+        "marksman"
+      ],
+      "scales_with": [
+        "ad",
+        "as",
+        "crit"
+      ],
+      "spells": {
+        "primary": [
+          "Destello",
+          "Barrera"
+        ],
+        "situational": {
+          "vs_cc": [
+            "Destello",
+            "Purificar"
+          ],
+          "vs_assassin": [
+            "Destello",
+            "Extenuación"
+          ],
+          "duo_sustain": [
+            "Destello",
+            "Curar"
+          ]
+        }
+      },
+      "builds": [
+        {
+          "label": "Estándar",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Compás letal | Precisión: Brutal, Derribado, Leyenda: Presteza | Valor: Orbe anulador",
+          "core_items": [
+            "Sanguinaria",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        },
+        {
+          "label": "Sustento (Pies veloces)",
+          "spells": [
+            "Destello",
+            "Barrera"
+          ],
+          "runes": "Pies veloces | Precisión: Brutal, Golpe de gracia, Leyenda: Linaje | Valor: Orbe anulador",
+          "core_items": [
+            "Sanguinaria",
+            "Huracán de Runaan",
+            "Filo infinito"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -42,7 +42,7 @@ object LocalModelManager {
             filename = "drafting_wr_local_v4_es_q4_0.gguf",
             displayName = "Drafting Local V4 ES (Q4_0)",
             url = "$HF_BASE_V4/drafting_wr_local_v4_es_q4_0.gguf",
-            sha256 = "011bc1effa0b3aab5f9db61ccf245518b938557a434297ff07175d7cd17077d9",
+            sha256 = "169289acbe0446c4482126bca3aa2f909368ceb252969678ff8ede573837b3fe",
             ready = true
         ),
         "en" to LanguageModelSpec(
@@ -50,7 +50,7 @@ object LocalModelManager {
             filename = "drafting_wr_local_v4_en_q4_0.gguf",
             displayName = "Drafting Local V4 EN (Q4_0)",
             url = "$HF_BASE_V4/drafting_wr_local_v4_en_q4_0.gguf",
-            sha256 = "606fd26efbd5db82d563b18f6abd96ea23f631a328c6554bbcdb9a089be588de",
+            sha256 = "fef643e1ecc0db772ffca83ea612064f03513902264532b04752653d37b3fe39",
             ready = true
         ),
         "pt" to LanguageModelSpec(

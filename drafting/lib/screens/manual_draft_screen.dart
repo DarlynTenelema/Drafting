@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/services/language_service.dart';
+import '../core/services/native_service.dart';
 import '../core/services/wr_icon_service.dart';
 import '../core/services/wr_math_engine_service.dart';
-import '../shared/utils/app_snackbar.dart';
 import '../shared/widgets/champion_avatar.dart';
 import '../shared/widgets/champion_picker_sheet.dart';
 import '../shared/widgets/hextech_ui.dart';
@@ -31,10 +32,48 @@ class ManualDraftScreen extends StatefulWidget {
 class _ManualDraftScreenState extends State<ManualDraftScreen> {
   bool _loading = true;
   late String _selectedRole;
-  final List<String> _enemies = [];
-  final List<String> _allies = [];
+  final Map<String, String> _enemiesByLane = {};
+  final Map<String, String> _alliesByLane = {};
   String _selectedCandidate = '';
   DraftLabEvaluation? _evaluation;
+  Map<String, dynamic>? _v4Analysis;
+  bool _v4AiLoading = false;
+  int _v4RequestSeq = 0;
+
+  static const List<String> _orderedLanes = WrMathEngineService.orderedLanes;
+
+  static String _slotLaneLabel(String lane) {
+    switch (lane) {
+      case 'Baron':
+        return 'Top';
+      case 'Jungle':
+        return 'Jg';
+      case 'Mid':
+        return 'Mid';
+      case 'Dragon':
+        return 'Adc';
+      case 'Support':
+        return 'Supp';
+      default:
+        return lane;
+    }
+  }
+
+  List<String> get _enemiesList => [
+        for (final lane in _orderedLanes)
+          if ((_enemiesByLane[lane] ?? '').isNotEmpty) _enemiesByLane[lane]!,
+      ];
+
+  List<String> get _alliesList => [
+        for (final lane in _orderedLanes)
+          if (lane != _selectedRole && (_alliesByLane[lane] ?? '').isNotEmpty)
+            _alliesByLane[lane]!,
+      ];
+
+  String? get _enemyLaneRival {
+    final r = (_enemiesByLane[_selectedRole] ?? '').trim();
+    return r.isEmpty ? null : r;
+  }
 
   @override
   void initState() {
@@ -73,16 +112,59 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
   void _recompute() {
     if (_loading) return;
     if (_selectedCandidate.trim().isEmpty) {
-      setState(() => _evaluation = null);
+      setState(() {
+        _evaluation = null;
+        _v4Analysis = null;
+        _v4AiLoading = false;
+      });
       return;
     }
     final eval = WrMathEngineService.instance.evaluateChampionInLab(
       role: _selectedRole,
-      allies: _allies,
-      enemies: _enemies,
+      allies: _alliesList,
+      enemies: _enemiesList,
       candidateChampion: _selectedCandidate,
+      laneRival: _enemyLaneRival,
+      alliesByLane: Map<String, String>.from(_alliesByLane),
     );
-    setState(() => _evaluation = eval);
+    setState(() {
+      _evaluation = eval;
+      _v4AiLoading = false;
+    });
+    _fetchV4Analysis(includeAi: false);
+  }
+
+  Future<void> _fetchV4Analysis({required bool includeAi}) async {
+    if (_selectedCandidate.trim().isEmpty) return;
+    final reqId = ++_v4RequestSeq;
+    if (includeAi && mounted) {
+      setState(() => _v4AiLoading = true);
+    }
+    final res = await NativeService.analyzeWithV4(
+      mode: 'LABORATORIO',
+      champion: _selectedCandidate,
+      role: _selectedRole,
+      allies: _alliesList,
+      enemies: _enemiesList,
+      laneRival: _enemyLaneRival,
+      includeAiExplanation: includeAi,
+      language: LanguageService.instance.currentLanguage,
+    );
+    if (!mounted || reqId != _v4RequestSeq) return;
+    setState(() {
+      if (res != null) {
+        _v4Analysis = res;
+      }
+      _v4AiLoading = false;
+    });
+  }
+
+  void _removeDuplicateEverywhere(String champ) {
+    _enemiesByLane.removeWhere((_, v) => v == champ);
+    _alliesByLane.removeWhere((_, v) => v == champ);
+    if (_selectedCandidate == champ) {
+      _selectedCandidate = '';
+    }
   }
 
   void _pickChampionFor({
@@ -110,33 +192,37 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
     );
   }
 
-  void _addEnemy() {
-    if (_enemies.length >= 5) {
-      AppSnackBar.showError(context, 'Ya agregaste los 5 campeones enemigos.');
-      return;
-    }
+  void _pickEnemyForLane(String lane) {
+    final laneLabel = _slotLaneLabel(lane);
     _pickChampionFor(
-      title: 'Agregar Enemigo (${_enemies.length + 1}/5)',
-      accent: AppTheme.hextechCrimson,
+      title: 'Enemigo en $laneLabel',
+      accent: lane == _selectedRole ? AppTheme.hextechGold : AppTheme.hextechCrimson,
+      current: _enemiesByLane[lane] ?? '',
       onPicked: (champ) {
-        if (_enemies.contains(champ) || _allies.contains(champ) || _selectedCandidate == champ) return;
-        setState(() => _enemies.add(champ));
+        setState(() {
+          _removeDuplicateEverywhere(champ);
+          _enemiesByLane[lane] = champ;
+        });
         _recompute();
       },
     );
   }
 
-  void _addAlly() {
-    if (_allies.length >= 4) {
-      AppSnackBar.showError(context, 'Máximo 4 aliados (el 5.º eres tú).');
+  void _pickAllyForLane(String lane) {
+    if (lane == _selectedRole) {
+      _pickCandidate();
       return;
     }
+    final laneLabel = _slotLaneLabel(lane);
     _pickChampionFor(
-      title: 'Agregar Aliado (${_allies.length + 1}/4)',
+      title: 'Aliado en $laneLabel',
       accent: AppTheme.hextechCyan,
+      current: _alliesByLane[lane] ?? '',
       onPicked: (champ) {
-        if (_allies.contains(champ) || _enemies.contains(champ) || _selectedCandidate == champ) return;
-        setState(() => _allies.add(champ));
+        setState(() {
+          _removeDuplicateEverywhere(champ);
+          _alliesByLane[lane] = champ;
+        });
         _recompute();
       },
     );
@@ -144,13 +230,12 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
 
   void _pickCandidate() {
     _pickChampionFor(
-      title: 'Campeón a evaluar (${WrMathEngineService.laneShortName(_selectedRole)})',
+      title: 'Tu campeón (${_slotLaneLabel(_selectedRole)})',
       accent: AppTheme.hextechGold,
       current: _selectedCandidate,
       onPicked: (champ) {
         setState(() {
-          _allies.remove(champ);
-          _enemies.remove(champ);
+          _removeDuplicateEverywhere(champ);
           _selectedCandidate = champ;
         });
         _recompute();
@@ -160,11 +245,14 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
 
   void _clearLab() {
     HapticFeedback.lightImpact();
+    _v4RequestSeq++;
     setState(() {
-      _enemies.clear();
-      _allies.clear();
+      _enemiesByLane.clear();
+      _alliesByLane.clear();
       _selectedCandidate = '';
       _evaluation = null;
+      _v4Analysis = null;
+      _v4AiLoading = false;
     });
   }
 
@@ -232,7 +320,7 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                           ],
                         ),
                       ),
-                      if (_enemies.isNotEmpty || _allies.isNotEmpty || _selectedCandidate.isNotEmpty)
+                      if (_enemiesByLane.isNotEmpty || _alliesByLane.isNotEmpty || _selectedCandidate.isNotEmpty)
                         IconButton(
                           tooltip: 'Limpiar laboratorio',
                           onPressed: _clearLab,
@@ -259,7 +347,10 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                           child: InkWell(
                             onTap: () {
                               HapticFeedback.selectionClick();
-                              setState(() => _selectedRole = lane);
+                              setState(() {
+                                _selectedRole = lane;
+                                _alliesByLane.remove(lane);
+                              });
                               widget.onRoleChanged?.call(lane);
                               _recompute();
                             },
@@ -295,50 +386,71 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
 
                   const SizedBox(height: 16),
 
-                  // 2. 5 Campeones Enemigos
+                  // 2. 5 Campeones Enemigos ordenados por línea (Top · Jg · Mid · Adc · Supp)
                   _LabSectionTitle(
                     step: '2',
-                    title: 'Equipo Enemigo (${_enemies.length}/5)',
+                    title: 'Equipo Enemigo (${_enemiesList.length}/5)',
                     accent: AppTheme.hextechCrimson,
                   ),
                   const SizedBox(height: 8),
-                  _ChampionSlotsRow(
-                    maxSlots: 5,
-                    champions: _enemies,
+                  _LaneOrderedSlotsRow(
+                    lanes: _orderedLanes,
+                    laneLabel: _slotLaneLabel,
+                    championsByLane: _enemiesByLane,
+                    highlightLane: _selectedRole,
+                    isAllyRow: false,
                     accent: AppTheme.hextechCrimson,
-                    onAdd: _addEnemy,
-                    onRemove: (c) {
-                      setState(() => _enemies.remove(c));
-                      _recompute();
+                    onTapSlot: (lane) {
+                      if ((_enemiesByLane[lane] ?? '').isNotEmpty) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _enemiesByLane.remove(lane));
+                        _recompute();
+                      } else {
+                        _pickEnemyForLane(lane);
+                      }
                     },
                   ),
 
                   const SizedBox(height: 16),
 
-                  // 3. 4 Campeones Aliados
+                  // 3. Tu Equipo ordenado por línea (tu posición elegida brilla en dorado)
                   _LabSectionTitle(
                     step: '3',
-                    title: 'Tus 4 Aliados (${_allies.length}/4)',
+                    title: 'Tu Equipo (${_alliesList.length + (_selectedCandidate.isNotEmpty ? 1 : 0)}/5)',
                     accent: AppTheme.hextechCyan,
                   ),
                   const SizedBox(height: 8),
-                  _ChampionSlotsRow(
-                    maxSlots: 4,
-                    champions: _allies,
+                  _LaneOrderedSlotsRow(
+                    lanes: _orderedLanes,
+                    laneLabel: _slotLaneLabel,
+                    championsByLane: {
+                      ..._alliesByLane,
+                      if (_selectedCandidate.isNotEmpty) _selectedRole: _selectedCandidate,
+                    },
+                    highlightLane: _selectedRole,
+                    isAllyRow: true,
                     accent: AppTheme.hextechCyan,
-                    onAdd: _addAlly,
-                    onRemove: (c) {
-                      setState(() => _allies.remove(c));
-                      _recompute();
+                    onTapSlot: (lane) {
+                      if (lane == _selectedRole) {
+                        _pickCandidate();
+                      } else if ((_alliesByLane[lane] ?? '').isNotEmpty) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _alliesByLane.remove(lane));
+                        _recompute();
+                      } else {
+                        _pickAllyForLane(lane);
+                      }
                     },
                   ),
 
                   const SizedBox(height: 16),
 
-                  // 4. Último campo: Campeón que deseas consultar
+                  // 4. Tu campeón a consultar (sincronizado con tu casilla dorada)
                   _LabSectionTitle(
                     step: '4',
-                    title: 'Tu campeón a consultar (${WrMathEngineService.laneShortName(_selectedRole)})',
+                    title: _enemyLaneRival != null
+                        ? 'Tu campeón (${_slotLaneLabel(_selectedRole)}) vs $_enemyLaneRival'
+                        : 'Tu campeón a consultar (${_slotLaneLabel(_selectedRole)})',
                     accent: AppTheme.hextechGold,
                   ),
                   const SizedBox(height: 8),
@@ -512,65 +624,8 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                             );
                           }),
                           const Divider(color: Colors.white12, height: 20),
-                          // Vista rápida con íconos de Runas y Objetos para ese campeón
-                          Text(
-                            'RUNAS Y OBJETOS SUGERIDOS',
-                            style: AppTypography.display(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.hextechGold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              ...WrIconService.parseRuneNames(eval.runes).map((r) {
-                                final p = WrIconService.instance.runeAssetPath(r);
-                                return Tooltip(
-                                  message: r,
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: AppTheme.hextechGold, width: 1.2),
-                                    ),
-                                    child: ClipOval(
-                                      child: WrIconService.buildIconWidget(
-                                        p,
-                                        fallback: const Icon(Icons.auto_awesome, size: 16, color: AppTheme.hextechGold),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }),
-                              const SizedBox(width: 4),
-                              ...eval.items.take(3).map((it) {
-                                final p = WrIconService.instance.itemAssetPath(it);
-                                return Tooltip(
-                                  message: it,
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(7),
-                                      border: Border.all(color: AppTheme.hextechCyan, width: 1.2),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: WrIconService.buildIconWidget(
-                                        p,
-                                        fallback: const Icon(Icons.shield_outlined, size: 16, color: AppTheme.hextechCyan),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }),
-                            ],
-                          ),
+                          // Build Adaptativa V4 (5 objetos + Botas Nv. 3 + Hechizos + Swaps + IA Local V4.1)
+                          _buildV4AdaptiveSection(eval),
                         ],
                       ),
                     ),
@@ -670,6 +725,288 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
       ),
     );
   }
+
+  Widget _buildV4AdaptiveSection(DraftLabEvaluation eval) {
+    final v4 = _v4Analysis;
+    final patch = (v4?['patch'] ?? '').toString();
+    final spells = (v4?['spells'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final boots = (v4?['bootsTier3'] ?? '').toString();
+    final runesText = (v4?['runes'] ?? eval.runes).toString();
+    final runeSwaps = (v4?['runeSwaps'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final rawItems = (v4?['items'] as List?) ?? const [];
+    final v4Items = rawItems
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final displayItems = v4Items.isNotEmpty
+        ? v4Items
+        : eval.items
+            .take(5)
+            .map((name) => <String, dynamic>{
+                  'name': name,
+                  'roleInBuild': 'core',
+                  'reason': '',
+                  'isNewDiscovery': false,
+                })
+            .toList();
+    final aiText = (v4?['aiExplanation'] ?? '').toString().trim();
+    final engineMode = (v4?['engineMode'] ?? '').toString();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'BUILD ADAPTATIVA V4',
+              style: AppTypography.display(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.hextechGold,
+              ),
+            ),
+            if (patch.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.hextechCyan.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppTheme.hextechCyan.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  'Parche $patch',
+                  style: AppTypography.body(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.hextechCyan,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Runas adaptadas (íconos)
+        Wrap(
+          spacing: 6,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: WrIconService.parseRuneNames(runesText).map((r) {
+            final p = WrIconService.instance.runeAssetPath(r);
+            return Tooltip(
+              message: r,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppTheme.hextechGold, width: 1.2),
+                ),
+                child: ClipOval(
+                  child: WrIconService.buildIconWidget(
+                    p,
+                    fallback: const Icon(Icons.auto_awesome, size: 16, color: AppTheme.hextechGold),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        if (runeSwaps.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: runeSwaps.map((sw) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.hextechGold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  'Swap: $sw',
+                  style: AppTypography.body(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.hextechGold,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+        const SizedBox(height: 10),
+        // 5 Objetos adaptados + Bota Nv. 3 + Hechizos
+        Wrap(
+          spacing: 6,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: displayItems.map((it) {
+            final name = (it['name'] ?? '').toString();
+            final isNew = it['isNewDiscovery'] == true;
+            final isSit = (it['roleInBuild'] ?? '') == 'situational';
+            final p = WrIconService.instance.itemAssetPath(name);
+            return Tooltip(
+              message: isNew ? '$name (Nuevo en parche)' : name,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isNew
+                            ? AppTheme.hextechEmerald
+                            : (isSit ? AppTheme.hextechGold : AppTheme.hextechCyan),
+                        width: isNew ? 1.8 : 1.2,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: WrIconService.buildIconWidget(
+                        p,
+                        fallback: const Icon(Icons.shield_outlined, size: 17, color: AppTheme.hextechCyan),
+                      ),
+                    ),
+                  ),
+                  if (isNew)
+                    Positioned(
+                      right: -4,
+                      top: -5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: AppTheme.hextechEmerald,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'NEW',
+                          style: AppTypography.display(
+                            fontSize: 7,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+        if (boots.isNotEmpty || spells.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (boots.isNotEmpty) 'Bota Nv.3: $boots',
+              if (spells.isNotEmpty) 'Hechizos: ${spells.join(' · ')}',
+            ].join('   |   '),
+            style: AppTypography.body(fontSize: 11.5, color: Colors.white70),
+          ),
+        ],
+        // Motivos de los objetos situacionales/nuevos
+        ...displayItems
+            .where((it) =>
+                (it['roleInBuild'] == 'situational' || it['isNewDiscovery'] == true) &&
+                (it['reason'] ?? '').toString().trim().isNotEmpty)
+            .take(2)
+            .map((it) => Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '• ${it['name']}: ${it['reason']}',
+                    style: AppTypography.body(
+                      fontSize: 11.5,
+                      color: it['isNewDiscovery'] == true
+                          ? AppTheme.hextechEmerald
+                          : Colors.white.withValues(alpha: 0.85),
+                    ),
+                  ),
+                )),
+        const SizedBox(height: 12),
+        // Explicación táctica con IA Local V4.1 (modo LABORATORIO)
+        if (aiText.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: AppTheme.hextechCyan.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.hextechCyan.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.psychology_rounded, size: 15, color: AppTheme.hextechCyan),
+                    const SizedBox(width: 6),
+                    Text(
+                      engineMode == 'v4_symbolic_plus_slm'
+                          ? 'ANÁLISIS IA LOCAL V4.1'
+                          : 'RESUMEN TÁCTICO V4',
+                      style: AppTypography.display(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.hextechCyan,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  aiText,
+                  style: AppTypography.body(
+                    fontSize: 12.2,
+                    color: Colors.white.withValues(alpha: 0.92),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _v4AiLoading
+                  ? null
+                  : () {
+                      HapticFeedback.selectionClick();
+                      _fetchV4Analysis(includeAi: true);
+                    },
+              icon: _v4AiLoading
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.hextechCyan,
+                      ),
+                    )
+                  : const Icon(Icons.psychology_rounded, size: 16, color: AppTheme.hextechCyan),
+              label: Text(
+                _v4AiLoading ? 'Razonando con IA Local V4...' : 'Explicar Draft con IA Local V4',
+                style: AppTypography.display(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.hextechCyan,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: AppTheme.hextechCyan.withValues(alpha: 0.55)),
+                backgroundColor: AppTheme.hextechCyan.withValues(alpha: 0.08),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _LabSectionTitle extends StatelessWidget {
@@ -719,69 +1056,121 @@ class _LabSectionTitle extends StatelessWidget {
   }
 }
 
-class _ChampionSlotsRow extends StatelessWidget {
-  final int maxSlots;
-  final List<String> champions;
+class _LaneOrderedSlotsRow extends StatelessWidget {
+  final List<String> lanes;
+  final String Function(String lane) laneLabel;
+  final Map<String, String> championsByLane;
+  final String highlightLane;
+  final bool isAllyRow;
   final Color accent;
-  final VoidCallback onAdd;
-  final ValueChanged<String> onRemove;
+  final ValueChanged<String> onTapSlot;
 
-  const _ChampionSlotsRow({
-    required this.maxSlots,
-    required this.champions,
+  const _LaneOrderedSlotsRow({
+    required this.lanes,
+    required this.laneLabel,
+    required this.championsByLane,
+    required this.highlightLane,
+    required this.isAllyRow,
     required this.accent,
-    required this.onAdd,
-    required this.onRemove,
+    required this.onTapSlot,
   });
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: List.generate(maxSlots, (idx) {
-        final hasChamp = idx < champions.length;
-        final name = hasChamp ? champions[idx] : null;
+      children: lanes.map((lane) {
+        final name = championsByLane[lane] ?? '';
+        final hasChamp = name.isNotEmpty;
+        final isUserLane = lane == highlightLane;
+        final isGoldSlot = isAllyRow && isUserLane;
+        final slotAccent = isGoldSlot ? AppTheme.hextechGold : accent;
+        final borderColor = isGoldSlot
+            ? AppTheme.hextechGold.withValues(alpha: hasChamp ? 0.95 : 0.72)
+            : (isUserLane && !isAllyRow
+                ? AppTheme.hextechCrimson.withValues(alpha: hasChamp ? 0.95 : 0.65)
+                : (hasChamp
+                    ? slotAccent.withValues(alpha: 0.7)
+                    : Colors.white.withValues(alpha: 0.12)));
+
         return Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: InkWell(
-              onTap: hasChamp ? () => onRemove(name!) : onAdd,
+              onTap: () => onTapSlot(lane),
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                height: 66,
+                height: 78,
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                 decoration: BoxDecoration(
-                  color: hasChamp ? accent.withValues(alpha: 0.12) : AppTheme.cardDark,
+                  color: isGoldSlot
+                      ? AppTheme.hextechGold.withValues(alpha: hasChamp ? 0.18 : 0.11)
+                      : (hasChamp ? slotAccent.withValues(alpha: 0.12) : AppTheme.cardDark),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: hasChamp
-                        ? accent.withValues(alpha: 0.7)
-                        : Colors.white.withValues(alpha: 0.1),
+                    color: borderColor,
+                    width: isGoldSlot ? 1.5 : 1.0,
                   ),
                 ),
-                child: hasChamp
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          ChampionAvatar(
-                            championName: name!,
-                            size: 36,
-                            borderColor: accent,
-                            borderWidth: 1.5,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.body(fontSize: 9.5, color: Colors.white),
-                          ),
-                        ],
-                      )
-                    : Icon(Icons.add_rounded, color: accent.withValues(alpha: 0.6), size: 22),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isGoldSlot
+                          ? '★ ${laneLabel(lane)}'
+                          : (isUserLane && !isAllyRow ? 'vs ${laneLabel(lane)}' : laneLabel(lane)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.display(
+                        fontSize: 9.2,
+                        fontWeight: FontWeight.w800,
+                        color: isGoldSlot
+                            ? AppTheme.hextechGold
+                            : (isUserLane && !isAllyRow
+                                ? AppTheme.hextechCrimson
+                                : Colors.white60),
+                      ),
+                    ),
+                    if (hasChamp) ...[
+                      ChampionAvatar(
+                        championName: name,
+                        size: 34,
+                        borderColor: slotAccent,
+                        borderWidth: isGoldSlot ? 1.8 : 1.4,
+                      ),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.body(
+                          fontSize: 9.2,
+                          fontWeight: isGoldSlot ? FontWeight.w700 : FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ] else ...[
+                      Icon(
+                        Icons.add_rounded,
+                        color: slotAccent.withValues(alpha: isGoldSlot ? 0.9 : 0.6),
+                        size: 22,
+                      ),
+                      Text(
+                        isGoldSlot ? 'Tú' : 'Vacío',
+                        maxLines: 1,
+                        style: AppTypography.body(
+                          fontSize: 8.8,
+                          color: isGoldSlot
+                              ? AppTheme.hextechGold.withValues(alpha: 0.85)
+                              : Colors.white38,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
         );
-      }),
+      }).toList(),
     );
   }
 }

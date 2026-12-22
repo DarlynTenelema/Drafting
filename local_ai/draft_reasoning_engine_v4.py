@@ -554,11 +554,27 @@ class DraftReasoningEngineV4:
                 "tags": meta.get("tags", []) if meta else [],
             })
 
-        # 1. Colocar los 3 core (respetando reglas anti-error)
+        # Catálogo global vivo para descartar automáticamente ítems eliminados por Riot
+        active_catalog_norms: Set[str] = set()
+        for b_id in self.taxonomy.get("item_branches", {}):
+            if b_id == "boots_tier3":
+                continue
+            b_items = (
+                override_branch_items[b_id]
+                if override_branch_items and b_id in override_branch_items
+                else self.get_item_branch(b_id)
+            )
+            for it in b_items:
+                active_catalog_norms.add(norm(it["name"]))
+
+        # 1. Colocar los 3 core (respetando reglas anti-error y catálogo vivo)
         for core_name in base_core:
             if len(selected) >= 3:
                 break
-            meta = candidate_pool.get(norm(core_name))
+            c_norm = norm(core_name)
+            if active_catalog_norms and c_norm not in active_catalog_norms:
+                continue
+            meta = candidate_pool.get(c_norm)
             if can_add(core_name, meta):
                 add_item(core_name, "core", f"Objeto núcleo de {champ_name} en {role}.")
 
@@ -707,6 +723,7 @@ class DraftReasoningEngineV4:
             "patch": self.manifest["patch"],
             "champion": champ_name,
             "role": norm_role,
+            "lane_rival": resolved_rival or (clean_enemies[0] if clean_enemies else ""),
             "allies": clean_allies,
             "enemies": clean_enemies,
             "threats": sorted(flags),

@@ -176,14 +176,25 @@ object V4ReasoningEngine {
         // 3. Botas Nivel 3
         val bootsTier3 = selectBootsTier3(context, branches.toSet(), isManaless, flags, neverVsApNorm, neverVsAdNorm)
 
-        // 4. Runas con swaps situacionales
+        // 4. Runas 100% data-driven desde catalog/runes/ (catálogo vivo, reemplazo si se elimina, descubrimiento de runas nuevas)
         val otpLaneDoc = V4KnowledgeStore.readJson(context, "champions/otp_builds/${normRole.lowercase()}.json")
         val champOtp = otpLaneDoc?.optJSONObject("champions")?.optJSONObject(champName)
         val firstOtpBuild = champOtp?.optJSONArray("builds")?.optJSONObject(0)
         val baseRunes = firstOtpBuild?.optString("runes", "")?.takeIf { it.isNotBlank() }
             ?: champData.optString("default_runes", "").takeIf { it.isNotBlank() }
             ?: "Conquistador | Precisión: Triunfo, Último esfuerzo, Leyenda: Presteza | Valor: Revestimiento de huesos"
-        val (adaptedRunes, runeSwaps) = adaptRunes(baseRunes, branches.toSet(), flags)
+        val runeResult = adaptRunes(
+            context = context,
+            baseRunes = baseRunes,
+            champData = champData,
+            branches = branches.toSet(),
+            champScales = champScales,
+            isManaless = isManaless,
+            flags = flags
+        )
+        val adaptedRunes = runeResult.runes
+        val runeSwaps = runeResult.swaps
+        val runeAdaptationNotes = runeResult.adaptationNotes
 
         // 5. Build de 5 ítems leyendo triggers data-driven de core/taxonomy.json
         val triggerWeights = HashMap<String, TriggerSpec>()
@@ -221,6 +232,25 @@ object V4ReasoningEngine {
             }
         }
 
+        // Catálogo global vivo (si Riot elimina un objeto de catalog/items/*.json, se descarta de todos los campeones)
+        val activeCatalogNorms = HashSet<String>()
+        if (itemBranchesMap != null) {
+            val allBKeys = itemBranchesMap.keys()
+            while (allBKeys.hasNext()) {
+                val bId = allBKeys.next()
+                if (bId == "boots_tier3") continue
+                val rel = itemBranchesMap.optString(bId, "")
+                if (rel.isBlank()) continue
+                val doc = V4KnowledgeStore.readJson(context, rel) ?: continue
+                val arr = doc.optJSONArray("upgraded_items") ?: continue
+                for (i in 0 until arr.length()) {
+                    val itObj = arr.optJSONObject(i) ?: continue
+                    val n = norm(itObj.optString("name", ""))
+                    if (n.isNotEmpty()) activeCatalogNorms.add(n)
+                }
+            }
+        }
+
         val baseCore = jsonArrayStrings(firstOtpBuild?.optJSONArray("core_items"))
             .ifEmpty { jsonArrayStrings(champData.optJSONArray("default_items")) }
 
@@ -229,6 +259,7 @@ object V4ReasoningEngine {
             role = normRole,
             baseCore = baseCore,
             candidatePool = candidatePool,
+            activeCatalogNorms = activeCatalogNorms,
             champScales = champScales,
             isManaless = isManaless,
             flags = flags,
@@ -257,6 +288,7 @@ object V4ReasoningEngine {
             put("patch", patch)
             put("champion", champName)
             put("role", normRole)
+            put("lane_rival", resolvedRival ?: cleanEnemies.firstOrNull().orEmpty())
             put("allies", JSONArray(cleanAllies))
             put("enemies", JSONArray(cleanEnemies))
             put("threats", JSONArray(flags.sorted()))
@@ -266,6 +298,9 @@ object V4ReasoningEngine {
             put("rune_swaps", JSONArray(runeSwaps))
             put("items", JSONArray(builtItems.map { it.name }))
             val adaptations = JSONArray()
+            for (note in runeAdaptationNotes) {
+                adaptations.put(note)
+            }
             for (it in builtItems) {
                 if (it.roleInBuild == "situational" || it.isNewDiscovery) {
                     adaptations.put("${it.name}: ${it.reason}")
@@ -352,44 +387,378 @@ object V4ReasoningEngine {
         return bestName
     }
 
-    private fun adaptRunes(baseRunes: String, branches: Set<String>, flags: Set<String>): Pair<String, List<String>> {
-        val parts = baseRunes.split("|").map { it.trim() }
-        if (parts.size < 3) return baseRunes to emptyList()
-        var ks = parts[0]
-        var primary = parts[1]
-        var secondary = parts[2]
-        val swaps = ArrayList<String>()
+    private data class RuneAdaptationResult(
+        val runes: String,
+        val swaps: List<String>,
+        val adaptationNotes: List<String>
+    )
 
-        if ("heavy_tank" in flags) {
-            if ("Golpe de gracia" in primary && "Derribado" !in primary) {
-                primary = primary.replace("Golpe de gracia", "Derribado")
-                swaps.add("Golpe de gracia->Derribado")
-            }
-            if ("assassin_ad" in branches && ks == "Electrocutar") {
-                ks = "Conquistador"
-                swaps.add("Electrocutar->Conquistador")
+    private data class LiveMinorRune(
+        val tree: String,
+        val slot: String,
+        val name: String,
+        val obj: JSONObject
+    )
+
+    private fun isNewEntry(obj: JSONObject?): Boolean {
+        if (obj == null) return false
+        if (obj.optBoolean("is_new", false)) return true
+        return obj.optJSONObject("patch_status")?.optBoolean("is_new", false) == true
+    }
+
+    private fun isRuneForbidden(
+        runeObj: JSONObject,
+        isManaless: Boolean,
+        rangeType: String,
+        champTags: Set<String>
+    ): Boolean {
+        val forbidden = jsonArrayStrings(runeObj.optJSONArray("forbidden_if")).map { it.lowercase() }.toSet()
+        if (forbidden.isEmpty()) return false
+        if (isManaless && ("manaless" in forbidden || "no_mana" in forbidden)) return true
+        if (rangeType == "melee" && "melee" in forbidden) return true
+        if (rangeType == "ranged" && "ranged" in forbidden) return true
+        if (forbidden.intersect(champTags).isNotEmpty()) return true
+        return false
+    }
+
+    private fun scoreRuneForChampion(
+        runeObj: JSONObject,
+        champData: JSONObject,
+        branches: Set<String>,
+        champScales: Set<String>,
+        isManaless: Boolean,
+        flags: Set<String>
+    ): Double {
+        val rangeType = champData.optString("range_type", "melee").lowercase()
+        val champTags = jsonArrayStrings(champData.optJSONArray("tags")).map { it.lowercase() }.toSet()
+        if (isRuneForbidden(runeObj, isManaless, rangeType, champTags)) return -999.0
+
+        val archetype = champData.optString("archetype", "").lowercase()
+        val vec = champData.optJSONArray("vec")
+        val rBranches = jsonArrayStrings(runeObj.optJSONArray("good_for_branches")).toSet()
+        val rTags = jsonArrayStrings(runeObj.optJSONArray("tags")).map { it.lowercase() }.toSet()
+        val rTriggers = jsonArrayStrings(runeObj.optJSONArray("triggers")).map { it.lowercase() }.toSet()
+        val rScales = jsonArrayStrings(runeObj.optJSONArray("scales_with")).map { it.lowercase() }.toSet()
+        val effectNorm = norm(runeObj.optString("effect", ""))
+
+        var score = 0.0
+        if (rBranches.isNotEmpty()) {
+            val branchMatches = branches.intersect(rBranches).size
+            score += if (branchMatches > 0) branchMatches * 3.2 else -1.5
+        }
+        score += champScales.intersect(rScales).size * 1.6
+        score += champTags.intersect(rTags).size * 2.0
+
+        // Afinidad por perfil vectorial y arquetipo (permite descubrir runas nuevas como Cazador: Definitivo)
+        val burstVal = vec?.optInt(BURST) ?: 0
+        val ccVal = vec?.optInt(CC) ?: 0
+        val mobVal = vec?.optInt(MOBILITY) ?: 0
+        val tankVal = vec?.optInt(TANK) ?: 0
+        val pokeVal = vec?.optInt(POKE_RANGE) ?: 0
+        val healVal = vec?.optInt(SUSTAIN_HEAL) ?: 0
+        val shieldVal = vec?.optInt(SHIELD_HEAVY) ?: 0
+
+        if (burstVal >= 3 && (rTags.any { it in setOf("burst", "execute", "snowball", "ult_haste", "ultimate_haste", "ability_haste") } ||
+                effectNorm.contains("definitiva") || effectNorm.contains("ultimate"))
+        ) {
+            score += 3.0
+        }
+        if ("haste" in champScales && (rTags.any { it in setOf("ult_haste", "ultimate_haste", "ability_haste", "haste", "cdr") } ||
+                effectNorm.contains("definitiva") || effectNorm.contains("enfriamiento"))
+        ) {
+            score += 2.6
+        }
+        if (archetype in setOf("assassin", "burst_mage", "skirmisher") &&
+            (rTags.any { it in setOf("ult_haste", "ultimate_haste", "burst", "snowball", "dash_synergy") } ||
+                effectNorm.contains("definitiva"))
+        ) {
+            score += 2.2
+        }
+        if (ccVal >= 2 && ("cc_synergy" in rTags || "has_cc" in rTriggers)) score += 2.5
+        if (mobVal >= 2 && ("dash_synergy" in rTags || "has_dash" in rTriggers)) score += 2.5
+        if (tankVal >= 2 && rTags.any { it in setOf("tank", "resistances", "hp_scaling", "sustain", "tenacity") }) score += 2.5
+        if (pokeVal >= 3 && rTags.any { it in setOf("poke", "short_trade", "lane_harass") }) score += 2.2
+        if ((healVal >= 2 || shieldVal >= 2) && rTags.any { it in setOf("heal_shield", "sustain", "enchanter") }) score += 2.4
+
+        // Triggers situacionales contra la composición enemiga
+        for (flag in flags) {
+            if (flag in rTriggers || flag in rTags) score += 3.5
+            when (flag) {
+                "heavy_tank" -> if ("anti_tank" in rTags || "tank_shred" in rTags || "extended_fight" in rTags) score += 3.2
+                "heavy_poke" -> if ("anti_poke" in rTags || "lane_sustain" in rTags || "sustain" in rTags) score += 3.0
+                "heavy_cc" -> if ("tenacity" in rTags || "anti_cc" in rTags) score += 3.5
+                "heavy_burst" -> if ("anti_burst" in rTags || "shield" in rTags || "survivability" in rTags) score += 2.8
             }
         }
-        if ("heavy_poke" in flags) {
-            if ("Revestimiento de huesos" in primary && "Fuerzas renovadas" !in primary) {
-                primary = primary.replace("Revestimiento de huesos", "Fuerzas renovadas")
-                swaps.add("Revestimiento de huesos->Fuerzas renovadas")
-            }
-            if ("Revestimiento de huesos" in secondary && "Fuerzas renovadas" !in secondary) {
-                secondary = secondary.replace("Revestimiento de huesos", "Fuerzas renovadas")
-                swaps.add("Revestimiento de huesos->Fuerzas renovadas")
+
+        if (isNewEntry(runeObj)) {
+            score += 2.5
+        }
+        return score
+    }
+
+    private fun adaptRunes(
+        context: Context,
+        baseRunes: String,
+        champData: JSONObject,
+        branches: Set<String>,
+        champScales: Set<String>,
+        isManaless: Boolean,
+        flags: Set<String>
+    ): RuneAdaptationResult {
+        val swaps = ArrayList<String>()
+        val notes = ArrayList<String>()
+
+        // 1. Cargar catálogos vivos de runas desde V4KnowledgeStore
+        val keystonesDoc = V4KnowledgeStore.readJson(context, "catalog/runes/keystones.json")
+        val minorDoc = V4KnowledgeStore.readJson(context, "catalog/runes/minor_trees.json")
+
+        val activeKeystones = LinkedHashMap<String, JSONObject>()
+        keystonesDoc?.optJSONArray("keystones")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val n = obj.optString("name", "").trim()
+                if (n.isNotEmpty()) activeKeystones[norm(n)] = obj
             }
         }
-        if ("heavy_cc" in flags && "Valor:" in secondary) {
-            for (t in listOf("Sobrecrecimiento", "Revitalizar", "Orbe anulador")) {
-                if (t in secondary && "Perseverancia" !in secondary) {
-                    secondary = secondary.replace(t, "Perseverancia")
-                    swaps.add("$t->Perseverancia")
-                    break
+
+        val activeMinorByNorm = LinkedHashMap<String, LiveMinorRune>()
+        val activeMinorByTree = LinkedHashMap<String, LinkedHashMap<String, MutableList<LiveMinorRune>>>()
+        val allNewMinorRunes = ArrayList<LiveMinorRune>()
+        minorDoc?.optJSONObject("trees")?.let { treesObj ->
+            val tKeys = treesObj.keys()
+            while (tKeys.hasNext()) {
+                val treeName = tKeys.next()
+                val slotsObj = treesObj.optJSONObject(treeName) ?: continue
+                val slotMap = LinkedHashMap<String, MutableList<LiveMinorRune>>()
+                for (slotKey in listOf("slot_1", "slot_2", "slot_3")) {
+                    val arr = slotsObj.optJSONArray(slotKey) ?: continue
+                    val list = ArrayList<LiveMinorRune>(arr.length())
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val rName = obj.optString("name", "").trim()
+                        if (rName.isEmpty()) continue
+                        val entry = LiveMinorRune(treeName, slotKey, rName, obj)
+                        list.add(entry)
+                        activeMinorByNorm[norm(rName)] = entry
+                        if (isNewEntry(obj)) allNewMinorRunes.add(entry)
+                    }
+                    slotMap[slotKey] = list
+                }
+                activeMinorByTree[treeName] = slotMap
+            }
+        }
+
+        val parts = baseRunes.split("|").map { it.trim() }
+        if (parts.size < 3) {
+            return RuneAdaptationResult(baseRunes, emptyList(), emptyList())
+        }
+
+        var ks = parts[0]
+        val primaryRaw = parts[1]
+        val secondaryRaw = parts[2]
+
+        var primaryTree = primaryRaw.substringBefore(":", "Precisión").trim()
+        val primaryRunes = primaryRaw.substringAfter(":", "")
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
+
+        var secondaryTree = secondaryRaw.substringBefore(":", "Valor").trim()
+        var secondaryRune = secondaryRaw.substringAfter(":", "").trim()
+
+        val rangeType = champData.optString("range_type", "melee").lowercase()
+        val champTags = jsonArrayStrings(champData.optJSONArray("tags")).map { it.lowercase() }.toSet()
+
+        // 2. Validar Runa Clave contra catálogo vivo + descubrir nuevas keystones
+        if (activeKeystones.isNotEmpty()) {
+            val curKsObj = activeKeystones[norm(ks)]
+            val curInvalid = curKsObj == null || isRuneForbidden(curKsObj, isManaless, rangeType, champTags)
+            if (curInvalid) {
+                val bestKs = activeKeystones.values.maxByOrNull {
+                    scoreRuneForChampion(it, champData, branches, champScales, isManaless, flags)
+                }
+                if (bestKs != null) {
+                    val newName = bestKs.optString("name", ks)
+                    swaps.add("$ks(eliminada)->$newName")
+                    notes.add("Runa clave $newName reemplaza a $ks (retirada del parche): ${bestKs.optString("effect", "").take(120)}")
+                    ks = newName
+                }
+            } else {
+                // Situacional vs tanques (solo si Conquistador sigue vivo en catálogo)
+                if ("heavy_tank" in flags && "assassin_ad" in branches && norm(ks) == norm("Electrocutar") &&
+                    activeKeystones.containsKey(norm("Conquistador"))
+                ) {
+                    swaps.add("Electrocutar->Conquistador")
+                    ks = activeKeystones[norm("Conquistador")]?.optString("name", "Conquistador") ?: "Conquistador"
+                }
+                // Descubrimiento de nueva Runa Clave (`is_new: true`) si encaja muy fuerte con el campeón
+                val newKeystones = activeKeystones.values.filter { isNewEntry(it) }
+                if (newKeystones.isNotEmpty()) {
+                    val curScore = scoreRuneForChampion(curKsObj!!, champData, branches, champScales, isManaless, flags)
+                    val bestNewKs = newKeystones.maxByOrNull {
+                        scoreRuneForChampion(it, champData, branches, champScales, isManaless, flags)
+                    }
+                    if (bestNewKs != null) {
+                        val newScore = scoreRuneForChampion(bestNewKs, champData, branches, champScales, isManaless, flags)
+                        val newName = bestNewKs.optString("name", "")
+                        if (newName.isNotEmpty() && norm(newName) != norm(ks) && newScore >= maxOf(6.0, curScore + 1.5)) {
+                            swaps.add("$ks->$newName [NUEVA]")
+                            notes.add("Nueva runa clave del parche $newName: ${bestNewKs.optString("effect", "").take(140)}")
+                            ks = newName
+                        }
+                    }
                 }
             }
         }
-        return "$ks | $primary | $secondary" to swaps
+
+        // 3. Validar y adaptar las 3 Runas Menores Primarias contra catálogo vivo
+        if (activeMinorByTree.isNotEmpty()) {
+            // Resolver nombre exacto de rama primaria
+            val resolvedPrimaryTree = activeMinorByTree.keys.firstOrNull { norm(it) == norm(primaryTree) }
+                ?: activeMinorByTree.keys.first()
+            primaryTree = resolvedPrimaryTree
+            val treeSlots = activeMinorByTree[resolvedPrimaryTree]
+
+            val slotKeys = listOf("slot_1", "slot_2", "slot_3")
+            for (idx in slotKeys.indices) {
+                val slotKey = slotKeys[idx]
+                val slotCandidates = treeSlots?.get(slotKey).orEmpty()
+                if (slotCandidates.isEmpty()) continue
+                val currentName = primaryRunes.getOrNull(idx).orEmpty()
+                val currentLive = activeMinorByNorm[norm(currentName)]
+                val currentInSlot = currentLive != null &&
+                    norm(currentLive.tree) == norm(resolvedPrimaryTree) &&
+                    currentLive.slot == slotKey &&
+                    !isRuneForbidden(currentLive.obj, isManaless, rangeType, champTags)
+
+                if (!currentInSlot) {
+                    val best = slotCandidates.maxByOrNull {
+                        scoreRuneForChampion(it.obj, champData, branches, champScales, isManaless, flags)
+                    } ?: continue
+                    if (idx < primaryRunes.size) {
+                        if (currentName.isNotEmpty()) {
+                            swaps.add("$currentName(eliminada)->${best.name}")
+                            notes.add("Runa ${best.name} reemplaza a $currentName (no vigente en el parche).")
+                        }
+                        primaryRunes[idx] = best.name
+                    } else {
+                        primaryRunes.add(best.name)
+                    }
+                }
+            }
+
+            // Swaps situacionales clásicos (verificando que la runa destino exista viva en el catálogo)
+            if ("heavy_tank" in flags && activeMinorByNorm.containsKey(norm("Derribado"))) {
+                val gIdx = primaryRunes.indexOfFirst { norm(it) == norm("Golpe de gracia") }
+                if (gIdx >= 0 && primaryRunes.none { norm(it) == norm("Derribado") }) {
+                    val target = activeMinorByNorm[norm("Derribado")]!!.name
+                    primaryRunes[gIdx] = target
+                    swaps.add("Golpe de gracia->$target")
+                }
+            }
+            if ("heavy_poke" in flags && activeMinorByNorm.containsKey(norm("Fuerzas renovadas"))) {
+                val bIdx = primaryRunes.indexOfFirst { norm(it) == norm("Revestimiento de huesos") }
+                if (bIdx >= 0 && primaryRunes.none { norm(it) == norm("Fuerzas renovadas") }) {
+                    val target = activeMinorByNorm[norm("Fuerzas renovadas")]!!.name
+                    primaryRunes[bIdx] = target
+                    swaps.add("Revestimiento de huesos->$target")
+                }
+            }
+
+            // 4. Validar y adaptar Runa Secundaria contra catálogo vivo
+            val resolvedSecTree = activeMinorByTree.keys.firstOrNull { norm(it) == norm(secondaryTree) }
+                ?: activeMinorByTree.keys.firstOrNull { norm(it) != norm(primaryTree) }
+                ?: activeMinorByTree.keys.first()
+            secondaryTree = resolvedSecTree
+
+            val curSecLive = activeMinorByNorm[norm(secondaryRune)]
+            val secInvalid = curSecLive == null || isRuneForbidden(curSecLive.obj, isManaless, rangeType, champTags)
+            if (secInvalid) {
+                val secPool = activeMinorByTree[secondaryTree]?.values?.flatten().orEmpty()
+                val bestSec = secPool.maxByOrNull {
+                    scoreRuneForChampion(it.obj, champData, branches, champScales, isManaless, flags)
+                }
+                if (bestSec != null) {
+                    if (secondaryRune.isNotEmpty()) {
+                        swaps.add("$secondaryRune(eliminada)->${bestSec.name}")
+                        notes.add("Runa secundaria ${bestSec.name} reemplaza a $secondaryRune (no vigente en el parche).")
+                    }
+                    secondaryRune = bestSec.name
+                }
+            } else {
+                if ("heavy_poke" in flags && norm(secondaryRune) == norm("Revestimiento de huesos") &&
+                    activeMinorByNorm.containsKey(norm("Fuerzas renovadas"))
+                ) {
+                    val target = activeMinorByNorm[norm("Fuerzas renovadas")]!!.name
+                    swaps.add("Revestimiento de huesos->$target")
+                    secondaryRune = target
+                } else if ("heavy_cc" in flags && norm(secondaryTree) == norm("Valor") &&
+                    norm(secondaryRune) in setOf(norm("Sobrecrecimiento"), norm("Revitalizar"), norm("Orbe anulador")) &&
+                    activeMinorByNorm.containsKey(norm("Perseverancia"))
+                ) {
+                    val target = activeMinorByNorm[norm("Perseverancia")]!!.name
+                    swaps.add("$secondaryRune->$target")
+                    secondaryRune = target
+                }
+            }
+
+            // 5. Descubrimiento automático de Runas Menores NUEVAS (`is_new: true`, ej. "Cazador: Definitivo")
+            if (allNewMinorRunes.isNotEmpty()) {
+                val bestNew = allNewMinorRunes.maxByOrNull {
+                    scoreRuneForChampion(it.obj, champData, branches, champScales, isManaless, flags)
+                }
+                if (bestNew != null) {
+                    val newScore = scoreRuneForChampion(bestNew.obj, champData, branches, champScales, isManaless, flags)
+                    val alreadyEquipped = primaryRunes.any { norm(it) == norm(bestNew.name) } ||
+                        norm(secondaryRune) == norm(bestNew.name)
+                    if (!alreadyEquipped && newScore >= 6.5) {
+                        val effectShort = bestNew.obj.optString("effect", "").take(140)
+                        if (norm(bestNew.tree) == norm(primaryTree)) {
+                            val slotIdx = when (bestNew.slot) {
+                                "slot_1" -> 0
+                                "slot_2" -> 1
+                                else -> 2
+                            }
+                            if (slotIdx < primaryRunes.size) {
+                                val old = primaryRunes[slotIdx]
+                                val oldObj = activeMinorByNorm[norm(old)]?.obj
+                                val oldScore = if (oldObj != null) {
+                                    scoreRuneForChampion(oldObj, champData, branches, champScales, isManaless, flags)
+                                } else 0.0
+                                if (newScore >= oldScore + 1.0) {
+                                    primaryRunes[slotIdx] = bestNew.name
+                                    swaps.add("$old->${bestNew.name} [NUEVA]")
+                                    notes.add("Nueva runa del parche ${bestNew.name} (${bestNew.tree}): $effectShort")
+                                }
+                            }
+                        } else {
+                            // Encaja mejor como runa secundaria (sin romper la rama primaria)
+                            val oldSecObj = activeMinorByNorm[norm(secondaryRune)]?.obj
+                            val oldSecScore = if (oldSecObj != null) {
+                                scoreRuneForChampion(oldSecObj, champData, branches, champScales, isManaless, flags)
+                            } else 0.0
+                            if (newScore >= oldSecScore + 1.2) {
+                                val old = secondaryRune
+                                secondaryTree = bestNew.tree
+                                secondaryRune = bestNew.name
+                                swaps.add("$old->${bestNew.name} [NUEVA]")
+                                notes.add("Nueva runa del parche ${bestNew.name} (${bestNew.tree}): $effectShort")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val finalPrimary = "$primaryTree: ${primaryRunes.joinToString(", ")}"
+        val finalSecondary = "$secondaryTree: $secondaryRune"
+        return RuneAdaptationResult(
+            runes = "$ks | $finalPrimary | $finalSecondary",
+            swaps = swaps,
+            adaptationNotes = notes
+        )
     }
 
     private fun assembleItems(
@@ -397,6 +766,7 @@ object V4ReasoningEngine {
         role: String,
         baseCore: List<String>,
         candidatePool: Map<String, JSONObject>,
+        activeCatalogNorms: Set<String>,
         champScales: Set<String>,
         isManaless: Boolean,
         flags: Set<String>,
@@ -454,7 +824,9 @@ object V4ReasoningEngine {
 
         for (core in baseCore) {
             if (selected.size >= 3) break
-            val meta = candidatePool[norm(core)]
+            val coreNorm = norm(core)
+            if (activeCatalogNorms.isNotEmpty() && coreNorm !in activeCatalogNorms) continue
+            val meta = candidatePool[coreNorm]
             if (canAdd(core, meta)) addItem(core, "core", "Objeto núcleo de $champName en $role.")
         }
 

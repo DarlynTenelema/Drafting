@@ -1716,8 +1716,8 @@ type CoachChatResult struct {
 }
 
 // CoachChatReply genera la respuesta conversacional de Aureon Coach usando gemini-2.5-flash estándar
-// (con ThinkingBudget=0 y MaxOutputTokens calibrado para respuestas útiles y ligeramente extensas
-// en un rango de ~$0.001 a $0.002 por consulta).
+// (modo texto puro, sin datasets/RAG, ThinkingBudget=0 y MaxOutputTokens=320 para mantener
+// el costo real en ~$0.0005-$0.0009 USD por mensaje).
 func CoachChatReply(
 	ctx context.Context,
 	message string,
@@ -1734,6 +1734,11 @@ func CoachChatReply(
 	if msg == "" {
 		return CoachChatResult{}, fmt.Errorf("el mensaje no puede estar vacío")
 	}
+	// Evitar que mensajes extremadamente largos disparen el costo de tokens de entrada
+	const maxUserMsgChars = 600
+	if len([]rune(msg)) > maxUserMsgChars {
+		msg = utils.TruncateRunes(msg, maxUserMsgChars)
+	}
 
 	selectedLang := NormalizeLanguage(lang)
 	langInstr := "Responde siempre en español natural, cercano y claro."
@@ -1747,34 +1752,29 @@ func CoachChatReply(
 	}
 
 	var sysBuilder strings.Builder
-	sysBuilder.WriteString("Eres Aureon, el Coach experto y amigo de League of Legends: Wild Rift dentro de la app Drafting.\n")
-	sysBuilder.WriteString("Tu objetivo es ayudar al jugador a reflexionar sobre sus partidas, detectar errores concretos, mejorar su toma de decisiones (macro, oleadas, objetivos, builds, runas, matchups) y mantener una mentalidad sólida sin tilt.\n")
+	sysBuilder.WriteString("Eres Aureon, el Coach experto de League of Legends: Wild Rift dentro de la app Drafting.\n")
+	sysBuilder.WriteString("Alcance exacto: responde SOLO sobre Wild Rift (campeones, matchups, builds, runas, oleadas, macro, objetivos, rol, mentalidad anti-tilt y consejos para subir de rango). Si preguntan algo ajeno a Wild Rift o Drafting, recházalo con amabilidad en 1 frase y redirige al juego.\n")
 	sysBuilder.WriteString(langInstr + "\n")
 	sysBuilder.WriteString("Reglas estrictas:\n")
-	sysBuilder.WriteString("- Usa SOLO datos reales de Wild Rift (no confundas ítems de LoL PC; recuerda que en Wild Rift actual Reloj de arena de Zhonya y Cimitarra mercurial son objetos completos y las botas evolucionan a Nivel 3; jamás confundas objetos de tienda con runas).\n")
-	sysBuilder.WriteString("- Sé conciso, directo y completo: responde en 120 a 200 palabras máximo (nunca te extiendas demasiado), siempre cerrando tus ideas por completo.\n")
-	sysBuilder.WriteString("- Formato limpio: usa encabezados cortos (###), viñetas ÚNICAMENTE con guion (- ) y **negritas** para resaltar nombres o ideas clave. NO uses asteriscos simples (*) para listas ni cursivas.\n")
-	sysBuilder.WriteString("- Cierra con 1 pregunta breve o mini-misión práctica para ayudar al jugador a reflexionar sobre su próxima partida.\n")
+	sysBuilder.WriteString("- Usa SOLO mecánicas, ítems y runas reales de Wild Rift (NO LoL PC: en Wild Rift las botas evolucionan a Nivel 3, Zhonya/Cimitarra/Redención/Solari son objetos completos, el Nexo ataca automáticamente y no existen objetos Míticos ni inhibidores que se regeneren; nunca mezcles objetos con runas).\n")
+	sysBuilder.WriteString("- Este chat es solo texto: NO pidas capturas de pantalla ni menciones botones de subir fotos o entrenar perfil.\n")
+	sysBuilder.WriteString("- Sé concreto y completo: responde en 80 a 130 palabras máximo, sin relleno y cerrando siempre tus ideas.\n")
+	sysBuilder.WriteString("- Formato limpio: encabezados cortos (###) solo si ayudan, viñetas ÚNICAMENTE con guion (- ) y **negritas** en ideas clave. NO uses asteriscos simples (*).\n")
+	sysBuilder.WriteString("- Cierra con 1 consejo accionable o pregunta breve para su próxima partida.\n")
 
-	if mem := strings.TrimSpace(playerMemory); mem != "" {
-		mem = utils.TruncateRunes(mem, 1200)
-		sysBuilder.WriteString("\n[PERFIL_DEL_JUGADOR]\n")
-		sysBuilder.WriteString(mem)
-		sysBuilder.WriteString("\nUsa este perfil de forma natural cuando sea relevante para personalizar tus consejos.\n")
-	}
-
+	// Solo cuando es conversación nueva se recibe la ficha compacta del parche vigente de Wild Rift
 	if len(mcpPatchContext) > 0 {
-		if rag := strings.TrimSpace(mcpPatchContext[0]); rag != "" {
-			rag = utils.TruncateRunes(rag, 1400)
+		if brief := strings.TrimSpace(mcpPatchContext[0]); brief != "" {
+			brief = utils.TruncateRunes(brief, 900)
 			sysBuilder.WriteString("\n")
-			sysBuilder.WriteString(rag)
+			sysBuilder.WriteString(brief)
 			sysBuilder.WriteString("\n")
 		}
 	}
 
-	// Mantener solo los últimos 6 turnos (3 intercambios) truncados para acotar el costo de input
-	const maxHistoryTurns = 6
-	const maxTurnChars = 600
+	// Mantener solo los últimos 4 turnos (2 intercambios) truncados para acotar el costo de input
+	const maxHistoryTurns = 4
+	const maxTurnChars = 320
 	startIdx := 0
 	if len(history) > maxHistoryTurns {
 		startIdx = len(history) - maxHistoryTurns
@@ -1807,21 +1807,12 @@ func CoachChatReply(
 		})
 	}
 
-	var userPrompt strings.Builder
-	if shot := strings.TrimSpace(screenshotContext); shot != "" {
-		shot = utils.TruncateRunes(shot, 1600)
-		userPrompt.WriteString("[DATOS_DE_CAPTURAS_OCR]\n")
-		userPrompt.WriteString(shot)
-		userPrompt.WriteString("\n\n")
-	}
-	userPrompt.WriteString(msg)
-
 	if len(contents) > 0 && contents[len(contents)-1].Role == "user" {
-		contents[len(contents)-1].Parts[0].Text += "\n" + userPrompt.String()
+		contents[len(contents)-1].Parts[0].Text += "\n" + msg
 	} else {
 		contents = append(contents, &genai.Content{
 			Role:  "user",
-			Parts: []*genai.Part{{Text: userPrompt.String()}},
+			Parts: []*genai.Part{{Text: msg}},
 		})
 	}
 
@@ -1832,7 +1823,7 @@ func CoachChatReply(
 			Parts: []*genai.Part{{Text: sysBuilder.String()}},
 		},
 		Temperature:     &temp,
-		MaxOutputTokens: 650,
+		MaxOutputTokens: 320,
 		ThinkingConfig:  &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
 	}
 

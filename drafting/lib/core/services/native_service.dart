@@ -326,6 +326,42 @@ class NativeService {
     }
   }
 
+  /// Puente unificado V4.1 Multi-Modo para `LABORATORIO`, `LIBRO` e `INDEX`.
+  ///
+  /// Devuelve build adaptativa completa (5 objetos, Botas Nivel 3, Hechizos, swaps de runas
+  /// y detección de objetos nuevos del parche) en < 5 ms, más la explicación opcional de la
+  /// IA Local V4.1 cuando `includeAiExplanation == true`.
+  static Future<Map<String, dynamic>?> analyzeWithV4({
+    required String mode, // 'LABORATORIO' | 'LIBRO' | 'INDEX'
+    required String champion,
+    required String role,
+    List<String> allies = const [],
+    List<String> enemies = const [],
+    String? laneRival,
+    String? focusThreat,
+    bool includeAiExplanation = false,
+    String? language,
+  }) async {
+    try {
+      final Map<dynamic, dynamic>? res = await _channel.invokeMethod('analyzeWithV4', {
+        'mode': mode,
+        'champion': champion,
+        'role': role,
+        'allies': allies,
+        'enemies': enemies,
+        if (laneRival != null && laneRival.isNotEmpty) 'laneRival': laneRival,
+        if (focusThreat != null && focusThreat.isNotEmpty) 'focusThreat': focusThreat,
+        'includeAiExplanation': includeAiExplanation,
+        if (language != null && language.isNotEmpty) 'language': language,
+      });
+      if (res == null) return null;
+      return Map<String, dynamic>.from(res);
+    } catch (e) {
+      debugPrint("Failed to analyzeWithV4 ($mode, $champion): $e");
+      return null;
+    }
+  }
+
   /// Inicia descarga On-Demand del modelo GGUF cuantizado con verificación SHA-256
   static Future<bool> downloadLocalModel({String? url, String? sha256}) async {
     try {

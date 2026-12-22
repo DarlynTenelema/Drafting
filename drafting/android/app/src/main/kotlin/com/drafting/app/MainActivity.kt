@@ -716,9 +716,54 @@ class MainActivity : FlutterActivity() {
                 result.success(V4KnowledgeStore.getRootDir(applicationContext).absolutePath)
             } else if (call.method == "reloadV4Knowledge") {
                 V4KnowledgeStore.invalidate()
+                DraftMathEngine.invalidate()
+                CoachKnowledgeBase.invalidate()
                 DraftBuildVisualRenderer.invalidateOtaCache()
                 LocalBanVisionEngine.reloadEmbeddingsIfUpdated(applicationContext)
                 result.success(true)
+            } else if (call.method == "analyzeWithV4") {
+                val mode = call.argument<String>("mode") ?: "LABORATORIO"
+                val champion = call.argument<String>("champion") ?: ""
+                val role = call.argument<String>("role") ?: "Mid"
+                val allies = call.argument<List<String>>("allies") ?: emptyList()
+                val enemies = call.argument<List<String>>("enemies") ?: emptyList()
+                val laneRival = call.argument<String>("laneRival")
+                val focusThreat = call.argument<String>("focusThreat")
+                val includeAi = call.argument<Boolean>("includeAiExplanation") ?: false
+                val lang = call.argument<String>("language")
+                    ?: LocalModelManager.getActiveLanguage(applicationContext)
+
+                if (champion.isBlank()) {
+                    result.error("V4_ARG_ERR", "Falta el nombre del campeón", null)
+                } else {
+                    kotlin.concurrent.thread(name = "v4-screen-analysis") {
+                        try {
+                            val payload = LocalLlmEngine.analyzeScreenWithV4(
+                                context = applicationContext,
+                                mode = mode,
+                                champion = champion,
+                                role = role,
+                                allies = allies,
+                                enemies = enemies,
+                                laneRival = laneRival,
+                                focusThreat = focusThreat,
+                                includeAiExplanation = includeAi,
+                                lang = lang
+                            )
+                            runOnUiThread {
+                                if (payload != null) {
+                                    result.success(payload)
+                                } else {
+                                    result.error("V4_NOT_FOUND", "No se pudo analizar '$champion' con V4", null)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.error("V4_ERR", e.message ?: "Error en motor V4", null)
+                            }
+                        }
+                    }
+                }
             } else if (call.method == "parseCoachScreenshot") {
                 val imagePath = call.argument<String>("imagePath") ?: ""
                 kotlin.concurrent.thread {

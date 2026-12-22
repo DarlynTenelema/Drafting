@@ -1,0 +1,1492 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "branch": "mage_ap",
+  "category_es": "Mágico",
+  "total_upgraded": 29,
+  "upgraded_items": [
+    {
+      "id": "diadema_susurrante",
+      "name": "Diadema susurrante",
+      "media": {
+        "asset_slug": "diadema_susurrante",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power",
+        "mana"
+      ],
+      "tags": [
+        "enchanter_utility",
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Convierte el maná en poder de curaciones y escudos; evoluciona al acumular Lágrima.",
+      "ext": {}
+    },
+    {
+      "id": "redencion",
+      "name": "Redención",
+      "media": {
+        "asset_slug": "redencion",
+        "icon_url": ""
+      },
+      "cost": 2450,
+      "active": true,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "active_item",
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Ilumina una zona y tras un breve lapso cura a los aliados e inflige daño verdadero a enemigos.",
+      "ext": {}
+    },
+    {
+      "id": "morellonomicon",
+      "name": "Morellonomicón",
+      "media": {
+        "asset_slug": "morellonomicon",
+        "icon_url": ""
+      },
+      "cost": 2550,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "anti_heal"
+      ],
+      "counters": [
+        "heavy_heal"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "El daño mágico aplica Heridas Graves (reduce la curación enemiga).",
+      "ext": {}
+    },
+    {
+      "id": "vara_de_las_edades",
+      "name": "Vara de las edades",
+      "media": {
+        "asset_slug": "vara_de_las_edades",
+        "icon_url": ""
+      },
+      "cost": 2600,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga vida, maná y AP que aumentan cada minuto hasta 10 acumulaciones.",
+      "ext": {}
+    },
+    {
+      "id": "mandato_imperial",
+      "name": "Mandato imperial",
+      "media": {
+        "asset_slug": "mandato_imperial",
+        "icon_url": ""
+      },
+      "cost": 2600,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Ralentizar o inmovilizar a un campeón lo marca para que los aliados le inflijan daño mágico adicional.",
+      "ext": {}
+    },
+    {
+      "id": "tridente_de_oceanida",
+      "name": "Tridente de oceánida",
+      "media": {
+        "asset_slug": "tridente_de_oceanida",
+        "icon_url": ""
+      },
+      "cost": 2600,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "anti_shield"
+      ],
+      "counters": [
+        "heavy_shield"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Antiescudos AP: tus habilidades reducen drásticamente los escudos enemigos.",
+      "ext": {}
+    },
+    {
+      "id": "cintomisil_hextech",
+      "name": "Cintomisil hextech",
+      "media": {
+        "asset_slug": "cintomisil_hextech",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": true,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "active_item"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Pequeño deslizamiento hacia adelante que dispara una salva de misiles mágicos.",
+      "ext": {}
+    },
+    {
+      "id": "cetro_de_cristal_de_rylai",
+      "name": "Cetro de cristal de Rylai",
+      "media": {
+        "asset_slug": "cetro_de_cristal_de_rylai",
+        "icon_url": ""
+      },
+      "cost": 2700,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tus habilidades de daño ralentizan la velocidad de movimiento de los enemigos.",
+      "ext": {}
+    },
+    {
+      "id": "precision_infalible",
+      "name": "Precisión infalible",
+      "media": {
+        "asset_slug": "precision_infalible",
+        "icon_url": ""
+      },
+      "cost": 2700,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Golpear a larga distancia o inmovilizar marca al enemigo para infligirle daño adicional.",
+      "ext": {}
+    },
+    {
+      "id": "malignidad",
+      "name": "Malignidad",
+      "media": {
+        "asset_slug": "malignidad",
+        "icon_url": ""
+      },
+      "cost": 2700,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "ability_haste"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga velocidad de habilidad para tu definitiva y crea zonas de quemadura que reducen la resistencia mágica al dañar con R.",
+      "ext": {}
+    },
+    {
+      "id": "sobrecarga_tormentosa",
+      "name": "Sobrecarga tormentosa",
+      "media": {
+        "asset_slug": "sobrecarga_tormentosa",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Infligir gran daño rápido a un campeón invoca un rayo explosivo que ejecuta y otorga oro.",
+      "ext": {}
+    },
+    {
+      "id": "antorcha_de_fuego_negro",
+      "name": "Antorcha de fuego negro",
+      "media": {
+        "asset_slug": "antorcha_de_fuego_negro",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Las habilidades queman a los enemigos y otorgan AP adicional por cada campeón afectado.",
+      "ext": {}
+    },
+    {
+      "id": "eco_de_luden",
+      "name": "Eco de Luden",
+      "media": {
+        "asset_slug": "eco_de_luden",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Acumula energía para que tu siguiente habilidad inflija daño mágico explosivo en área.",
+      "ext": {}
+    },
+    {
+      "id": "perdicion_del_liche",
+      "name": "Perdición del liche",
+      "media": {
+        "asset_slug": "perdicion_del_liche",
+        "icon_url": ""
+      },
+      "cost": 2800,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "spellblade",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tras usar una habilidad, tu siguiente ataque básico inflige gran daño mágico adicional.",
+      "ext": {}
+    },
+    {
+      "id": "punal_de_statikk",
+      "name": "Puñal de Statikk",
+      "media": {
+        "asset_slug": "punal_de_statikk",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los ataques con vigor infligen daño en cadena.",
+      "ext": {}
+    },
+    {
+      "id": "maldicion_sanguinolenta",
+      "name": "Maldición sanguinolenta",
+      "media": {
+        "asset_slug": "maldicion_sanguinolenta",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "anti_tank",
+        "magic_pen_pct",
+        "sustain"
+      ],
+      "counters": [
+        "heavy_mr"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "magic_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Dañar con habilidades o ataques reduce progresivamente la resistencia mágica del enemigo y te da omnisucción.",
+      "ext": {}
+    },
+    {
+      "id": "diente_de_nashor",
+      "name": "Diente de Nashor",
+      "media": {
+        "asset_slug": "diente_de_nashor",
+        "icon_url": ""
+      },
+      "cost": 2900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Velocidad de ataque y daño mágico al impacto.",
+      "ext": {}
+    },
+    {
+      "id": "velo_del_hada_de_la_muerte",
+      "name": "Velo del hada de la muerte",
+      "media": {
+        "asset_slug": "velo_del_hada_de_la_muerte",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga AP, resistencia mágica y un escudo de hechizos que bloquea la siguiente habilidad enemiga.",
+      "ext": {}
+    },
+    {
+      "id": "florescencia_sepulcral",
+      "name": "Florescencia sepulcral",
+      "media": {
+        "asset_slug": "florescencia_sepulcral",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "anti_tank",
+        "enchanter_utility",
+        "magic_pen_pct"
+      ],
+      "counters": [
+        "heavy_mr"
+      ],
+      "synergies_with": [
+        "ally_heal_or_shield",
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "magic_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Penetración mágica (%) y al participar en una eliminación crea una nova que cura a los aliados cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "baston_del_vacio",
+      "name": "Bastón del Vacío",
+      "media": {
+        "asset_slug": "baston_del_vacio",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "anti_tank",
+        "magic_pen_pct"
+      ],
+      "counters": [
+        "heavy_mr"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "magic_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Alta penetración mágica porcentual contra enemigos que acumulan resistencia mágica.",
+      "ext": {}
+    },
+    {
+      "id": "hoja_de_furia_de_guinsoo",
+      "name": "Hoja de furia de Guinsoo",
+      "media": {
+        "asset_slug": "hoja_de_furia_de_guinsoo",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aplica efectos de impacto.",
+      "ext": {}
+    },
+    {
+      "id": "tormento_de_liandry",
+      "name": "Tormento de Liandry",
+      "media": {
+        "asset_slug": "tormento_de_liandry",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "hp"
+      ],
+      "tags": [
+        "anti_tank"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tus habilidades queman a los enemigos por porcentaje de su vida máxima (ideal anti-tanques).",
+      "ext": {}
+    },
+    {
+      "id": "baston_del_arcangel",
+      "name": "Bastón del arcángel",
+      "media": {
+        "asset_slug": "baston_del_arcangel",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "anti_burst",
+        "mana"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Convierte el maná en AP y evoluciona a Abrazo del Serafín (otorgando escudo salvavidas).",
+      "ext": {}
+    },
+    {
+      "id": "impulso_cosmico",
+      "name": "Impulso cósmico",
+      "media": {
+        "asset_slug": "impulso_cosmico",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "ability_haste"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Alta velocidad de habilidades; infligir daño mágico otorga gran velocidad de movimiento.",
+      "ext": {}
+    },
+    {
+      "id": "amanecer_y_anochecer",
+      "name": "Amanecer y anochecer",
+      "media": {
+        "asset_slug": "amanecer_y_anochecer",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "as"
+      ],
+      "tags": [
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tras usar una habilidad, tu próximo ataque golpea dos veces y aplica efectos de impacto dos veces.",
+      "ext": {}
+    },
+    {
+      "id": "orbe_infinito",
+      "name": "Orbe infinito",
+      "media": {
+        "asset_slug": "orbe_infinito",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "crit"
+      ],
+      "tags": [
+        "crit"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tus habilidades infligen daño crítico (+20% daño) a enemigos con menos del 35% de vida.",
+      "ext": {}
+    },
+    {
+      "id": "creagrietas",
+      "name": "Creagrietas",
+      "media": {
+        "asset_slug": "creagrietas",
+        "icon_url": ""
+      },
+      "cost": 3100,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "sustain"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Omnisucción y daño creciente en combate que se convierte en daño verdadero al máximo de acumulaciones.",
+      "ext": {}
+    },
+    {
+      "id": "reloj_de_arena_de_zhonya",
+      "name": "Reloj de arena de Zhonya",
+      "media": {
+        "asset_slug": "reloj_de_arena_de_zhonya",
+        "icon_url": ""
+      },
+      "cost": 3300,
+      "active": true,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "active_item",
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Te vuelves completamente invulnerable e inalcanzable durante 2.5 s (Estasis).",
+      "ext": {}
+    },
+    {
+      "id": "sombrero_mortal_de_rabadon",
+      "name": "Sombrero mortal de Rabadon",
+      "media": {
+        "asset_slug": "sombrero_mortal_de_rabadon",
+        "icon_url": ""
+      },
+      "cost": 3400,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta masivamente todo tu Poder de Habilidad total.",
+      "ext": {}
+    }
+  ],
+  "mid_tier_items": [
+    {
+      "id": "idolo_prohibido",
+      "name": "Ídolo prohibido",
+      "media": {
+        "asset_slug": "idolo_prohibido",
+        "icon_url": ""
+      },
+      "cost": 700,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta el poder de las curaciones y escudos.",
+      "ext": {}
+    },
+    {
+      "id": "vara_explosiva",
+      "name": "Vara explosiva",
+      "media": {
+        "asset_slug": "vara_explosiva",
+        "icon_url": ""
+      },
+      "cost": 800,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+40 PH",
+      "ext": {}
+    },
+    {
+      "id": "espejo_de_cristal_de_bandle",
+      "name": "Espejo de cristal de Bandle",
+      "media": {
+        "asset_slug": "espejo_de_cristal_de_bandle",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "haste",
+        "mana"
+      ],
+      "tags": [
+        "ability_haste",
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+20 PH, regeneración de maná y +10 Velocidad de habilidades.",
+      "ext": {}
+    },
+    {
+      "id": "cenizas_predestinadas",
+      "name": "Cenizas predestinadas",
+      "media": {
+        "asset_slug": "cenizas_predestinadas",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Las habilidades infligen daño prolongado por quemadura.",
+      "ext": {}
+    },
+    {
+      "id": "codice_diabolico",
+      "name": "Códice diabólico",
+      "media": {
+        "asset_slug": "codice_diabolico",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "ability_haste"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+25 PH y +10 Velocidad de habilidades.",
+      "ext": {}
+    },
+    {
+      "id": "orbe_del_olvido",
+      "name": "Orbe del olvido",
+      "media": {
+        "asset_slug": "orbe_del_olvido",
+        "icon_url": ""
+      },
+      "cost": 900,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "anti_heal"
+      ],
+      "counters": [
+        "heavy_heal"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "El daño mágico reduce la curación enemiga (corta-curas temprano).",
+      "ext": {}
+    },
+    {
+      "id": "brisa_de_eter",
+      "name": "Brisa de éter",
+      "media": {
+        "asset_slug": "brisa_de_eter",
+        "icon_url": ""
+      },
+      "cost": 950,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+35 PH y +4% Velocidad de movimiento.",
+      "ext": {}
+    },
+    {
+      "id": "amatista_del_vacio",
+      "name": "Amatista del Vacío",
+      "media": {
+        "asset_slug": "amatista_del_vacio",
+        "icon_url": ""
+      },
+      "cost": 1000,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+20 PH y +10% Penetración mágica.",
+      "ext": {}
+    },
+    {
+      "id": "catalizador_de_eones",
+      "name": "Catalizador de eones",
+      "media": {
+        "asset_slug": "catalizador_de_eones",
+        "icon_url": ""
+      },
+      "cost": 1100,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana",
+        "sustain"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Recibir daño restaura maná y gastar maná restaura vida.",
+      "ext": {}
+    },
+    {
+      "id": "alternador_hextech",
+      "name": "Alternador hextech",
+      "media": {
+        "asset_slug": "alternador_hextech",
+        "icon_url": ""
+      },
+      "cost": 1100,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Las habilidades infligen daño mágico adicional.",
+      "ext": {}
+    },
+    {
+      "id": "capitulo_perdido",
+      "name": "Capítulo perdido",
+      "media": {
+        "asset_slug": "capitulo_perdido",
+        "icon_url": ""
+      },
+      "cost": 1200,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "mana"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Restaura maná al subir de nivel.",
+      "ext": {}
+    },
+    {
+      "id": "disfraz_encantado",
+      "name": "Disfraz encantado",
+      "media": {
+        "asset_slug": "disfraz_encantado",
+        "icon_url": ""
+      },
+      "cost": 1300,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta el daño en combate.",
+      "ext": {}
+    },
+    {
+      "id": "vara_innecesariamente_grande",
+      "name": "Vara innecesariamente grande",
+      "media": {
+        "asset_slug": "vara_innecesariamente_grande",
+        "icon_url": ""
+      },
+      "cost": 1400,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "+65 PH",
+      "ext": {}
+    },
+    {
+      "id": "brazalete_de_la_buscadora",
+      "name": "Brazalete de la buscadora",
+      "media": {
+        "asset_slug": "brazalete_de_la_buscadora",
+        "icon_url": ""
+      },
+      "cost": 1400,
+      "active": true,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "active_item",
+        "anti_burst"
+      ],
+      "counters": [
+        "heavy_burst"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa (1 uso): Se vuelve invulnerable (componente de Zhonya).",
+      "ext": {}
+    },
+    {
+      "id": "barrera_frondosa",
+      "name": "Barrera frondosa",
+      "media": {
+        "asset_slug": "barrera_frondosa",
+        "icon_url": ""
+      },
+      "cost": 1600,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Otorga escudo de hechizos que bloquea una habilidad enemiga.",
+      "ext": {}
+    },
+    {
+      "id": "robaalmas_de_mejai",
+      "name": "Robaalmas de Mejai",
+      "media": {
+        "asset_slug": "robaalmas_de_mejai",
+        "icon_url": ""
+      },
+      "cost": 1800,
+      "active": false,
+      "damage_type": "ap",
+      "stats": {},
+      "scales_with": [
+        "ap"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los asesinatos y asistencias otorgan acumulaciones de AP y velocidad de movimiento.",
+      "ext": {}
+    }
+  ]
+}

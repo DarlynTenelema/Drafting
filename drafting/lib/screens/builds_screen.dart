@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/services/language_service.dart';
+import '../core/services/native_service.dart';
+import '../core/services/v4_knowledge_sync_service.dart';
 import '../core/services/wr_icon_service.dart';
 import '../core/services/wr_math_engine_service.dart';
 import '../shared/utils/app_snackbar.dart';
@@ -23,6 +26,7 @@ class BuildsScreen extends StatefulWidget {
 class _BuildsScreenState extends State<BuildsScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   bool _loading = true;
+  bool _syncingOta = false;
   String _selectedLane = 'Todos';
   String _query = '';
 
@@ -56,6 +60,27 @@ class _BuildsScreenState extends State<BuildsScreen> {
     ]);
     if (mounted) {
       setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _forceSyncV4() async {
+    if (_syncingOta) return;
+    HapticFeedback.lightImpact();
+    setState(() => _syncingOta = true);
+    final updated = await V4KnowledgeSyncService.instance.syncIfDue(force: true);
+    if (!mounted) return;
+    setState(() => _syncingOta = false);
+    final patch = V4KnowledgeSyncService.instance.activePatch;
+    if (updated) {
+      AppSnackBar.showSuccess(
+        context,
+        'Datos V4 actualizados${patch.isNotEmpty ? ' (Parche $patch)' : ''}',
+      );
+    } else {
+      AppSnackBar.showSuccess(
+        context,
+        'Datos V4 al día${patch.isNotEmpty ? ' (Parche $patch)' : ''}',
+      );
     }
   }
 
@@ -152,6 +177,24 @@ class _BuildsScreenState extends State<BuildsScreen> {
                         ),
                       ],
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Sincronizar datos V4 ahora',
+                    onPressed: _syncingOta ? null : _forceSyncV4,
+                    icon: _syncingOta
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppTheme.hextechCyan,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.sync_rounded,
+                            color: AppTheme.hextechCyan,
+                            size: 22,
+                          ),
                   ),
                 ],
               ),
@@ -563,10 +606,49 @@ class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
   late WrChampionProfile _profile;
   int _selectedOptionIndex = 0;
 
+  static const List<MapEntry<String, String>> _v4ThreatScenarios = [
+    MapEntry('', 'Estándar'),
+    MapEntry('heavy_tank', 'Vs Tanques'),
+    MapEntry('heavy_heal', 'Vs Curas'),
+    MapEntry('heavy_shield', 'Vs Escudos'),
+    MapEntry('heavy_ap', 'Vs AP'),
+    MapEntry('heavy_ad', 'Vs AD'),
+    MapEntry('heavy_cc', 'Vs CC'),
+    MapEntry('heavy_burst', 'Vs Burst'),
+  ];
+
+  String _selectedThreat = '';
+  Map<String, dynamic>? _v4BookAnalysis;
+  bool _v4BookAiLoading = false;
+  int _v4BookSeq = 0;
+
   @override
   void initState() {
     super.initState();
     _profile = widget.initialProfile;
+    _fetchV4BookAnalysis(includeAi: false);
+  }
+
+  Future<void> _fetchV4BookAnalysis({required bool includeAi}) async {
+    final seq = ++_v4BookSeq;
+    if (includeAi && mounted) {
+      setState(() => _v4BookAiLoading = true);
+    }
+    final res = await NativeService.analyzeWithV4(
+      mode: 'LIBRO',
+      champion: _profile.data.name,
+      role: _profile.selectedRole,
+      focusThreat: _selectedThreat.isEmpty ? null : _selectedThreat,
+      includeAiExplanation: includeAi,
+      language: LanguageService.instance.currentLanguage,
+    );
+    if (!mounted || seq != _v4BookSeq) return;
+    setState(() {
+      if (res != null) {
+        _v4BookAnalysis = res;
+      }
+      _v4BookAiLoading = false;
+    });
   }
 
   void _switchRole(String newRole) {
@@ -580,7 +662,9 @@ class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
       setState(() {
         _profile = updated;
         _selectedOptionIndex = 0;
+        _v4BookAiLoading = false;
       });
+      _fetchV4BookAnalysis(includeAi: false);
     }
   }
 
@@ -1037,6 +1121,11 @@ class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
 
                     const SizedBox(height: 14),
 
+                    // Adaptación V4 por Amenaza + Explicación IA Local V4.1 (modo LIBRO)
+                    _buildV4BookAdaptiveCard(),
+
+                    const SizedBox(height: 14),
+
                     // Mejores Combos (Sinergias)
                     if (_profile.bestCombos.isNotEmpty)
                       _ChampionChipRowSection(
@@ -1097,6 +1186,279 @@ class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildV4BookAdaptiveCard() {
+    final v4 = _v4BookAnalysis;
+    final patch = (v4?['patch'] ?? '').toString();
+    final boots = (v4?['bootsTier3'] ?? '').toString();
+    final spells = (v4?['spells'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final runeSwaps = (v4?['runeSwaps'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final items = ((v4?['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final aiText = (v4?['aiExplanation'] ?? '').toString().trim();
+    final engineMode = (v4?['engineMode'] ?? '').toString();
+
+    return _SectionBox(
+      title: patch.isNotEmpty ? 'Adaptación V4 (Parche $patch)' : 'Adaptación V4 por Amenaza',
+      icon: Icons.psychology_rounded,
+      accent: AppTheme.hextechGold,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _v4ThreatScenarios.map((entry) {
+                final selected = _selectedThreat == entry.key;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(
+                      entry.value,
+                      style: AppTypography.display(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? Colors.black : Colors.white70,
+                      ),
+                    ),
+                    selected: selected,
+                    onSelected: (_) {
+                      if (_selectedThreat == entry.key) return;
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _selectedThreat = entry.key;
+                        _v4BookAiLoading = false;
+                      });
+                      _fetchV4BookAnalysis(includeAi: false);
+                    },
+                    selectedColor: AppTheme.hextechGold,
+                    backgroundColor: AppTheme.cardDark,
+                    side: BorderSide(
+                      color: selected
+                          ? AppTheme.hextechGold
+                          : Colors.white.withValues(alpha: 0.14),
+                    ),
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          if (items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 10,
+              children: items.map((it) {
+                final name = (it['name'] ?? '').toString();
+                final isNew = it['isNewDiscovery'] == true;
+                final isSit = (it['roleInBuild'] ?? '') == 'situational';
+                final assetPath = WrIconService.instance.itemAssetPath(name);
+                return SizedBox(
+                  width: 58,
+                  child: Column(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1B2434),
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: isNew
+                                    ? AppTheme.hextechEmerald
+                                    : (isSit ? AppTheme.hextechGold : AppTheme.hextechCyan),
+                                width: isNew ? 1.8 : 1.3,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(7.5),
+                              child: WrIconService.buildIconWidget(
+                                assetPath,
+                                fallback: const Icon(
+                                  Icons.shield_outlined,
+                                  color: AppTheme.hextechCyan,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (isNew)
+                            Positioned(
+                              right: -4,
+                              top: -5,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.hextechEmerald,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  'NEW',
+                                  style: AppTypography.display(
+                                    fontSize: 7,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.body(
+                          fontSize: 9.2,
+                          fontWeight: isSit || isNew ? FontWeight.w700 : FontWeight.w500,
+                          color: isNew
+                              ? AppTheme.hextechEmerald
+                              : (isSit ? AppTheme.hextechGold : Colors.white70),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+          if (boots.isNotEmpty || spells.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              [
+                if (boots.isNotEmpty) 'Bota Nv.3: $boots',
+                if (spells.isNotEmpty) 'Hechizos: ${spells.join(' · ')}',
+              ].join('   |   '),
+              style: AppTypography.body(fontSize: 11.5, color: Colors.white70),
+            ),
+          ],
+          if (runeSwaps.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: runeSwaps.map((sw) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppTheme.hextechGold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    'Swap de runa: $sw',
+                    style: AppTypography.body(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.hextechGold,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+          ...items
+              .where((it) =>
+                  (it['roleInBuild'] == 'situational' || it['isNewDiscovery'] == true) &&
+                  (it['reason'] ?? '').toString().trim().isNotEmpty)
+              .take(2)
+              .map((it) => Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '• ${it['name']}: ${it['reason']}',
+                      style: AppTypography.body(
+                        fontSize: 11.2,
+                        color: it['isNewDiscovery'] == true
+                            ? AppTheme.hextechEmerald
+                            : Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  )),
+          const SizedBox(height: 12),
+          if (aiText.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppTheme.hextechGold.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    engineMode == 'v4_symbolic_plus_slm'
+                        ? 'EXPLICACIÓN IA LOCAL V4.1'
+                        : 'GUÍA ADAPTATIVA V4',
+                    style: AppTypography.display(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.hextechGold,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    aiText,
+                    style: AppTypography.body(
+                      fontSize: 12,
+                      color: Colors.white.withValues(alpha: 0.92),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _v4BookAiLoading
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        _fetchV4BookAnalysis(includeAi: true);
+                      },
+                icon: _v4BookAiLoading
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.hextechGold,
+                        ),
+                      )
+                    : const Icon(Icons.auto_awesome_rounded, size: 15, color: AppTheme.hextechGold),
+                label: Text(
+                  _v4BookAiLoading
+                      ? 'Razonando con IA Local V4...'
+                      : 'Explicar adaptación con IA Local V4',
+                  style: AppTypography.display(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.hextechGold,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: AppTheme.hextechGold.withValues(alpha: 0.55)),
+                  backgroundColor: AppTheme.hextechGold.withValues(alpha: 0.08),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

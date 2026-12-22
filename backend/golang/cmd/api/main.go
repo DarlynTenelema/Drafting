@@ -84,6 +84,9 @@ func main() {
 		r.Get("/app/version", handlers.GetAppVersion)
 		r.Post("/app/version", handlers.SetAppVersion)
 
+		// Árbol OTA V4.1 servido directo desde el backend (sin requerir web aparte)
+		r.Get("/data/v4/*", handlers.ServeV4KnowledgeFile)
+
 		// Libro de conocimiento / Laboratorio OTA (solo lectura pública + publicación protegida por secreto)
 		r.Get("/wr-data/meta", handlers.GetWrKnowledgeMeta)
 		r.Get("/wr-data/vectors", handlers.GetWrKnowledgeVectors)

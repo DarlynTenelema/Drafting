@@ -23,7 +23,7 @@ object LocalLlmEngine {
     const val MAX_CPU_THREADS = 2
     private const val MIN_FREE_RAM_MB_FOR_SLM = 1100L
     private const val TACTIC_MAX_TOKENS_V3 = 72
-    private const val TACTIC_MAX_TOKENS_V4 = 160
+    private const val TACTIC_MAX_TOKENS_V4 = 190
 
     data class LocalDraftResponse(
         val recommendation: String,
@@ -55,23 +55,50 @@ object LocalLlmEngine {
     @Volatile
     private var isWarmingUp = false
 
-    // Prompts ultra-compactos por idioma (V3 para PT/FR y V4 agnóstico al parche para ES/EN)
-    private fun systemPromptFor(lang: String, isV4: Boolean = false): String {
+    // Prompts ultra-compactos por idioma y modo V4.1 (INDEX, LABORATORIO, LIBRO)
+    private fun systemPromptFor(lang: String, isV4: Boolean = false, mode: String = "INDEX"): String {
         val code = lang.lowercase().take(2)
         if (isV4) {
-            return when (code) {
-                "en" ->
-                    "You are Drafting's V4 Wild Rift tactical engine. Speak directly to the player in second person, " +
-                        "NO asterisks, NO lists, NO headers. Use ONLY the champions, spells, boots, runes, and items " +
-                        "provided in the JSON context (including newly introduced patch items). Write exactly 3 concrete " +
-                        "sentences: matchup plan and summoner spells, why your runes and Tier 3 boots fit, and how your " +
-                        "situational items win the game."
-                else ->
-                    "Eres el motor táctico V4 de Wild Rift en Drafting. Habla en español directo en segunda persona, " +
-                        "SIN asteriscos, SIN listas ni encabezados. Usa EXCLUSIVAMENTE los campeones, hechizos, botas, " +
-                        "runas y objetos presentes en el contexto JSON (incluso si son nuevos de un parche futuro). " +
-                        "Escribe exactamente 3 frases concretas: plan ante amenazas y hechizos, justificación de runas y " +
-                        "bota nivel 3, e impacto de tus objetos situacionales."
+            return when (mode.uppercase()) {
+                "LABORATORIO" -> when (code) {
+                    "en" ->
+                        "You are Drafting's V4 Wild Rift Draft Lab analyst. Speak directly in clear English, NO asterisks or " +
+                            "lists. Use ONLY the provided JSON data (including newly added patch champions, runes, or items). " +
+                            "Explain in 3 to 4 sentences: how your champion matches up against the lane rival and threats, why " +
+                            "the runes and Tier 3 boots fit, the exact reason for situational items, and the patch objective priority."
+                    else ->
+                        "Eres el analista de Laboratorio de Draft V4 de Wild Rift en Drafting. Habla en español claro y directo, " +
+                            "SIN asteriscos ni listas. Usa EXCLUSIVAMENTE los datos del JSON (incluyendo campeones, runas u objetos " +
+                            "nuevos de parche). Explica en 3 a 4 frases: cómo encaja tu campeón frente a su rival de línea y amenazas, " +
+                            "por qué se eligieron las runas y botas nivel 3, el motivo exacto de los objetos situacionales y la " +
+                            "prioridad de objetivos del meta."
+                }
+                "LIBRO" -> when (code) {
+                    "en" ->
+                        "You are Drafting's V4 Wild Rift Champion Book guide. Speak directly in clear second-person English, " +
+                            "NO asterisks or lists. Use ONLY the provided JSON data. Explain in 3 sentences the champion's core, " +
+                            "how to adapt runes and Tier 3 boots for the queried scenario, and which situational or new patch items " +
+                            "swing the matchup."
+                    else ->
+                        "Eres la guía interactiva V4 del Libro de Wild Rift en Drafting. Habla en español claro en segunda persona, " +
+                            "SIN asteriscos ni listas. Usa EXCLUSIVAMENTE los datos del JSON. Explica en 3 frases el núcleo del campeón, " +
+                            "cómo adaptar runas y botas nivel 3 ante el escenario consultado, y qué objetos situacionales o nuevos del " +
+                            "parche cambian la partida."
+                }
+                else -> when (code) {
+                    "en" ->
+                        "You are Drafting's V4 Wild Rift tactical engine. Speak directly to the player in second person, " +
+                            "NO asterisks, NO lists, NO headers. Use ONLY the champions, spells, boots, runes, and items " +
+                            "provided in the JSON context (including newly introduced patch items). Write exactly 3 concrete " +
+                            "sentences: matchup plan and summoner spells, why your runes and Tier 3 boots fit, and how your " +
+                            "situational items win the game."
+                    else ->
+                        "Eres el motor táctico V4 de Wild Rift en Drafting. Habla en español directo en segunda persona, " +
+                            "SIN asteriscos, SIN listas ni encabezados. Usa EXCLUSIVAMENTE los campeones, hechizos, botas, " +
+                            "runas y objetos presentes en el contexto JSON (incluso si son nuevos de un parche futuro). " +
+                            "Escribe exactamente 3 frases concretas: plan ante amenazas y hechizos, justificación de runas y " +
+                            "bota nivel 3, e impacto de tus objetos situacionales."
+                }
             }
         }
         return when (code) {
@@ -232,14 +259,21 @@ object LocalLlmEngine {
     private fun buildSkeletonText(
         res: DraftMathEngine.MathDraftResult,
         tacticLine: String,
-        effectiveLang: String
+        effectiveLang: String,
+        v4Analysis: V4ReasoningEngine.V4MatchupAnalysis? = null
     ): String {
         val lbl = labelsFor(effectiveLang)
         if (res.top3.isEmpty()) {
             return "${lbl.planPrefix}: Orianna\n• ${lbl.tacticLabel}: $tacticLine"
         }
         val p1 = res.top3[0]
-        val p1Items = p1.items.take(3).joinToString(", ").ifEmpty { "Wild Rift" }
+        val p1Runes = v4Analysis?.runes?.takeIf { it.isNotBlank() } ?: p1.runes
+        val p1Items = if (v4Analysis != null && v4Analysis.items.isNotEmpty()) {
+            val baseItems = v4Analysis.items.joinToString(", ") { it.name }
+            if (v4Analysis.bootsTier3.isNotBlank()) "$baseItems + ${v4Analysis.bootsTier3}" else baseItems
+        } else {
+            p1.items.take(3).joinToString(", ").ifEmpty { "Wild Rift" }
+        }
 
         val sb = StringBuilder()
         if (res.otp.isNotEmpty() && !res.otpViable) {
@@ -247,7 +281,11 @@ object LocalLlmEngine {
         }
         sb.append("${lbl.planPrefix}: ${p1.name}\n")
         sb.append("• ${lbl.tacticLabel}: ${tacticLine.trim()}\n")
-        sb.append("• ${lbl.runesLabel}: ${p1.runes}.\n")
+        if (v4Analysis != null && v4Analysis.spells.isNotEmpty()) {
+            val spellLbl = if (effectiveLang == "en") "Spells" else "Hechizos"
+            sb.append("• $spellLbl: ${v4Analysis.spells.joinToString(" + ")}.\n")
+        }
+        sb.append("• ${lbl.runesLabel}: $p1Runes.\n")
         sb.append("• ${lbl.itemsLabel}: $p1Items.")
 
         for (alt in res.top3.drop(1)) {
@@ -265,16 +303,18 @@ object LocalLlmEngine {
      */
     private fun buildCompactDisplayText(
         res: DraftMathEngine.MathDraftResult,
-        effectiveLang: String
+        effectiveLang: String,
+        v4Analysis: V4ReasoningEngine.V4MatchupAnalysis? = null
     ): String {
         val lbl = labelsFor(effectiveLang)
         if (res.top3.isEmpty()) {
             return "${lbl.planPrefix}: Orianna"
         }
         val p1 = res.top3[0]
+        val p1Runes = v4Analysis?.runes?.takeIf { it.isNotBlank() } ?: p1.runes
         val sb = StringBuilder()
         sb.append("${lbl.planPrefix}: ${p1.name}\n")
-        sb.append("${lbl.runesLabel}: ${compactRunes(p1.runes)}")
+        sb.append("${lbl.runesLabel}: ${compactRunes(p1Runes)}")
 
         val alts = res.top3.drop(1)
         if (alts.isNotEmpty()) {
@@ -434,19 +474,31 @@ object LocalLlmEngine {
         val slmInput = mathRes.toSlmInputJson()
         val draftCtx = mathRes.toDraftContextJson()
 
-        // 2. Resolver el modelo especialista del idioma activo (fallback seguro a 'es' si aún no está listo)
+        // 2. Resolver el modelo especialista del idioma activo + análisis V4 vivo (< 5 ms)
         val activeSpec = LocalModelManager.getActiveSpec(context, lang)
         val effectiveLang = activeSpec.lang
         val lbl = labelsFor(effectiveLang)
-        val compactDisplay = buildCompactDisplayText(mathRes, effectiveLang)
+        val v4Analysis = if (mathRes.top3.isNotEmpty()) {
+            V4ReasoningEngine.analyzeMatchup(
+                context = context,
+                champion = mathRes.top3[0].name,
+                role = mathRes.role,
+                allies = mathRes.allies,
+                enemies = mathRes.enemies,
+                laneRival = mathRes.laneRival.takeIf { it.isNotBlank() }
+            )
+        } else {
+            null
+        }
+        val compactDisplay = buildCompactDisplayText(mathRes, effectiveLang, v4Analysis)
         onCompactDisplayReady?.invoke(compactDisplay)
 
         val backend = slmBackend
         if (backend != null && LocalModelManager.isModelDownloaded(context, effectiveLang) && hasEnoughRamForSlm(context)) {
             try {
-                // Emitir esqueleto instantáneo (< 0.2 s) con PLAN A, Runas, Objetos y Plan B/C
+                // Emitir esqueleto instantáneo (< 0.2 s) con PLAN A, Runas V4, 5 Objetos V4 y Plan B/C
                 onPartialRecommendation?.invoke(
-                    buildSkeletonText(mathRes, lbl.analyzingMsg, effectiveLang)
+                    buildSkeletonText(mathRes, lbl.analyzingMsg, effectiveLang, v4Analysis)
                 )
 
                 val modelFile = LocalModelManager.getModelFile(context, effectiveLang)
@@ -465,19 +517,11 @@ object LocalLlmEngine {
 
                 val modelNameLower = modelFile.name.lowercase()
                 val isV4Model = modelNameLower.contains("v4")
-                val v4Analysis = if (isV4Model && mathRes.top3.isNotEmpty()) {
-                    V4ReasoningEngine.analyzeMatchup(
-                        context = context,
-                        champion = mathRes.top3[0].name,
-                        role = mathRes.role,
-                        allies = mathRes.allies,
-                        enemies = mathRes.enemies,
-                        laneRival = mathRes.laneRival.takeIf { it.isNotBlank() }
-                    )
+                val userPrompt = if (isV4Model && v4Analysis != null) {
+                    v4Analysis.slmV4ContextJson
                 } else {
-                    null
+                    buildCompactUserPrompt(mathRes, effectiveLang)
                 }
-                val userPrompt = v4Analysis?.slmV4ContextJson ?: buildCompactUserPrompt(mathRes, effectiveLang)
                 val assistantPrefix = if (isV4Model || modelNameLower.contains("v3")) "" else TACTIC_ASSISTANT_PREFIX
                 val maxToks = if (isV4Model && v4Analysis != null) TACTIC_MAX_TOKENS_V4 else TACTIC_MAX_TOKENS_V3
                 val tacticText = backend.generateStream(
@@ -486,7 +530,7 @@ object LocalLlmEngine {
                     assistantPrefix = assistantPrefix,
                     maxTokens = maxToks,
                     onPartial = { partialTactic ->
-                        onPartialRecommendation?.invoke(buildSkeletonText(mathRes, partialTactic, effectiveLang))
+                        onPartialRecommendation?.invoke(buildSkeletonText(mathRes, partialTactic, effectiveLang, v4Analysis))
                     }
                 )?.trim()
 
@@ -495,7 +539,7 @@ object LocalLlmEngine {
                     if (hallucinated != null) {
                         Log.w(TAG, "SLM alucinó campeón fuera del draft ('$hallucinated'). Usando táctica determinista segura.")
                     } else {
-                        val finalRec = buildSkeletonText(mathRes, tacticText, effectiveLang)
+                        val finalRec = buildSkeletonText(mathRes, tacticText, effectiveLang, v4Analysis)
                         val voiceScript = buildVoiceScript(mathRes, tacticText, effectiveLang)
                         val totalMs = (System.nanoTime() - t0) / 1_000_000.0
                         Log.i(
@@ -518,8 +562,12 @@ object LocalLlmEngine {
             }
         }
 
-        // 3. Modo instantáneo matemático (< 1 ms, ~0 MB RAM extra)
-        val fastText = DraftMathEngine.renderFastTacticalText(mathRes)
+        // 3. Modo instantáneo (< 5 ms, ~0 MB RAM extra): usa build V4 viva si está disponible
+        val fastText = if (v4Analysis != null) {
+            buildSkeletonText(mathRes, buildDeterministicV4Explanation(v4Analysis, effectiveLang), effectiveLang, v4Analysis)
+        } else {
+            DraftMathEngine.renderFastTacticalText(mathRes)
+        }
         val fastTactic = extractFastTacticLine(fastText)
         val voiceScript = buildVoiceScript(mathRes, fastTactic, effectiveLang)
         val totalMs = (System.nanoTime() - t0) / 1_000_000.0
@@ -533,5 +581,173 @@ object LocalLlmEngine {
             latencyMs = totalMs,
             engineMode = "math_instant"
         )
+    }
+
+    /**
+     * Punto de entrada unificado V4.1 Multi-Modo para las pantallas de Flutter
+     * (`LABORATORIO`, `LIBRO` e `INDEX`).
+     *
+     * - Siempre devuelve el análisis estructurado de `V4ReasoningEngine` en < 5 ms
+     *   (5 ítems, Botas Nivel 3, Hechizos, swaps de runas y detección de ítems nuevos del parche).
+     * - Si `includeAiExplanation == true` y el GGUF V4 está descargado con RAM suficiente,
+     *   ejecuta la IA Local V4.1 en el modo solicitado (liberando antes CoachLlmEngine para evitar OOM).
+     */
+    fun analyzeScreenWithV4(
+        context: Context,
+        mode: String,
+        champion: String,
+        role: String,
+        allies: List<String> = emptyList(),
+        enemies: List<String> = emptyList(),
+        laneRival: String? = null,
+        focusThreat: String? = null,
+        includeAiExplanation: Boolean = false,
+        lang: String = "es"
+    ): Map<String, Any>? {
+        val t0 = System.nanoTime()
+        val normMode = when (mode.uppercase()) {
+            "LABORATORIO", "LAB" -> "LABORATORIO"
+            "LIBRO", "BOOK" -> "LIBRO"
+            else -> "INDEX"
+        }
+
+        // En modo LIBRO, si el usuario eligió una amenaza rápida sin enemigos explícitos,
+        // construimos enemigos representativos para que V4ReasoningEngine active los triggers reales.
+        val effectiveEnemies = if (enemies.isNotEmpty()) {
+            enemies
+        } else if (!focusThreat.isNullOrBlank()) {
+            syntheticEnemiesForThreat(focusThreat, champion)
+        } else {
+            emptyList()
+        }
+
+        val analysis = V4ReasoningEngine.analyzeMatchup(
+            context = context,
+            champion = champion,
+            role = role,
+            allies = allies,
+            enemies = effectiveEnemies,
+            laneRival = laneRival?.takeIf { it.isNotBlank() }
+        ) ?: return null
+
+        val activeSpec = LocalModelManager.getActiveSpec(context, lang)
+        val effectiveLang = activeSpec.lang
+        var aiExplanation = ""
+        var engineMode = "v4_symbolic"
+
+        if (includeAiExplanation) {
+            val backend = slmBackend
+            val modelFile = LocalModelManager.getModelFile(context, effectiveLang)
+            val isV4Model = modelFile.name.lowercase().contains("v4")
+
+            if (backend != null && isV4Model &&
+                LocalModelManager.isModelDownloaded(context, effectiveLang) &&
+                hasEnoughRamForSlm(context)
+            ) {
+                try {
+                    // Exclusión mutua en RAM con Aureon Coach (1.5B)
+                    CoachLlmEngine.releaseModel()
+
+                    if (!backend.isLoaded()) {
+                        val grammar = try {
+                            context.assets.open("draft_output.gbnf").bufferedReader().use { it.readText() }
+                        } catch (_: Exception) {
+                            ""
+                        }
+                        backend.load(modelFile.absolutePath, MAX_CPU_THREADS, grammar)
+                    }
+
+                    val promptJsonObj = org.json.JSONObject(analysis.slmV4ContextJson)
+                    if (normMode != "INDEX") {
+                        promptJsonObj.put("mode", normMode)
+                    }
+                    if (normMode == "LIBRO" && !focusThreat.isNullOrBlank()) {
+                        promptJsonObj.put("focus_threat", focusThreat)
+                    }
+
+                    val generated = backend.generateStream(
+                        systemPrompt = systemPromptFor(effectiveLang, isV4 = true, mode = normMode),
+                        userPrompt = promptJsonObj.toString(),
+                        assistantPrefix = "",
+                        maxTokens = TACTIC_MAX_TOKENS_V4,
+                        onPartial = {}
+                    )?.trim().orEmpty()
+
+                    if (generated.length >= 20) {
+                        aiExplanation = generated
+                        engineMode = "v4_symbolic_plus_slm"
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Fallback simbólico V4 ($normMode) tras error SLM: ${e.message}")
+                }
+            }
+
+            if (aiExplanation.isEmpty()) {
+                aiExplanation = buildDeterministicV4Explanation(analysis, effectiveLang)
+            }
+        }
+
+        val itemsPayload = analysis.items.map { it ->
+            mapOf(
+                "slot" to it.slot,
+                "name" to it.name,
+                "roleInBuild" to it.roleInBuild,
+                "reason" to it.reason,
+                "isNewDiscovery" to it.isNewDiscovery,
+                "tags" to it.tags.toList()
+            )
+        }
+
+        val latencyMs = (System.nanoTime() - t0) / 1_000_000.0
+        return mapOf(
+            "patch" to analysis.patch,
+            "champion" to analysis.champion,
+            "role" to analysis.role,
+            "mode" to normMode,
+            "threats" to analysis.threats,
+            "spells" to analysis.spells,
+            "bootsTier3" to analysis.bootsTier3,
+            "runes" to analysis.runes,
+            "runeSwaps" to analysis.runeSwaps,
+            "items" to itemsPayload,
+            "hasNewDiscovery" to analysis.items.any { it.isNewDiscovery },
+            "aiExplanation" to aiExplanation,
+            "engineMode" to engineMode,
+            "latencyMs" to Math.round(latencyMs * 10.0) / 10.0
+        )
+    }
+
+    private fun syntheticEnemiesForThreat(threat: String, excludeChampion: String): List<String> {
+        val raw = when (threat.lowercase()) {
+            "heavy_tank" -> listOf("Ornn", "Malphite", "Braum", "Amumu")
+            "heavy_heal" -> listOf("Soraka", "Aatrox", "Dr. Mundo", "Warwick")
+            "heavy_shield" -> listOf("Lulu", "Karma", "Janna", "Sett")
+            "heavy_ap" -> listOf("Syndra", "Evelynn", "Lux", "Gwen")
+            "heavy_ad" -> listOf("Zed", "Jinx", "Darius", "Lee Sin")
+            "heavy_cc" -> listOf("Nautilus", "Morgana", "Amumu", "Leona")
+            "heavy_burst" -> listOf("Zed", "Syndra", "Evelynn", "Katarina")
+            "heavy_crit" -> listOf("Jinx", "Yasuo", "Tryndamere", "Caitlyn")
+            "heavy_poke" -> listOf("Lux", "Ezreal", "Caitlyn", "Jayce")
+            else -> emptyList()
+        }
+        return raw.filter { !it.equals(excludeChampion, ignoreCase = true) }
+    }
+
+    private fun buildDeterministicV4Explanation(
+        analysis: V4ReasoningEngine.V4MatchupAnalysis,
+        lang: String
+    ): String {
+        val sit = analysis.items.filter { it.roleInBuild == "situational" || it.isNewDiscovery }.take(2)
+        val sitSummary = sit.joinToString(", ") { "${it.name} (${it.reason.trimEnd('.')})" }
+        val swapSummary = analysis.runeSwaps.firstOrNull()
+        return if (lang == "en") {
+            val swapPart = if (swapSummary != null) " Adjusted rune $swapSummary." else ""
+            "With ${analysis.champion} in ${analysis.role}, bring ${analysis.spells.joinToString(" and ")} " +
+                "with ${analysis.bootsTier3}.$swapPart Key situational picks: $sitSummary."
+        } else {
+            val swapPart = if (swapSummary != null) " Ajuste clave de runa: $swapSummary." else ""
+            "Con ${analysis.champion} en ${analysis.role}, lleva ${analysis.spells.joinToString(" y ")} " +
+                "junto a ${analysis.bootsTier3}.$swapPart Situacionales clave: $sitSummary."
+        }
     }
 }

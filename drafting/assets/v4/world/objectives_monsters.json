@@ -1,0 +1,246 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "description": "Objetivos épicos y monstruos de Wild Rift. Si Riot agrega nuevos dragones, cambios al Heraldo o variantes del Barón Nashor, basta actualizar o añadir una entrada aquí.",
+  "epic_monsters": [
+    {
+      "id": "dragon_infernal",
+      "name": "Dragón Infernal",
+      "category": "dragon_elemental",
+      "media": {
+        "asset_slug": "dragon_infernal",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 300,
+      "respawn_sec": 300,
+      "priority_tier": "S",
+      "tags": [
+        "dragon_elemental",
+        "damage_amp",
+        "snowball"
+      ],
+      "buff_effect": "Otorga daño de ataque y poder de habilidad porcentual permanente al equipo.",
+      "map_change": "Grieta Infernal: destruye muros clave y abre rutas de flanqueo.",
+      "macro_advice": "Alta prioridad para composiciones de ráfaga, asesinos y peleas rápidas.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "dragon_montana",
+      "name": "Dragón de la Montaña",
+      "category": "dragon_elemental",
+      "media": {
+        "asset_slug": "dragon_montana",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 300,
+      "respawn_sec": 300,
+      "priority_tier": "A",
+      "tags": [
+        "dragon_elemental",
+        "resistances",
+        "frontline"
+      ],
+      "buff_effect": "Otorga armadura y resistencia mágica adicional al equipo.",
+      "map_change": "Grieta de la Montaña: añade terreno extra en la jungla que favorece emboscadas y control de zona.",
+      "macro_advice": "Excelente valor para composiciones con tanques, peleadores y escalado.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "dragon_oceano",
+      "name": "Dragón del Océano",
+      "category": "dragon_elemental",
+      "media": {
+        "asset_slug": "dragon_oceano",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 300,
+      "respawn_sec": 300,
+      "priority_tier": "A",
+      "tags": [
+        "dragon_elemental",
+        "sustain",
+        "poke_counter"
+      ],
+      "buff_effect": "Otorga regeneración de vida constante para aguantar asedios y desgaste.",
+      "map_change": "Grieta del Océano: expande arbustos y genera más frutos de miel en el mapa.",
+      "macro_advice": "Clave contra composiciones de poke o para alargar peleas de equipo.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "dragon_hielo",
+      "name": "Dragón de Hielo",
+      "category": "dragon_elemental",
+      "media": {
+        "asset_slug": "dragon_hielo",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 300,
+      "respawn_sec": 300,
+      "priority_tier": "S",
+      "tags": [
+        "dragon_elemental",
+        "ability_haste",
+        "pick_potential"
+      ],
+      "buff_effect": "Otorga aceleración de habilidad permanente para todo el equipo.",
+      "map_change": "Grieta de Hielo: crea caminos congelados que aumentan la velocidad de movimiento y flores criogénicas.",
+      "macro_advice": "Muy fuerte para magos, soportes de utilidad y campeones dependientes de definitivas.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "dragon_anciano",
+      "name": "Dragón Anciano",
+      "category": "dragon_elder",
+      "media": {
+        "asset_slug": "dragon_anciano",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 1080,
+      "respawn_sec": 240,
+      "priority_tier": "S+",
+      "tags": [
+        "dragon_elder",
+        "true_damage",
+        "execute",
+        "game_ender"
+      ],
+      "buff_effect": "Aplica quemadura de daño verdadero y ejecuta enemigos por debajo de un umbral de vida.",
+      "map_change": "Objetivo decisivo de juego tardío.",
+      "macro_advice": "Prioridad máxima en late game: prepara visión 45 s antes y empuja oleadas centrales.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "heraldo_de_la_grieta",
+      "name": "Heraldo de la Grieta / Ensamble",
+      "category": "rift_herald",
+      "media": {
+        "asset_slug": "heraldo_de_la_grieta",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 300,
+      "respawn_sec": 0,
+      "priority_tier": "S",
+      "tags": [
+        "rift_herald",
+        "turret_plates",
+        "early_snowball",
+        "turret_shred"
+      ],
+      "buff_effect": "Permite invocar presión directa contra torretas para reclamar placas y primera torre.",
+      "map_change": "Abre el mapa temprano rompiendo la torre de Mid o Barón.",
+      "macro_advice": "Usar antes de que caigan las placas de torreta para maximizar la ventaja de oro en equipo.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    },
+    {
+      "id": "baron_nashor",
+      "name": "Barón Nashor",
+      "category": "baron_nashor",
+      "media": {
+        "asset_slug": "baron_nashor",
+        "icon_url": ""
+      },
+      "spawn_time_sec": 720,
+      "respawn_sec": 210,
+      "priority_tier": "S+",
+      "tags": [
+        "baron_nashor",
+        "siege",
+        "waveclear",
+        "game_ender"
+      ],
+      "buff_effect": "Potencia súbditos cercanos, otorga retirada rápida y estadísticas ofensivas masivas para asediar.",
+      "map_change": "Permite cerrar partidas forzando asedio simultáneo en 2 líneas.",
+      "macro_advice": "No regales peleas sin visión; si el rival cede el foso, asegúralo con DPS constante y Castigo.",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "ext": {}
+    }
+  ],
+  "jungle_camps": [
+    {
+      "id": "mejora_roja",
+      "name": "Espino Rojo (Buff Rojo)",
+      "media": {
+        "asset_slug": "mejora_roja",
+        "icon_url": ""
+      },
+      "tags": [
+        "jungle_buff",
+        "slow",
+        "true_damage",
+        "early_gank"
+      ],
+      "buff_effect": "Los ataques aplican quemadura de daño verdadero y ralentización; evoluciona en mid/late para compartirse.",
+      "ext": {}
+    },
+    {
+      "id": "mejora_azul",
+      "name": "Guardián Azul (Buff Azul)",
+      "media": {
+        "asset_slug": "mejora_azul",
+        "icon_url": ""
+      },
+      "tags": [
+        "jungle_buff",
+        "mana_regen",
+        "ability_haste"
+      ],
+      "buff_effect": "Aceleración de habilidad y regeneración de maná/energía; evoluciona en mid/late para compartirse.",
+      "ext": {}
+    },
+    {
+      "id": "escurridizo",
+      "name": "Escurridizo del Río",
+      "media": {
+        "asset_slug": "escurridizo",
+        "icon_url": ""
+      },
+      "tags": [
+        "vision_control",
+        "river_speed"
+      ],
+      "buff_effect": "Otorga santuario de visión y velocidad de movimiento en el río frente a Dragón o Barón.",
+      "ext": {}
+    }
+  ]
+}

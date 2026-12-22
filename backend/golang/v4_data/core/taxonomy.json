@@ -1,0 +1,287 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "description": "Mapa de enrutamiento jerárquico y vocabulario controlado V4.1 para el Motor Simbólico y la IA Local. Diseñado para absorber nuevos campeones, objetos, runas, monstruos y cambios de meta sin reentrenar ni modificar código.",
+  "item_branches": {
+    "assassin_ad": "catalog/items/assassin_ad.json",
+    "fighter_bruiser": "catalog/items/fighter_bruiser.json",
+    "marksman": "catalog/items/marksman.json",
+    "mage_ap": "catalog/items/mage_ap.json",
+    "tank_resistances": "catalog/items/tank_resistances.json",
+    "support_utility": "catalog/items/support_utility.json",
+    "boots_tier3": "catalog/items/boots_tier3.json"
+  },
+  "world_branches": {
+    "objectives_monsters": "world/objectives_monsters.json",
+    "structures_map": "world/structures_map.json",
+    "patch_meta": "world/patch_meta.json"
+  },
+  "controlled_vocabulary": {
+    "scaling_stats": [
+      "ad",
+      "ap",
+      "hp",
+      "armor",
+      "mr",
+      "haste",
+      "as",
+      "crit",
+      "lethality",
+      "magic_pen",
+      "armor_pen",
+      "mana",
+      "energy",
+      "true_damage",
+      "on_hit",
+      "heal_shield_power",
+      "omnivamp",
+      "lifesteal",
+      "ms",
+      "resistances"
+    ],
+    "resource_types": [
+      "mana",
+      "manaless",
+      "energy",
+      "fury",
+      "hp",
+      "flow",
+      "ferocity"
+    ],
+    "archetypes": [
+      "assassin",
+      "fighter",
+      "juggernaut",
+      "skirmisher",
+      "marksman",
+      "burst_mage",
+      "battle_mage",
+      "artillery_mage",
+      "tank",
+      "vanguard",
+      "warden",
+      "enchanter",
+      "catcher",
+      "specialist"
+    ],
+    "combat_and_counter_tags": [
+      "anti_tank",
+      "armor_pen_pct",
+      "magic_pen_pct",
+      "anti_heal",
+      "anti_shield",
+      "anti_cc",
+      "anti_ap",
+      "anti_ad",
+      "anti_crit",
+      "anti_burst",
+      "anti_poke",
+      "anti_dash",
+      "anti_stealth",
+      "anti_splitpush",
+      "anti_execute",
+      "anti_true_damage",
+      "sustain",
+      "mobility",
+      "engage",
+      "peel",
+      "split_push",
+      "objective_burn",
+      "turret_shred",
+      "vision_control",
+      "waveclear",
+      "reset_teamfight",
+      "global_pressure",
+      "resistances_scaling",
+      "lethality",
+      "crit",
+      "on_hit_or_as",
+      "enchanter_utility",
+      "ability_haste",
+      "active_item",
+      "mana"
+    ],
+    "champion_mechanics": [
+      "heavy_heal",
+      "heavy_shield",
+      "hard_cc",
+      "knockup",
+      "suppress",
+      "dash_mobility",
+      "stealth_invis",
+      "execute",
+      "true_damage",
+      "reset_on_kill",
+      "global_ult",
+      "zone_control",
+      "anti_dash_zone",
+      "revive_or_untarg",
+      "summons_pets",
+      "weapon_swap",
+      "stance_swap",
+      "early_gank",
+      "hypercarry",
+      "split_push_threat",
+      "objective_secure"
+    ],
+    "objective_and_macro_tags": [
+      "dragon_elemental",
+      "dragon_elder",
+      "baron_nashor",
+      "rift_herald",
+      "jungle_buff",
+      "turret_plates",
+      "inhibitor",
+      "map_portal",
+      "seasonal_mechanic",
+      "early_snowball",
+      "late_scaling",
+      "objective_race"
+    ]
+  },
+  "situational_triggers": {
+    "heavy_tank": {
+      "condition": "2+ enemigos con tank >= 2",
+      "weight": 5.5,
+      "reason_es": "rompe la armadura/vida de los tanques enemigos",
+      "item_tags": [
+        "anti_tank",
+        "armor_pen_pct",
+        "magic_pen_pct"
+      ],
+      "rune_triggers": [
+        "vs_tank",
+        "extended_fights"
+      ]
+    },
+    "heavy_heal": {
+      "condition": "1+ enemigo con sustain_heal >= 3 o tag heavy_heal",
+      "weight": 5.8,
+      "reason_es": "aplica Heridas Graves para frenar la curación enemiga",
+      "item_tags": [
+        "anti_heal"
+      ],
+      "spell_triggers": [
+        "vs_heal"
+      ]
+    },
+    "heavy_shield": {
+      "condition": "2+ enemigos con shield_heavy >= 3 o tag heavy_shield",
+      "weight": 5.4,
+      "reason_es": "reduce drásticamente los escudos enemigos",
+      "item_tags": [
+        "anti_shield"
+      ]
+    },
+    "heavy_cc": {
+      "condition": "2+ enemigos con cc >= 3 o 3+ enemigos con cc >= 2",
+      "weight": 4.8,
+      "reason_es": "protege o limpia el alto control de adversario (CC) rival",
+      "item_tags": [
+        "anti_cc"
+      ],
+      "rune_triggers": [
+        "vs_cc"
+      ],
+      "spell_triggers": [
+        "vs_cc"
+      ]
+    },
+    "heavy_ap": {
+      "condition": "3+ enemigos con ap >= 2 o mayoría mágica clara",
+      "weight": 4.6,
+      "reason_es": "mitiga el fuerte daño mágico del equipo enemigo",
+      "item_tags": [
+        "anti_ap"
+      ],
+      "boot_tags": [
+        "anti_ap"
+      ]
+    },
+    "heavy_ad": {
+      "condition": "3+ enemigos con ad >= 2 o mayoría física clara",
+      "weight": 4.4,
+      "reason_es": "refuerza tu defensa frente al alto daño físico enemigo",
+      "item_tags": [
+        "anti_ad",
+        "anti_crit"
+      ],
+      "boot_tags": [
+        "anti_ad"
+      ]
+    },
+    "heavy_crit": {
+      "condition": "2+ enemigos usuarios de crítico",
+      "weight": 5.0,
+      "reason_es": "reduce el daño de los impactos críticos enemigos",
+      "item_tags": [
+        "anti_crit"
+      ],
+      "boot_tags": [
+        "anti_ad"
+      ]
+    },
+    "heavy_burst": {
+      "condition": "2+ enemigos con burst >= 3",
+      "weight": 4.5,
+      "reason_es": "te permite sobrevivir al daño explosivo enemigo",
+      "item_tags": [
+        "anti_burst"
+      ],
+      "rune_triggers": [
+        "vs_burst"
+      ],
+      "spell_triggers": [
+        "vs_assassin",
+        "vs_burst"
+      ]
+    },
+    "heavy_poke": {
+      "condition": "rival directo con poke_range >= 3 o 2+ pokers enemigos",
+      "weight": 3.4,
+      "reason_es": "te da aguante frente al desgaste constante a distancia",
+      "item_tags": [
+        "anti_poke",
+        "sustain"
+      ],
+      "rune_triggers": [
+        "vs_poke"
+      ]
+    },
+    "heavy_mobility": {
+      "condition": "2+ enemigos con mobility >= 3",
+      "weight": 3.6,
+      "reason_es": "resiste los saltos y emboscadas de rivales con alta movilidad",
+      "item_tags": [
+        "anti_dash",
+        "anti_burst"
+      ],
+      "rune_triggers": [
+        "vs_dive"
+      ]
+    },
+    "heavy_stealth": {
+      "condition": "1+ enemigo con tag stealth_invis",
+      "weight": 3.8,
+      "reason_es": "ayuda a sobrevivir y controlar amenazas con sigilo",
+      "item_tags": [
+        "anti_stealth",
+        "vision_control",
+        "anti_burst"
+      ]
+    },
+    "heavy_splitpush": {
+      "condition": "1+ enemigo con tag split_push_threat",
+      "weight": 3.5,
+      "reason_es": "permite responder a la presión dividida en carriles laterales",
+      "item_tags": [
+        "anti_splitpush",
+        "waveclear",
+        "mobility"
+      ],
+      "spell_triggers": [
+        "split_push"
+      ]
+    }
+  }
+}

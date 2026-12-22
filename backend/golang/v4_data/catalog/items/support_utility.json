@@ -1,0 +1,817 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "branch": "support_utility",
+  "category_es": "Apoyo",
+  "total_upgraded": 22,
+  "upgraded_items": [
+    {
+      "id": "ecos_de_helia",
+      "name": "Ecos de Helia",
+      "media": {
+        "asset_slug": "ecos_de_helia",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Dañar campeones acumula fragmentos; curar o escudar a un aliado consume los fragmentos para curarlo más y dañar al enemigo más cercano.",
+      "ext": {}
+    },
+    {
+      "id": "diadema_susurrante",
+      "name": "Diadema susurrante",
+      "media": {
+        "asset_slug": "diadema_susurrante",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power",
+        "mana"
+      ],
+      "tags": [
+        "enchanter_utility",
+        "mana"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Convierte el maná en poder de curaciones y escudos.",
+      "ext": {}
+    },
+    {
+      "id": "mascara_abisal",
+      "name": "Máscara abisal",
+      "media": {
+        "asset_slug": "mascara_abisal",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Inflige daño mágico adicional al inmovilizar.",
+      "ext": {}
+    },
+    {
+      "id": "incensario_ardiente",
+      "name": "Incensario ardiente",
+      "media": {
+        "asset_slug": "incensario_ardiente",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "as",
+        "heal_shield_power"
+      ],
+      "tags": [
+        "enchanter_utility",
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield",
+        "auto_attacker"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Curar o escudar a un aliado aumenta su velocidad de ataque y le otorga daño mágico al impacto.",
+      "ext": {}
+    },
+    {
+      "id": "baston_de_aguas_fluidas",
+      "name": "Bastón de aguas fluidas",
+      "media": {
+        "asset_slug": "baston_de_aguas_fluidas",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste",
+        "heal_shield_power"
+      ],
+      "tags": [
+        "ability_haste",
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Curar o escudar a un aliado mejora su poder de habilidad y velocidad de habilidades.",
+      "ext": {}
+    },
+    {
+      "id": "convergencia_de_zeke",
+      "name": "Convergencia de Zeke",
+      "media": {
+        "asset_slug": "convergencia_de_zeke",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Inflige daño en área y ralentiza tras usar la definitiva.",
+      "ext": {}
+    },
+    {
+      "id": "trampa_para_yordles",
+      "name": "Trampa para yordles",
+      "media": {
+        "asset_slug": "trampa_para_yordles",
+        "icon_url": ""
+      },
+      "cost": 2400,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aplicar control de adversario potencia a tus aliados y da oro extra.",
+      "ext": {}
+    },
+    {
+      "id": "redencion",
+      "name": "Redención",
+      "media": {
+        "asset_slug": "redencion",
+        "icon_url": ""
+      },
+      "cost": 2450,
+      "active": true,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "active_item",
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Cura a los aliados en un área.",
+      "ext": {}
+    },
+    {
+      "id": "promesa_de_caballero",
+      "name": "Promesa de caballero",
+      "media": {
+        "asset_slug": "promesa_de_caballero",
+        "icon_url": ""
+      },
+      "cost": 2450,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Redirige el daño de tu aliado hacia ti y te cura.",
+      "ext": {}
+    },
+    {
+      "id": "bendicion_de_mikael",
+      "name": "Bendición de Mikael",
+      "media": {
+        "asset_slug": "bendicion_de_mikael",
+        "icon_url": ""
+      },
+      "cost": 2500,
+      "active": true,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "active_item",
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Disipa inmediatamente el control de adversario de un aliado y lo cura.",
+      "ext": {}
+    },
+    {
+      "id": "medallon_de_los_solari_de_hierro",
+      "name": "Medallón de los Solari de Hierro",
+      "media": {
+        "asset_slug": "medallon_de_los_solari_de_hierro",
+        "icon_url": ""
+      },
+      "cost": 2500,
+      "active": true,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "active_item"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Escudo en área para el equipo.",
+      "ext": {}
+    },
+    {
+      "id": "cancion_de_batalla_de_shurelya",
+      "name": "Canción de batalla de Shurelya",
+      "media": {
+        "asset_slug": "cancion_de_batalla_de_shurelya",
+        "icon_url": ""
+      },
+      "cost": 2500,
+      "active": true,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "active_item"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Activa: Otorga gran velocidad de movimiento a ti y a los aliados cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "eco_armonico",
+      "name": "Eco armónico",
+      "media": {
+        "asset_slug": "eco_armonico",
+        "icon_url": ""
+      },
+      "cost": 2500,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Moverse y lanzar habilidades carga Armonía para que tu siguiente curación o escudo restaure vida extra a tu aliado y aliados cercanos.",
+      "ext": {}
+    },
+    {
+      "id": "morellonomicon",
+      "name": "Morellonomicón",
+      "media": {
+        "asset_slug": "morellonomicon",
+        "icon_url": ""
+      },
+      "cost": 2550,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "anti_heal"
+      ],
+      "counters": [
+        "heavy_heal"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "El daño mágico reduce la curación enemiga.",
+      "ext": {}
+    },
+    {
+      "id": "corazon_de_hielo",
+      "name": "Corazón de hielo",
+      "media": {
+        "asset_slug": "corazon_de_hielo",
+        "icon_url": ""
+      },
+      "cost": 2550,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "as",
+        "mana"
+      ],
+      "tags": [
+        "mana",
+        "on_hit_or_as"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "auto_attacker"
+      ],
+      "forbidden_if": [
+        "manaless"
+      ],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Reduce la velocidad de ataque del enemigo.",
+      "ext": {}
+    },
+    {
+      "id": "tunica_del_mediodia",
+      "name": "Túnica del mediodía",
+      "media": {
+        "asset_slug": "tunica_del_mediodia",
+        "icon_url": ""
+      },
+      "cost": 2550,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "hp"
+      ],
+      "tags": [
+        "anti_tank"
+      ],
+      "counters": [
+        "heavy_tank"
+      ],
+      "synergies_with": [
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Aumenta la vida máxima cuando te queda poca vida.",
+      "ext": {}
+    },
+    {
+      "id": "mandato_imperial",
+      "name": "Mandato imperial",
+      "media": {
+        "asset_slug": "mandato_imperial",
+        "icon_url": ""
+      },
+      "cost": 2600,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "anti_cc"
+      ],
+      "counters": [
+        "heavy_cc"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "El control de adversario otorga daño adicional a los aliados.",
+      "ext": {}
+    },
+    {
+      "id": "tridente_de_oceanida",
+      "name": "Tridente de oceánida",
+      "media": {
+        "asset_slug": "tridente_de_oceanida",
+        "icon_url": ""
+      },
+      "cost": 2600,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "anti_shield"
+      ],
+      "counters": [
+        "heavy_shield"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Reduce los escudos enemigos.",
+      "ext": {}
+    },
+    {
+      "id": "virtud_radiante",
+      "name": "Virtud radiante",
+      "media": {
+        "asset_slug": "virtud_radiante",
+        "icon_url": ""
+      },
+      "cost": 2650,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "heal_shield_power"
+      ],
+      "tags": [
+        "enchanter_utility"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "ally_heal_or_shield"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al lanzar tu habilidad definitiva, cura a los aliados.",
+      "ext": {}
+    },
+    {
+      "id": "velo_del_amanecer",
+      "name": "Velo del amanecer",
+      "media": {
+        "asset_slug": "velo_del_amanecer",
+        "icon_url": ""
+      },
+      "cost": 2700,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Los efectos de inmovilización infligen daño y revelan los alrededores.",
+      "ext": {}
+    },
+    {
+      "id": "malla_de_espinas",
+      "name": "Malla de espinas",
+      "media": {
+        "asset_slug": "malla_de_espinas",
+        "icon_url": ""
+      },
+      "cost": 2850,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "armor"
+      ],
+      "tags": [
+        "anti_ad",
+        "anti_heal"
+      ],
+      "counters": [
+        "heavy_ad",
+        "heavy_heal"
+      ],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Refleja daño y reduce la curación enemiga.",
+      "ext": {}
+    },
+    {
+      "id": "florescencia_sepulcral",
+      "name": "Florescencia sepulcral",
+      "media": {
+        "asset_slug": "florescencia_sepulcral",
+        "icon_url": ""
+      },
+      "cost": 3000,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "sustain"
+      ],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "magic_pen_pct",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Restaura vida en área al asesinar a un campeón.",
+      "ext": {}
+    }
+  ],
+  "mid_tier_items": [],
+  "starter_items": [
+    {
+      "id": "hoz_espectral",
+      "name": "Hoz espectral",
+      "media": {
+        "asset_slug": "hoz_espectral",
+        "icon_url": ""
+      },
+      "cost": 500,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [
+        "split_push"
+      ],
+      "counters": [],
+      "synergies_with": [
+        "turret_shred"
+      ],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Objeto inicial de Soporte ofensivo: ataca a campeones y estructuras para conseguir oro y evolucionar a Creciente de Sombras.",
+      "ext": {}
+    },
+    {
+      "id": "escudo_reliquia",
+      "name": "Escudo reliquia",
+      "media": {
+        "asset_slug": "escudo_reliquia",
+        "icon_url": ""
+      },
+      "cost": 500,
+      "active": false,
+      "damage_type": "utility",
+      "stats": {},
+      "scales_with": [
+        "haste"
+      ],
+      "tags": [],
+      "counters": [],
+      "synergies_with": [],
+      "forbidden_if": [],
+      "unique_passive_group": "",
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "buffed": false,
+        "nerfed": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Objeto inicial de Soporte defensivo: ejecuta súbditos para compartir oro y curar a tu aliado, evolucionando a Baluarte de la Montaña.",
+      "ext": {}
+    }
+  ]
+}

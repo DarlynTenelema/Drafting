@@ -33,6 +33,8 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   static const String _historyPrefsKey = 'aureon_coach_chat_history_v2';
   static const String _autoSpeakPrefsKey = 'aureon_auto_speak_v1';
   static const int _maxAttachments = 5;
+  // Modo solo texto activo temporalmente: oculta botones de "Entrenar" y envío de fotos.
+  final bool _enableMediaAndTraining = false;
 
   final TextEditingController _inputCtrl = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
@@ -550,7 +552,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             })
         .toList();
     final trimmedHistory =
-        allHistory.length > 6 ? allHistory.sublist(allHistory.length - 6) : allHistory;
+        allHistory.length > 4 ? allHistory.sublist(allHistory.length - 4) : allHistory;
 
     final reqId = DateTime.now().millisecondsSinceEpoch.toString();
 
@@ -580,14 +582,13 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     _scrollToBottom();
 
     try {
+      // Modo texto puro directo a Gemini 2.5 Flash (sin inyectar datasets V4 ni contexto de capturas)
       final res = await ApiClient.post(
         '/api/v1/coach/chat',
         authenticated: true,
         body: {
           'message': userText,
           'history': trimmedHistory,
-          if (combinedJson != null && combinedJson.trim().isNotEmpty)
-            'screenshot_context': combinedJson,
           'language': _langCode,
         },
       );
@@ -657,30 +658,26 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       'Apprendre à utiliser "Aureon"',
     );
     final answer = _tr(
-      '¡Hola! Así puedes aprovechar a Aureon al máximo en 4 pasos:\n\n'
-      '1. Toca el botón circular (+) Entrenar arriba a la derecha.\n'
-      '2. Sube capturas de tus estadísticas de Wild Rift en cualquiera de los 5 espacios libres, sin importar el orden (puede ser tu perfil general, campeones masterizados, historial de partidas, objetos, daño o runas).\n'
-      '3. Pulsa "Analizar y guardar perfil": el sistema leerá tus fotos automáticamente y guardará tu perfil real (rango, rol fuerte, campeones que dominas, fortalezas y debilidades).\n'
-      '4. Regresa aquí y pregúntame lo que quieras: con qué campeón subir más rápido, qué estás fallando en tus partidas, cómo mejorar tus builds o cómo corregir rachas de derrotas.\n\n'
-      'Tip: cada espacio se puede actualizar cada 30 días para que tu perfil siempre esté al día.',
-      'Hi! Here is how to get the most out of Aureon in 4 steps:\n\n'
-      '1. Tap the circular (+) Entrenar button at the top right.\n'
-      '2. Upload any Wild Rift stat screenshots into any of the 5 open slots in any order (profile, mastered champions, match history, items, damage, or runes).\n'
-      '3. Tap "Analyze & save profile": the system automatically reads your images and saves your real player profile.\n'
-      '4. Come back here and chat with me about how to climb faster, fix mistakes, and optimize your champion pool.\n\n'
-      'Tip: each slot refreshes every 30 days so you can keep your profile up to date.',
-      'Oi! Veja como aproveitar o Aureon ao máximo em 4 passos:\n\n'
-      '1. Toque no botão circular (+) Entrenar no canto superior direito.\n'
-      '2. Envie prints das suas estatísticas do Wild Rift em qualquer um dos 5 espaços livres, sem ordem obrigatória.\n'
-      '3. Toque em "Analisar e salvar perfil" para o sistema aprender como você joga.\n'
-      '4. Volte aqui e converse comigo sobre como subir de elo, melhorar builds e corrigir erros.\n\n'
-      'Dica: cada espaço pode ser atualizado a cada 30 dias.',
-      'Salut ! Voici comment profiter au maximum d\'Aureon en 4 étapes :\n\n'
-      '1. Appuie sur le bouton circulaire (+) Entrenar en haut à droite.\n'
-      '2. Envoie tes captures de stats Wild Rift dans n\'importe lequel des 5 emplacements libres, sans ordre imposé.\n'
-      '3. Appuie sur "Analyser et enregistrer" pour créer ton profil réel.\n'
-      '4. Reviens ici pour discuter avec moi sur tes champions, builds et axes de progression.\n\n'
-      'Astuce : chaque emplacement se renouvelle tous les 30 jours.',
+      '¡Hola! Así puedes aprovechar a Aureon al máximo:\n\n'
+      '1. Pregúntame sobre cualquier campeón, matchup, build o runas de Wild Rift.\n'
+      '2. Cuéntame qué rol juegas o en qué rango estás para darte consejos más concretos.\n'
+      '3. Pídeme ayuda sobre macro, control de oleadas, rotaciones a objetivos o cómo evitar rachas de derrotas.\n\n'
+      'Tip: cuanto más específica sea tu pregunta (por ejemplo: "¿Cómo jugar Darius contra Teemo en Barón?"), mejor será el consejo.',
+      'Hi! Here is how to get the most out of Aureon:\n\n'
+      '1. Ask me about any Wild Rift champion, matchup, build, or runes.\n'
+      '2. Share your role or current rank for more tailored advice.\n'
+      '3. Ask about macro, wave control, objective rotations, or breaking losing streaks.\n\n'
+      'Tip: the more specific your question (e.g. "How do I play Darius vs Teemo in Baron lane?"), the better the advice.',
+      'Oi! Veja como aproveitar o Aureon ao máximo:\n\n'
+      '1. Pergunte sobre qualquer campeão, matchup, build ou runas do Wild Rift.\n'
+      '2. Diga qual rota você joga ou seu elo atual para dicas mais precisas.\n'
+      '3. Peça ajuda sobre macro, controle de rotas, objetivos ou como sair de sequências de derrotas.\n\n'
+      'Dica: quanto mais específica for sua pergunta, melhor será o conselho.',
+      'Salut ! Voici comment profiter au maximum d\'Aureon :\n\n'
+      '1. Pose-moi des questions sur n\'importe quel champion, matchup, build ou runes Wild Rift.\n'
+      '2. Indique ton rôle ou ton rang actuel pour des conseils plus précis.\n'
+      '3. Demande de l\'aide sur la macro, la gestion de vagues, les objectifs ou pour casser une série de défaites.\n\n'
+      'Astuce : plus ta question est précise, meilleur sera le conseil.',
     );
 
     setState(() {
@@ -701,10 +698,10 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             'Apprendre à utiliser "Aureon"',
           ),
           subtitle: _tr(
-            'Descubre paso a paso cómo entrenarme con tus estadísticas y aprovecharme al máximo',
-            'Step-by-step guide to train me with your stats and get the best coaching',
-            'Passo a passo para me treinar com suas estatísticas e evoluir mais rápido',
-            'Guide étape par étape pour m\'entraîner avec tes statistiques',
+            'Descubre qué puedes preguntarme sobre campeones, builds, runas y macro en Wild Rift',
+            'See what you can ask me about Wild Rift champions, builds, runes, and macro',
+            'Veja o que você pode me perguntar sobre campeões, builds, runas e macro no Wild Rift',
+            'Découvre ce que tu peux me demander sur les champions, builds, runes et la macro',
           ),
         ),
       ];
@@ -793,53 +790,55 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               ],
             ),
           ),
-          InkWell(
-            onTap: _isSending ? null : _openProfileStatsScreen,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _playerProfileMemory.isNotEmpty
-                          ? AppTheme.hextechEmerald.withValues(alpha: 0.2)
-                          : AppTheme.hextechGold.withValues(alpha: 0.18),
-                      border: Border.all(
+          if (_enableMediaAndTraining) ...[
+            InkWell(
+              onTap: _isSending ? null : _openProfileStatsScreen,
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _playerProfileMemory.isNotEmpty
+                            ? AppTheme.hextechEmerald.withValues(alpha: 0.2)
+                            : AppTheme.hextechGold.withValues(alpha: 0.18),
+                        border: Border.all(
+                          color: _playerProfileMemory.isNotEmpty
+                              ? AppTheme.hextechEmerald
+                              : AppTheme.hextechGold,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 20,
                         color: _playerProfileMemory.isNotEmpty
                             ? AppTheme.hextechEmerald
                             : AppTheme.hextechGold,
-                        width: 1.5,
                       ),
                     ),
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 20,
-                      color: _playerProfileMemory.isNotEmpty
-                          ? AppTheme.hextechEmerald
-                          : AppTheme.hextechGold,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Entrenar',
+                      style: TextStyle(
+                        color: _playerProfileMemory.isNotEmpty
+                            ? AppTheme.hextechEmerald
+                            : AppTheme.hextechGold,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Entrenar',
-                    style: TextStyle(
-                      color: _playerProfileMemory.isNotEmpty
-                          ? AppTheme.hextechEmerald
-                          : AppTheme.hextechGold,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 4),
+            const SizedBox(width: 4),
+          ],
           IconButton(
             tooltip: _autoSpeak
                 ? _tr('Desactivar voz automática', 'Disable auto-read', 'Desativar voz automática', 'Désactiver la lecture auto')
@@ -896,10 +895,10 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
           const SizedBox(height: 6),
           Text(
             _tr(
-              'Tu Coach amigo de Wild Rift. Súbeme hasta 5 capturas de tu partida o perfil y las analizamos juntos 💙',
-              'Your friendly Wild Rift Coach. Upload up to 5 match or profile screenshots and let\'s review them together 💙',
-              'Seu Coach amigo de Wild Rift. Envie até 5 prints da sua partida ou perfil e analisamos juntos 💙',
-              'Ton Coach ami Wild Rift. Envoie jusqu\'à 5 captures de ta game ou de ton profil et analysons-les ensemble 💙',
+              'Tu Coach de Wild Rift. Pregúntame sobre campeones, matchups, builds, runas o macro para mejorar tus partidas 💙',
+              'Your Wild Rift Coach. Ask me about champions, matchups, builds, runes, or macro to level up your games 💙',
+              'Seu Coach de Wild Rift. Pergunte sobre campeões, matchups, builds, runas ou macro para evoluir nas partidas 💙',
+              'Ton Coach Wild Rift. Pose-moi des questions sur les champions, matchups, builds, runes ou la macro 💙',
             ),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white60, fontSize: 13.2, height: 1.45),
@@ -1341,33 +1340,34 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       ),
       child: Row(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                tooltip: _tr('Subir hasta 5 capturas', 'Upload up to 5 screenshots', 'Enviar até 5 prints', 'Envoyer jusqu\'à 5 captures'),
-                onPressed: (_isSending || _isParsingImages) ? null : () => _showPhotoSourceSheet(),
-                icon: Icon(
-                  Icons.add_circle_outline_rounded,
-                  color: _pendingAttachments.isNotEmpty ? AppTheme.hextechCyan : Colors.white70,
-                  size: 26,
-                ),
-              ),
-              if (_pendingAttachments.isNotEmpty)
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(color: AppTheme.hextechCyan, shape: BoxShape.circle),
-                    child: Text(
-                      '${_pendingAttachments.length}',
-                      style: const TextStyle(color: Colors.black, fontSize: 9.5, fontWeight: FontWeight.w800),
-                    ),
+          if (_enableMediaAndTraining)
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  tooltip: _tr('Subir hasta 5 capturas', 'Upload up to 5 screenshots', 'Enviar até 5 prints', 'Envoyer jusqu\'à 5 captures'),
+                  onPressed: (_isSending || _isParsingImages) ? null : () => _showPhotoSourceSheet(),
+                  icon: Icon(
+                    Icons.add_circle_outline_rounded,
+                    color: _pendingAttachments.isNotEmpty ? AppTheme.hextechCyan : Colors.white70,
+                    size: 26,
                   ),
                 ),
-            ],
-          ),
+                if (_pendingAttachments.isNotEmpty)
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(color: AppTheme.hextechCyan, shape: BoxShape.circle),
+                      child: Text(
+                        '${_pendingAttachments.length}',
+                        style: const TextStyle(color: Colors.black, fontSize: 9.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           Expanded(
             child: TextField(
               controller: _inputCtrl,
@@ -1375,6 +1375,8 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
               enabled: !_isSending,
               minLines: 1,
               maxLines: 4,
+              maxLength: 600,
+              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
               style: const TextStyle(color: Colors.white, fontSize: 14.5),
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _sendMessage(),

@@ -1,0 +1,24 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "game_pace": "mid_snowball",
+  "season_theme": "Wild Rift 7.3+ (Botas Nivel 3 + Objetos Activos Completos)",
+  "objective_priority_order": [
+    "heraldo_de_la_grieta",
+    "dragon_infernal",
+    "dragon_hielo",
+    "baron_nashor",
+    "dragon_anciano"
+  ],
+  "macro_rules": [
+    "En minuto 5:00 evalúa prioridad de línea: si tu equipo tiene mejor pelea temprana o presión en Top/Mid, prioriza Heraldo para cobrar placas antes de las 7:30.",
+    "Con Botas Nivel 3 (2000-2200g), completar la evolución defensiva (Avance blindado / Trituradoras encadenadas) cambia drásticamente los duelos contra composiciones full AD o full AP.",
+    "Objetos activos clave como Reloj de arena de Zhonya, Cimitarra mercurial, Redención y Solari ocupan slot completo de objeto y no encantamiento de bota.",
+    "A partir del minuto 12:00, el control de visión alrededor del Barón Nashor define la partida; evita mostrar al jungla en el lado opuesto del mapa."
+  ],
+  "active_meta_shifts": [
+    "Rek'Sai activa en el catálogo oficial (144 campeones).",
+    "Botas Nivel 3 y objetos activos completos vigentes en todas las líneas."
+  ],
+  "ext": {}
+}

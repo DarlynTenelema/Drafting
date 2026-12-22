@@ -466,3 +466,144 @@ func UploadWrKnowledgeIcon(w http.ResponseWriter, r *http.Request) {
 		"url":          "/wr-data/icons/" + category + "/" + slug,
 	})
 }
+
+var (
+	v4DirOnce       sync.Once
+	v4ResolvedDir   string
+	v4PatchBriefMu  sync.Once
+	v4PatchBriefStr string
+)
+
+type v4PatchMetaDoc struct {
+	Patch                  string   `json:"patch"`
+	SeasonTheme            string   `json:"season_theme"`
+	ObjectivePriorityOrder []string `json:"objective_priority_order"`
+	MacroRules             []string `json:"macro_rules"`
+	ActiveMetaShifts       []string `json:"active_meta_shifts"`
+}
+
+// GetV4FirstTurnPatchBrief lee una sola vez (en caché RAM) `world/patch_meta.json` del árbol V4
+// y construye una ficha compacta (~160-190 tokens) para inyectar ÚNICAMENTE en el primer turno
+// de cada conversación nueva de Aureon Chat, evitando confusiones con LoL PC a costo mínimo.
+func GetV4FirstTurnPatchBrief() string {
+	v4PatchBriefMu.Do(func() {
+		baseDir := resolveV4DataDir()
+		if baseDir == "" {
+			return
+		}
+		raw, err := os.ReadFile(filepath.Join(baseDir, "world", "patch_meta.json"))
+		if err != nil || len(raw) == 0 {
+			return
+		}
+		var doc v4PatchMetaDoc
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return
+		}
+		var sb strings.Builder
+		patch := strings.TrimSpace(doc.Patch)
+		if patch == "" {
+			patch = "actual"
+		}
+		sb.WriteString(fmt.Sprintf("[CONTEXTO_OFICIAL_WILD_RIFT parche=%s]\n", patch))
+		if t := strings.TrimSpace(doc.SeasonTheme); t != "" {
+			sb.WriteString("Tema vigente: " + t + ".\n")
+		}
+		if len(doc.ObjectivePriorityOrder) > 0 {
+			objs := make([]string, 0, len(doc.ObjectivePriorityOrder))
+			for _, o := range doc.ObjectivePriorityOrder {
+				objs = append(objs, strings.ReplaceAll(o, "_", " "))
+			}
+			sb.WriteString("Prioridad de objetivos: " + strings.Join(objs, " > ") + ".\n")
+		}
+		if len(doc.ActiveMetaShifts) > 0 {
+			sb.WriteString("Novedades del parche: " + strings.Join(doc.ActiveMetaShifts, " ") + "\n")
+		}
+		if len(doc.MacroRules) > 0 {
+			limit := len(doc.MacroRules)
+			if limit > 3 {
+				limit = 3
+			}
+			sb.WriteString("Reglas reales de Wild Rift: " + strings.Join(doc.MacroRules[:limit], " "))
+		}
+		v4PatchBriefStr = strings.TrimSpace(sb.String())
+	})
+	return v4PatchBriefStr
+}
+
+func resolveV4DataDir() string {
+	v4DirOnce.Do(func() {
+		candidates := []string{
+			strings.TrimSpace(config.GetEnv("V4_DATA_DIR", "")),
+			filepath.Join("v4_data"),
+			filepath.Join(".", "v4_data"),
+			filepath.Join("..", "..", "website", "data", "v4"),
+			filepath.Join("..", "website", "data", "v4"),
+			filepath.Join("website", "data", "v4"),
+		}
+		for _, c := range candidates {
+			if c == "" {
+				continue
+			}
+			if st, err := os.Stat(filepath.Join(c, "manifest.json")); err == nil && !st.IsDir() {
+				if abs, err := filepath.Abs(c); err == nil {
+					v4ResolvedDir = abs
+					return
+				}
+				v4ResolvedDir = c
+				return
+			}
+		}
+	})
+	return v4ResolvedDir
+}
+
+// ServeV4KnowledgeFile sirve de forma segura el árbol estático V4 (`/data/v4/*`)
+// directamente desde Railway/Go, sin necesidad de desplegar un sitio web aparte.
+func ServeV4KnowledgeFile(w http.ResponseWriter, r *http.Request) {
+	baseDir := resolveV4DataDir()
+	if baseDir == "" {
+		http.Error(w, "V4 knowledge tree not available on server", http.StatusNotFound)
+		return
+	}
+
+	rawRel := strings.TrimPrefix(chi.URLParam(r, "*"), "/")
+	if rawRel == "" || strings.Contains(rawRel, "..") || strings.Contains(rawRel, "\\") {
+		http.Error(w, "Invalid path", http.StatusBadRequest)
+		return
+	}
+
+	cleanRel := filepath.Clean(filepath.FromSlash(rawRel))
+	if strings.HasPrefix(cleanRel, "..") || filepath.IsAbs(cleanRel) {
+		http.Error(w, "Invalid path", http.StatusBadRequest)
+		return
+	}
+
+	ext := strings.ToLower(filepath.Ext(cleanRel))
+	switch ext {
+	case ".json", ".bin", ".webp", ".png", ".jpg":
+	default:
+		http.Error(w, "Unsupported file type", http.StatusForbidden)
+		return
+	}
+
+	fullPath := filepath.Join(baseDir, cleanRel)
+	absFull, err := filepath.Abs(fullPath)
+	if err != nil || !strings.HasPrefix(absFull, baseDir) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	info, err := os.Stat(absFull)
+	if err != nil || info.IsDir() {
+		http.Error(w, "File not found", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if strings.EqualFold(cleanRel, "manifest.json") {
+		w.Header().Set("Cache-Control", "public, max-age=300")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	}
+	http.ServeFile(w, r, absFull)
+}

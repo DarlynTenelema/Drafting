@@ -1,0 +1,420 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "rune_system_rules": "En Wild Rift una página de runas consta exactamente de: 1 Runa Clave + 3 Runas de la Rama Principal (1 de cada fila) + 1 Runa de una Rama Secundaria. PROHIBIDO recomendar runas exclusivas de LoL PC que no existan en este archivo (como Cosecha de almas de PC antigua, Presencia de ánimo, Entrega de galletas, Calzado mágico,Mercado del futuro, etc.).",
+  "keystones": [
+    {
+      "id": "electrocutar",
+      "name": "Electrocutar",
+      "en": "Electrocute",
+      "media": {
+        "asset_slug": "electrocutar",
+        "icon_url": ""
+      },
+      "category": "Daño explosivo",
+      "tags": [
+        "burst",
+        "short_trade"
+      ],
+      "good_for_branches": [
+        "assassin_ad",
+        "mage_ap"
+      ],
+      "triggers": [
+        "vs_squishy"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "En 3 s, golpea a un mismo campeón enemigo con 3 ataques básicos o habilidades para infligir 60-210 de daño adaptable adicional (20-13 s enfriamiento).",
+      "ext": {}
+    },
+    {
+      "id": "cosecha_oscura",
+      "name": "Cosecha oscura",
+      "en": "Dark Harvest",
+      "media": {
+        "asset_slug": "cosecha_oscura",
+        "icon_url": ""
+      },
+      "category": "Daño adicional, amplificación de acumulaciones",
+      "tags": [
+        "burst",
+        "execute",
+        "snowball"
+      ],
+      "good_for_branches": [
+        "assassin_ad",
+        "mage_ap"
+      ],
+      "triggers": [
+        "vs_squishy",
+        "snowball"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al dañar a un campeón con menos del 50% de vida, infliges daño adaptable y cosechas su alma (+11 daño permanente por alma). Enfriamiento 20 s, se reinicia a 1 s con asesinatos o asistencias.",
+      "ext": {}
+    },
+    {
+      "id": "fortalecimiento",
+      "name": "Fortalecimiento",
+      "en": "Empowerment",
+      "media": {
+        "asset_slug": "fortalecimiento",
+        "icon_url": ""
+      },
+      "category": "Daño adicional contra campeones",
+      "tags": [
+        "burst",
+        "3_hit_amp"
+      ],
+      "good_for_branches": [
+        "marksman",
+        "fighter_bruiser"
+      ],
+      "triggers": [
+        "vs_squishy",
+        "early_lane"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al asestar 3 ataques consecutivos a un campeón enemigo, inflige 40-165 de daño adaptable adicional y potencia todo el daño que infliges un 8% hasta abandonar el combate.",
+      "ext": {}
+    },
+    {
+      "id": "compas_letal",
+      "name": "Compás letal",
+      "en": "Lethal Tempo",
+      "media": {
+        "asset_slug": "compas_letal",
+        "icon_url": ""
+      },
+      "category": "Velocidad de ataque",
+      "tags": [
+        "attack_speed",
+        "dps",
+        "late_scale"
+      ],
+      "good_for_branches": [
+        "marksman",
+        "fighter_bruiser"
+      ],
+      "triggers": [
+        "vs_tank",
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Acumula velocidad de ataque hasta 6 veces al atacar campeones. Con acumulaciones máximas, los ataques disparan una bala adicional que inflige daño adaptable escalable con tu velocidad de ataque adicional.",
+      "ext": {}
+    },
+    {
+      "id": "pies_veloces",
+      "name": "Pies veloces",
+      "en": "Fleet Footwork",
+      "media": {
+        "asset_slug": "pies_veloces",
+        "icon_url": ""
+      },
+      "category": "Movilidad, curación",
+      "tags": [
+        "sustain",
+        "mobility",
+        "safe_lane"
+      ],
+      "good_for_branches": [
+        "marksman",
+        "fighter_bruiser",
+        "assassin_ad"
+      ],
+      "triggers": [
+        "vs_poke",
+        "hard_lane"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Con 100 acumulaciones de Energía, el siguiente ataque gana +40% velocidad de ataque, cura 15-110 de vida, da +20% velocidad de movimiento por 1 s y al atacar a un campeón restaura 8% del maná o energía faltante.",
+      "ext": {}
+    },
+    {
+      "id": "conquistador",
+      "name": "Conquistador",
+      "en": "Conqueror",
+      "media": {
+        "asset_slug": "conquistador",
+        "icon_url": ""
+      },
+      "category": "Acumula daño y succión",
+      "tags": [
+        "extended_fights",
+        "sustain",
+        "adaptable"
+      ],
+      "good_for_branches": [
+        "fighter_bruiser",
+        "mage_ap",
+        "marksman"
+      ],
+      "triggers": [
+        "vs_tank",
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Golpear a un campeón otorga hasta 6 acumulaciones de fuerza adaptable. Con el máximo de acumulaciones, obtienes omnisucción adicional.",
+      "ext": {}
+    },
+    {
+      "id": "garras_del_inmortal",
+      "name": "Garras del inmortal",
+      "en": "Grasp of the Undying",
+      "media": {
+        "asset_slug": "garras_del_inmortal",
+        "icon_url": ""
+      },
+      "category": "Tanque, curación",
+      "tags": [
+        "tank_scaling",
+        "hp_stack",
+        "melee_trade"
+      ],
+      "good_for_branches": [
+        "tank_resistances",
+        "fighter_bruiser"
+      ],
+      "triggers": [
+        "melee_lane",
+        "extended_fights"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Cada 3 s en combate potencia tu siguiente ataque contra un campeón con 3% de tu vida máxima como daño mágico, te cura 1.3% y otorga +8 de vida permanente (efectos reducidos 60% a distancia).",
+      "ext": {}
+    },
+    {
+      "id": "guardian",
+      "name": "Guardián",
+      "en": "Guardian",
+      "media": {
+        "asset_slug": "guardian",
+        "icon_url": ""
+      },
+      "category": "Protección, escudo",
+      "tags": [
+        "peel",
+        "ally_shield",
+        "anti_burst"
+      ],
+      "good_for_branches": [
+        "support_utility",
+        "tank_resistances"
+      ],
+      "triggers": [
+        "vs_burst",
+        "protect_carry"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Protege a aliados cercanos o alcanzados por tus habilidades; al recibir daño relevante ambos obtienen un escudo de 40-165 (+6% vida adicional +15% AP) durante 1.5 s.",
+      "ext": {}
+    },
+    {
+      "id": "aery",
+      "name": "Aery",
+      "en": "Summon Aery",
+      "media": {
+        "asset_slug": "aery",
+        "icon_url": ""
+      },
+      "category": "Desgaste, protección",
+      "tags": [
+        "poke",
+        "shield_heal_amp"
+      ],
+      "good_for_branches": [
+        "support_utility",
+        "mage_ap"
+      ],
+      "triggers": [
+        "enchanter",
+        "lane_poke"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Tus ataques y habilidades envían a Aery a un objetivo para dañar a enemigos (15-70) u otorgar un escudo a los aliados (20-100).",
+      "ext": {}
+    },
+    {
+      "id": "cometa_arcano",
+      "name": "Cometa arcano",
+      "en": "Arcane Comet",
+      "media": {
+        "asset_slug": "cometa_arcano",
+        "icon_url": ""
+      },
+      "category": "Hostigar desde lejos, amplificación de acumulaciones",
+      "tags": [
+        "poke",
+        "scaling_poke"
+      ],
+      "good_for_branches": [
+        "mage_ap",
+        "support_utility"
+      ],
+      "triggers": [
+        "vs_immobile",
+        "long_range"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Infligir daño con una habilidad proyecta un cometa a la ubicación del campeón enemigo. Cada impacto de cometa contra campeones aumenta permanentemente el daño de los siguientes cometas (+2 por impacto).",
+      "ext": {}
+    },
+    {
+      "id": "irrupcion_de_fase",
+      "name": "Irrupción de fase",
+      "en": "Phase Rush",
+      "media": {
+        "asset_slug": "irrupcion_de_fase",
+        "icon_url": ""
+      },
+      "category": "Movilidad, velocidad de habilidades",
+      "tags": [
+        "mobility",
+        "kite",
+        "slow_resist"
+      ],
+      "good_for_branches": [
+        "mage_ap",
+        "fighter_bruiser"
+      ],
+      "triggers": [
+        "vs_slows",
+        "vs_dive"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Golpear a un campeón 3 veces en 4 s otorga gran velocidad de movimiento (40%-60% cuerpo a cuerpo, 20%-35% distancia), +10 de velocidad de habilidades básicas y reduce 20% el enfriamiento restante de habilidades básicas.",
+      "ext": {}
+    },
+    {
+      "id": "primer_golpe",
+      "name": "Primer golpe",
+      "en": "First Strike",
+      "media": {
+        "asset_slug": "primer_golpe",
+        "icon_url": ""
+      },
+      "category": "Iniciación, amplificación de daño, oro adicional",
+      "tags": [
+        "gold_accel",
+        "burst",
+        "poke"
+      ],
+      "good_for_branches": [
+        "assassin_ad",
+        "mage_ap",
+        "marksman"
+      ],
+      "triggers": [
+        "vs_melee",
+        "snowball"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Iniciar combate contra un campeón enemigo te otorga 10 de oro y +7% de daño verdadero adicional durante 3 s, ganando oro equivalente al daño adicional infligido (60% cuerpo a cuerpo, 45% a distancia).",
+      "ext": {}
+    },
+    {
+      "id": "soberano_gelido",
+      "name": "Soberano gélido",
+      "en": "Glacial Augment",
+      "media": {
+        "asset_slug": "soberano_gelido",
+        "icon_url": ""
+      },
+      "category": "Control, ralentización",
+      "tags": [
+        "cc_zone",
+        "engage",
+        "resistances_scaling"
+      ],
+      "good_for_branches": [
+        "tank_resistances",
+        "support_utility"
+      ],
+      "triggers": [
+        "teamfight_engage"
+      ],
+      "forbidden_if": [],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h",
+        "patch_note": ""
+      },
+      "effect": "Al inmovilizar a un campeón enemigo forma 3 rayos de hielo que ralentizan durante 3 s, te otorga una capa de hielo protector (+35 y +75% armadura/RM por 2.5 s) que luego explota infligiendo daño mágico en área.",
+      "ext": {}
+    }
+  ]
+}

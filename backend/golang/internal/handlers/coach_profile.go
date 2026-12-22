@@ -344,16 +344,23 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 	}
 	lang = gemini.NormalizeLanguage(lang)
 
-	mcpPatchContext := BuildCoachMiniRAG(req.Message, req.ScreenshotContext, profile.LocalAiMemory)
+	// Modo texto puro directo a Gemini 2.5 Flash:
+	// Solo en el primer mensaje de una conversación nueva (sin historial) inyectamos una vez
+	// el resumen compacto del parche oficial de Wild Rift desde caché en RAM (~180 tokens).
+	// En los mensajes siguientes de la misma conversación no se vuelve a consultar ni inyectar.
+	firstTurnPatchContext := ""
+	if len(req.History) == 0 {
+		firstTurnPatchContext = GetV4FirstTurnPatchBrief()
+	}
 
 	chatRes, err := gemini.CoachChatReply(
 		r.Context(),
 		req.Message,
 		req.History,
-		profile.LocalAiMemory,
-		req.ScreenshotContext,
+		"",
+		"",
 		lang,
-		mcpPatchContext,
+		firstTurnPatchContext,
 	)
 	if err != nil {
 		log.Printf("CoachChat Error: %v", err)

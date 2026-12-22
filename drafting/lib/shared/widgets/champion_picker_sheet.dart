@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/wr_math_engine_service.dart';
 import '../../theme/app_theme.dart';
 import 'hextech_ui.dart';
 
@@ -31,22 +32,47 @@ class ChampionPickerSheet extends StatefulWidget {
 
 class _ChampionPickerSheetState extends State<ChampionPickerSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
+  List<String> _allChampions = [];
   List<String> _filtered = [];
 
   @override
   void initState() {
     super.initState();
-    _filtered = AppConstants.wildRiftChampions;
+    _syncChampionsFromV4();
+    WrMathEngineService.instance.otaRevision.addListener(_syncChampionsFromV4);
+    WrMathEngineService.instance.ensureLoaded().then((_) {
+      if (mounted) _syncChampionsFromV4();
+    });
     _searchCtrl.addListener(_onSearchChanged);
+  }
+
+  void _syncChampionsFromV4() {
+    final live = WrMathEngineService.instance.allChampions
+        .map((c) => c.name)
+        .toList();
+    final source = live.isNotEmpty ? live : AppConstants.wildRiftChampions;
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final nextFiltered = query.isEmpty
+        ? source
+        : source.where((c) => c.toLowerCase().contains(query)).toList();
+    if (!mounted) {
+      _allChampions = source;
+      _filtered = nextFiltered;
+      return;
+    }
+    setState(() {
+      _allChampions = source;
+      _filtered = nextFiltered;
+    });
   }
 
   void _onSearchChanged() {
     final query = _searchCtrl.text.trim().toLowerCase();
     setState(() {
       if (query.isEmpty) {
-        _filtered = AppConstants.wildRiftChampions;
+        _filtered = _allChampions;
       } else {
-        _filtered = AppConstants.wildRiftChampions
+        _filtered = _allChampions
             .where((c) => c.toLowerCase().contains(query))
             .toList();
       }
@@ -55,6 +81,7 @@ class _ChampionPickerSheetState extends State<ChampionPickerSheet> {
 
   @override
   void dispose() {
+    WrMathEngineService.instance.otaRevision.removeListener(_syncChampionsFromV4);
     _searchCtrl.dispose();
     super.dispose();
   }

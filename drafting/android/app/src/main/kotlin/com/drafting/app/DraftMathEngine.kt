@@ -276,7 +276,141 @@ object DraftMathEngine {
     fun getChampionNamesByLengthDesc(): List<String> = sortedChampNamesDesc
 
     @Synchronized
+    fun invalidate() {
+        loaded = false
+        loadedOtaSha = ""
+    }
+
+    private fun tryLoadFromV4Store(context: Context): Boolean {
+        return try {
+            val champsDoc = V4KnowledgeStore.readJson(context, "champions/index.json") ?: return false
+            val synDoc = V4KnowledgeStore.readJson(context, "core/synergies_counters.json") ?: return false
+            val champsObj = champsDoc.optJSONObject("champions") ?: return false
+            if (champsObj.length() < 100) return false
+
+            lanes.clear()
+            champions.clear()
+            lookup.clear()
+            hardCounters.clear()
+            duos.clear()
+
+            wCnt = parseMatrix(synDoc.optJSONArray("w_cnt"))
+            wSyn = parseMatrix(synDoc.optJSONArray("w_syn"))
+
+            synDoc.optJSONObject("hard_counters")?.let { hcObj ->
+                for (k in hcObj.keys()) {
+                    val arr = hcObj.getJSONArray(k)
+                    val set = HashSet<String>(arr.length())
+                    for (i in 0 until arr.length()) set.add(arr.getString(i))
+                    hardCounters[k] = set
+                }
+            }
+
+            synDoc.optJSONObject("duos")?.let { dObj ->
+                for (k in dObj.keys()) {
+                    val arr = dObj.getJSONArray(k)
+                    val set = HashSet<String>(arr.length())
+                    for (i in 0 until arr.length()) set.add(arr.getString(i))
+                    duos[k] = set
+                }
+            }
+
+            val laneMapMut = HashMap<String, MutableList<String>>()
+            synDoc.optJSONObject("lanes")?.let { lanesObj ->
+                for (laneKey in lanesObj.keys()) {
+                    val arr = lanesObj.getJSONArray(laneKey)
+                    val list = ArrayList<String>(arr.length())
+                    for (i in 0 until arr.length()) list.add(arr.getString(i))
+                    laneMapMut[laneKey] = list
+                }
+            }
+
+            for (champName in champsObj.keys()) {
+                val cObj = champsObj.getJSONObject(champName)
+                val rArr = cObj.optJSONArray("roles")
+                val rList = ArrayList<String>(rArr?.length() ?: 0)
+                if (rArr != null) {
+                    for (i in 0 until rArr.length()) {
+                        val role = rArr.getString(i)
+                        rList.add(role)
+                        val laneList = laneMapMut.getOrPut(role) { ArrayList() }
+                        if (champName !in laneList) laneList.add(champName)
+                    }
+                }
+
+                val vArr = cObj.optJSONArray("vec")
+                val vec = IntArray(16) { i -> if (vArr != null && i < vArr.length()) vArr.getInt(i) else 0 }
+
+                val tArr = cObj.optJSONArray("tags")
+                val tags = HashSet<String>(tArr?.length() ?: 0)
+                if (tArr != null) {
+                    for (i in 0 until tArr.length()) tags.add(tArr.getString(i))
+                }
+
+                val runes = cObj.optString("default_runes", "")
+                val iArr = cObj.optJSONArray("default_items")
+                val itemsList = ArrayList<String>(iArr?.length() ?: 0)
+                if (iArr != null) {
+                    for (i in 0 until iArr.length()) itemsList.add(iArr.getString(i))
+                }
+
+                champions[champName] = ChampionData(champName, rList, vec, tags, runes, itemsList)
+                lookup[norm(champName)] = champName
+                val aliasesArr = cObj.optJSONArray("aliases")
+                if (aliasesArr != null) {
+                    for (i in 0 until aliasesArr.length()) {
+                        val a = norm(aliasesArr.optString(i, ""))
+                        if (a.isNotEmpty()) lookup[a] = champName
+                    }
+                }
+            }
+
+            for ((k, v) in laneMapMut) {
+                lanes[k] = v
+            }
+
+            sortedChampNamesDesc = champions.keys.sortedByDescending { it.length }
+            loadDraftRules(context, V4KnowledgeStore.readJson(context, "core/rules.json"))
+            loadedOtaSha = "v4:${V4KnowledgeStore.getPatchVersion(context)}"
+            registerCommonAliases()
+            loaded = true
+            true
+        } catch (e: Throwable) {
+            android.util.Log.e("DraftMathEngine", "Error cargando V4Store, usando fallback wr_vectors.json: ${e.message}", e)
+            loaded = false
+            false
+        }
+    }
+
+    private fun registerCommonAliases() {
+        lookup["masteryi"] = "Maestro Yi"
+        lookup["mestreyi"] = "Maestro Yi"
+        lookup["maitreyi"] = "Maestro Yi"
+        lookup["bard"] = "Bardo"
+        lookup["nunu"] = "Nunu y Willump"
+        lookup["nunuewillump"] = "Nunu y Willump"
+        lookup["nunuetwillump"] = "Nunu y Willump"
+        lookup["nunu&willump"] = "Nunu y Willump"
+        lookup["mundo"] = "Dr. Mundo"
+        lookup["drmundo"] = "Dr. Mundo"
+        lookup["tf"] = "Twisted Fate"
+        lookup["mf"] = "Miss Fortune"
+        lookup["j4"] = "Jarvan IV"
+        lookup["aurelion"] = "Aurelion Sol"
+        lookup["asol"] = "Aurelion Sol"
+    }
+
+    @Synchronized
     fun ensureLoaded(context: Context) {
+        val v4PatchKey = "v4:${V4KnowledgeStore.getPatchVersion(context)}"
+        if (loaded && loadedOtaSha == v4PatchKey && champions.size >= 140) return
+
+        // 1. Fuente primaria: Árbol V4.1 (filesDir/v4_knowledge/ OTA -> fallback assets/v4/)
+        if (tryLoadFromV4Store(context)) {
+            return
+        }
+
+        // 2. Fallback legado: wr_vectors.json
         val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val otaSha = flutterPrefs.getString("flutter.wr_vectors_ota_sha256", "")?.trim().orEmpty()
         val otaJson = flutterPrefs.getString("flutter.wr_vectors_ota_json", null)
@@ -366,22 +500,7 @@ object DraftMathEngine {
         sortedChampNamesDesc = champions.keys.sortedByDescending { it.length }
         loadDraftRules(context, root.optJSONObject("item_rules"))
         loadedOtaSha = if (hasValidOta) otaSha else ""
-
-        lookup["masteryi"] = "Maestro Yi"
-        lookup["mestreyi"] = "Maestro Yi"
-        lookup["maitreyi"] = "Maestro Yi"
-        lookup["bard"] = "Bardo"
-        lookup["nunu"] = "Nunu y Willump"
-        lookup["nunuewillump"] = "Nunu y Willump"
-        lookup["nunuetwillump"] = "Nunu y Willump"
-        lookup["nunu&willump"] = "Nunu y Willump"
-        lookup["mundo"] = "Dr. Mundo"
-        lookup["drmundo"] = "Dr. Mundo"
-        lookup["tf"] = "Twisted Fate"
-        lookup["mf"] = "Miss Fortune"
-        lookup["j4"] = "Jarvan IV"
-        lookup["aurelion"] = "Aurelion Sol"
-        lookup["asol"] = "Aurelion Sol"
+        registerCommonAliases()
 
         loaded = true
     }

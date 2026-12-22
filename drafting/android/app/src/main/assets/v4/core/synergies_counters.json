@@ -792,15 +792,6 @@
       "Nautilus",
       "Rell"
     ],
-    "Renekton": [
-      "Akali",
-      "Camille",
-      "Fiora",
-      "Irelia",
-      "Riven",
-      "Yasuo",
-      "Yone"
-    ],
     "Jax": [
       "Camille",
       "Fiora",
@@ -863,15 +854,6 @@
       "Shen",
       "Sion"
     ],
-    "Sett": [
-      "Alistar",
-      "Cho'Gath",
-      "Irelia",
-      "Ornn",
-      "Sion",
-      "Yasuo",
-      "Yone"
-    ],
     "Xayah": [
       "Jarvan IV",
       "Kayn",
@@ -915,6 +897,24 @@
       "Kai'Sa",
       "Katarina",
       "Vayne",
+      "Yasuo",
+      "Yone"
+    ],
+    "Sett": [
+      "Alistar",
+      "Cho'Gath",
+      "Irelia",
+      "Ornn",
+      "Sion",
+      "Yasuo",
+      "Yone"
+    ],
+    "Renekton": [
+      "Akali",
+      "Camille",
+      "Fiora",
+      "Irelia",
+      "Riven",
       "Yasuo",
       "Yone"
     ]

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -33,6 +34,11 @@ class WrChampionData {
   final List<int> powerCurve;
   /// Opciones de runas y objetos agrupadas por rol ('Baron', 'Jungle', 'Mid', 'Dragon', 'Support').
   final Map<String, List<WrBuildOption>> roleBuilds;
+  /// Metadatos tácticos V4 (`champions/index.json`).
+  final String archetype;
+  final String rangeType;
+  final int dragonBaronDps;
+  final int turretShred;
 
   const WrChampionData({
     required this.name,
@@ -43,6 +49,10 @@ class WrChampionData {
     required this.items,
     this.powerCurve = const [2, 2, 2],
     this.roleBuilds = const {},
+    this.archetype = '',
+    this.rangeType = 'melee',
+    this.dragonBaronDps = 2,
+    this.turretShred = 2,
   });
 
   /// Devuelve las opciones de build/runas para un rol concreto (con fallback seguro).
@@ -223,8 +233,17 @@ class WrMathEngineService {
   static final WrMathEngineService instance = WrMathEngineService._();
 
   bool _loaded = false;
+  bool _v4Loaded = false;
   bool _otaSyncInFlight = false;
+  bool _v4ListenerAttached = false;
   String _patchVersion = '';
+  Map<String, dynamic> _v4PatchMeta = const {};
+  Map<String, dynamic> _v4WorldObjectives = const {};
+  final Map<String, Map<String, dynamic>> _v4ItemsByNorm = {};
+  final Map<String, Map<String, dynamic>> _v4RunesByNorm = {};
+  final Map<String, Map<String, dynamic>> _v4SpellsByNorm = {};
+  final List<Map<String, dynamic>> _v4NewItems = [];
+  final List<Map<String, dynamic>> _v4NewRunes = [];
   final ValueNotifier<int> otaRevision = ValueNotifier<int>(0);
 
   static const String _otaVectorsKey = 'wr_vectors_ota_json';
@@ -308,37 +327,476 @@ class WrMathEngineService {
 
   Future<void> ensureLoaded() {
     if (_loaded) {
-      unawaited(syncOtaInBackground());
       unawaited(V4KnowledgeSyncService.instance.syncIfDue());
+      if (!_v4Loaded) {
+        unawaited(syncOtaInBackground());
+      }
       return Future.value();
     }
     return _loadFuture ??= _loadInternal();
   }
 
   Future<void> _loadInternal() async {
-    bool loadedFromOta = false;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final cachedOta = prefs.getString(_otaVectorsKey);
-      if (cachedOta != null && cachedOta.length > 5000) {
-        loadedFromOta = _parseAndApplyVectors(cachedOta);
-      }
-    } catch (_) {
-      loadedFromOta = false;
+    if (!_v4ListenerAttached) {
+      _v4ListenerAttached = true;
+      V4KnowledgeSyncService.instance.syncRevision.addListener(_onV4OtaSynced);
     }
 
-    if (!loadedFromOta) {
-      final raw = await rootBundle.loadString('assets/data/wr_vectors.json');
-      _parseAndApplyVectors(raw);
+    // 1. Fuente primaria: Árbol V4.1 (filesDir/v4_knowledge/ OTA -> fallback assets/v4/)
+    final loadedV4 = await _loadFromV4Tree();
+    _v4Loaded = loadedV4;
+
+    // 2. Fallback legado: wr_vectors.json (solo si V4.1 no estuviera disponible)
+    if (!loadedV4) {
+      bool loadedFromOta = false;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final cachedOta = prefs.getString(_otaVectorsKey);
+        if (cachedOta != null && cachedOta.length > 5000) {
+          loadedFromOta = _parseAndApplyVectors(cachedOta);
+        }
+      } catch (_) {
+        loadedFromOta = false;
+      }
+      if (!loadedFromOta) {
+        final raw = await rootBundle.loadString('assets/data/wr_vectors.json');
+        _parseAndApplyVectors(raw);
+      }
     }
 
     _loaded = true;
-    unawaited(syncOtaInBackground());
+    unawaited(V4KnowledgeSyncService.instance.syncIfDue());
+    if (!_v4Loaded) {
+      unawaited(syncOtaInBackground());
+    }
+  }
+
+  void _onV4OtaSynced() {
+    unawaited(_reloadFromV4AndNotify());
+  }
+
+  Future<void> _reloadFromV4AndNotify() async {
+    final ok = await _loadFromV4Tree();
+    if (ok) {
+      otaRevision.value++;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _readV4Json(String relPath) async {
+    final otaDoc = await V4KnowledgeSyncService.instance.readLocalJson(relPath);
+    if (otaDoc != null) return otaDoc;
+    try {
+      final raw = await rootBundle.loadString('assets/v4/$relPath');
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> _loadFromV4Tree() async {
+    try {
+      final champsDoc = await _readV4Json('champions/index.json');
+      final synDoc = await _readV4Json('core/synergies_counters.json');
+      if (champsDoc == null || synDoc == null) return false;
+
+      final champsMap = champsDoc['champions'] as Map<String, dynamic>? ?? {};
+      if (champsMap.length < 100) return false;
+
+      // Cargar builds OTP por línea (baron, jungle, mid, dragon, support)
+      final otpByLane = <String, Map<String, dynamic>>{};
+      for (final lane in orderedLanes) {
+        final doc = await _readV4Json('champions/otp_builds/${lane.toLowerCase()}.json');
+        otpByLane[lane] = (doc?['champions'] as Map<String, dynamic>?) ?? const {};
+      }
+
+      _v4PatchMeta = (await _readV4Json('world/patch_meta.json')) ?? const {};
+      _v4WorldObjectives = (await _readV4Json('world/objectives_monsters.json')) ?? const {};
+
+      // Cargar catálogos vivos V4 (objetos, botas Nv. 3, runas clave/menores, hechizos)
+      // para filtrar ítems retirados en Libro y enriquecer el contexto de Aureon Chat.
+      _v4ItemsByNorm.clear();
+      _v4RunesByNorm.clear();
+      _v4SpellsByNorm.clear();
+      _v4NewItems.clear();
+      _v4NewRunes.clear();
+
+      bool isNewFlag(Map<String, dynamic> m) {
+        if (m['is_new'] == true) return true;
+        final ps = m['patch_status'];
+        return ps is Map && ps['is_new'] == true;
+      }
+
+      final taxonomyDoc = await _readV4Json('core/taxonomy.json');
+      final itemBranches = (taxonomyDoc?['item_branches'] as Map<String, dynamic>?) ?? const {};
+      for (final entry in itemBranches.entries) {
+        final rel = entry.value.toString();
+        if (rel.isEmpty) continue;
+        final doc = await _readV4Json(rel);
+        final list = (doc?['upgraded_items'] ?? doc?['tier3_boots']) as List<dynamic>? ?? const [];
+        for (final rawItem in list) {
+          if (rawItem is! Map<String, dynamic>) continue;
+          final name = (rawItem['name'] ?? '').toString().trim();
+          final nk = _norm(name);
+          if (nk.isEmpty) continue;
+          _v4ItemsByNorm[nk] = rawItem;
+          if (isNewFlag(rawItem)) _v4NewItems.add(rawItem);
+        }
+      }
+
+      final ksDoc = await _readV4Json('catalog/runes/keystones.json');
+      for (final rawKs in (ksDoc?['keystones'] as List<dynamic>? ?? const [])) {
+        if (rawKs is! Map<String, dynamic>) continue;
+        final name = (rawKs['name'] ?? '').toString().trim();
+        final nk = _norm(name);
+        if (nk.isEmpty) continue;
+        _v4RunesByNorm[nk] = rawKs;
+        if (isNewFlag(rawKs)) _v4NewRunes.add(rawKs);
+      }
+
+      final minorDoc = await _readV4Json('catalog/runes/minor_trees.json');
+      final trees = (minorDoc?['trees'] as Map<String, dynamic>?) ?? const {};
+      trees.forEach((treeName, slotsVal) {
+        if (slotsVal is! Map<String, dynamic>) return;
+        slotsVal.forEach((slotName, arrVal) {
+          if (arrVal is! List) return;
+          for (final rawR in arrVal) {
+            if (rawR is! Map<String, dynamic>) continue;
+            final name = (rawR['name'] ?? '').toString().trim();
+            final nk = _norm(name);
+            if (nk.isEmpty) continue;
+            final enriched = Map<String, dynamic>.from(rawR)..['tree'] = treeName..['slot'] = slotName;
+            _v4RunesByNorm[nk] = enriched;
+            if (isNewFlag(rawR)) _v4NewRunes.add(enriched);
+          }
+        });
+      });
+
+      final spellsDoc = await _readV4Json('catalog/spells.json');
+      for (final rawSp in (spellsDoc?['spells'] as List<dynamic>? ?? const [])) {
+        if (rawSp is! Map<String, dynamic>) continue;
+        final name = (rawSp['name'] ?? '').toString().trim();
+        final nk = _norm(name);
+        if (nk.isNotEmpty) _v4SpellsByNorm[nk] = rawSp;
+      }
+
+      List<String> filterActiveItems(List<String> rawList) {
+        if (_v4ItemsByNorm.isEmpty) return rawList;
+        final filtered = rawList.where((it) => _v4ItemsByNorm.containsKey(_norm(it))).toList();
+        return filtered.isNotEmpty ? filtered : rawList;
+      }
+
+      _patchVersion = (champsDoc['patch'] ?? '7.3h').toString();
+      _wCnt = (synDoc['w_cnt'] as List<dynamic>? ?? [])
+          .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
+          .toList();
+      _wSyn = (synDoc['w_syn'] as List<dynamic>? ?? [])
+          .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
+          .toList();
+
+      _hardCounters.clear();
+      final hcMap = synDoc['hard_counters'] as Map<String, dynamic>? ?? {};
+      hcMap.forEach((k, v) {
+        _hardCounters[k] = (v as List<dynamic>).map((e) => e.toString()).toSet();
+      });
+
+      _duos.clear();
+      final duosMap = synDoc['duos'] as Map<String, dynamic>? ?? {};
+      duosMap.forEach((k, v) {
+        _duos[k] = (v as List<dynamic>).map((e) => e.toString()).toSet();
+      });
+
+      _lanes.clear();
+      final lanesMap = synDoc['lanes'] as Map<String, dynamic>? ?? {};
+      lanesMap.forEach((k, v) {
+        _lanes[k] = (v as List<dynamic>).map((e) => e.toString()).toList();
+      });
+
+      _champions.clear();
+      _lookup.clear();
+      champsMap.forEach((champName, value) {
+        final c = value as Map<String, dynamic>;
+        final roles = (c['roles'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+        final vec = (c['vec'] as List<dynamic>? ?? []).map((e) => (e as num).toInt()).toList();
+        final tags = (c['tags'] as List<dynamic>? ?? []).map((e) => e.toString()).toSet();
+        final pcRaw = (c['power_curve'] as List<dynamic>? ?? [2, 2, 2])
+            .map((e) => (e as num).toInt())
+            .toList();
+        final powerCurve = pcRaw.length == 3 ? pcRaw : const [2, 2, 2];
+        final defaultRunes = (c['default_runes'] ?? '').toString();
+        final defaultItems = filterActiveItems(
+          (c['default_items'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        );
+
+        final roleBuilds = <String, List<WrBuildOption>>{};
+        for (final lane in roles) {
+          final laneEntry = otpByLane[lane]?[champName] as Map<String, dynamic>?;
+          final buildsRaw = laneEntry?['builds'] as List<dynamic>? ?? const [];
+          final opts = <WrBuildOption>[];
+          for (final b in buildsRaw) {
+            if (b is! Map<String, dynamic>) continue;
+            final label = (b['label'] ?? 'Estándar').toString();
+            final r = (b['runes'] ?? defaultRunes).toString();
+            final items = filterActiveItems(
+              ((b['core_items'] ?? b['items']) as List<dynamic>? ?? defaultItems)
+                  .map((e) => e.toString())
+                  .toList(),
+            );
+            if (r.isNotEmpty || items.isNotEmpty) {
+              opts.add(WrBuildOption(label: label, runes: r, items: items));
+            }
+          }
+          if (opts.isNotEmpty) {
+            roleBuilds[lane] = opts;
+          }
+          // Garantizar que cualquier campeón nuevo aparezca en sus líneas de Libro/Laboratorio
+          final laneList = _lanes.putIfAbsent(lane, () => <String>[]);
+          if (!laneList.contains(champName)) {
+            laneList.add(champName);
+          }
+        }
+
+        final archetype = (c['archetype'] ?? '').toString().trim().toLowerCase();
+        final rangeType = (c['range_type'] ?? 'melee').toString().trim().toLowerCase();
+        final objProf = c['objective_profile'] as Map<String, dynamic>?;
+        final dragonBaronDps = (objProf?['dragon_baron_dps'] as num?)?.toInt() ?? 2;
+        final turretShred = (objProf?['turret_shred'] as num?)?.toInt() ?? 2;
+
+        _champions[champName] = WrChampionData(
+          name: champName,
+          roles: roles,
+          vec: vec.length == 16 ? vec : List<int>.filled(16, 0),
+          tags: tags,
+          runes: defaultRunes,
+          items: defaultItems,
+          powerCurve: powerCurve,
+          roleBuilds: roleBuilds,
+          archetype: archetype,
+          rangeType: rangeType,
+          dragonBaronDps: dragonBaronDps,
+          turretShred: turretShred,
+        );
+        _lookup[_norm(champName)] = champName;
+        for (final alias in (c['aliases'] as List<dynamic>? ?? const [])) {
+          final normAlias = _norm(alias.toString());
+          if (normAlias.isNotEmpty) {
+            _lookup[normAlias] = champName;
+          }
+        }
+      });
+
+      return _champions.isNotEmpty;
+    } catch (e) {
+      debugPrint('[WrMathEngineService] Fallback desde V4: $e');
+      return false;
+    }
+  }
+
+  /// Extrae hasta `maxCount` campeones mencionados en un mensaje usando el catálogo vivo V4.
+  List<String> extractMentionedChampions(String userMessage, {int maxCount = 3}) {
+    if (!_loaded || _champions.isEmpty) return const [];
+    final normMsg = _norm(userMessage);
+    if (normMsg.isEmpty) return const [];
+    final matched = <String>[];
+    for (final name in _champions.keys) {
+      if (matched.length >= maxCount) break;
+      final nk = _norm(name);
+      if (nk.length >= 3 && normMsg.contains(nk)) {
+        matched.add(name);
+      }
+    }
+    return matched;
+  }
+
+  /// Detecta si la pregunta del usuario en Chat apunta a una amenaza específica para V4ReasoningEngine.
+  String? detectFocusThreatFromMessage(String userMessage) {
+    final lower = userMessage.toLowerCase();
+    if (lower.contains('tanque') || lower.contains('tank') || lower.contains('armadura')) return 'heavy_tank';
+    if (lower.contains('cura') || lower.contains('heal') || lower.contains('sustain')) return 'heavy_heal';
+    if (lower.contains('escudo') || lower.contains('shield')) return 'heavy_shield';
+    if (lower.contains('mago') || lower.contains('ap ') || lower.contains('magico') || lower.contains('mágico')) return 'heavy_ap';
+    if (lower.contains('ad ') || lower.contains('fisico') || lower.contains('físico')) return 'heavy_ad';
+    if (lower.contains('cc') || lower.contains('stun') || lower.contains('aturd')) return 'heavy_cc';
+    if (lower.contains('burst') || lower.contains('asesino') || lower.contains('one shot')) return 'heavy_burst';
+    return null;
+  }
+
+  /// Construye un bloque compacto de hechos verificados V4.1 (campeones vivos, objetos, runas,
+  /// novedades del parche, Dragones/Nashor/Torres/Meta) para inyectar a Aureon Coach.
+  String buildV4ContextSummaryForCoach(
+    String userMessage, {
+    String? focusChampion,
+    Map<String, dynamic>? v4ReasoningResult,
+  }) {
+    if (!_loaded || _champions.isEmpty) return '';
+    final normMsg = _norm(userMessage);
+    final matched = <String>[];
+    if (focusChampion != null && _champions.containsKey(focusChampion)) {
+      matched.add(focusChampion);
+    }
+    for (final name in extractMentionedChampions(userMessage, maxCount: 3)) {
+      if (!matched.contains(name) && matched.length < 3) {
+        matched.add(name);
+      }
+    }
+
+    // Detectar objetos, runas o hechizos concretos mencionados en la pregunta
+    final matchedItems = <Map<String, dynamic>>[];
+    for (final entry in _v4ItemsByNorm.entries) {
+      if (matchedItems.length >= 3) break;
+      if (entry.key.length >= 5 && normMsg.contains(entry.key)) {
+        matchedItems.add(entry.value);
+      }
+    }
+    final matchedRunes = <Map<String, dynamic>>[];
+    for (final entry in _v4RunesByNorm.entries) {
+      if (matchedRunes.length >= 3) break;
+      if (entry.key.length >= 5 && normMsg.contains(entry.key)) {
+        matchedRunes.add(entry.value);
+      }
+    }
+    final matchedSpells = <Map<String, dynamic>>[];
+    for (final entry in _v4SpellsByNorm.entries) {
+      if (matchedSpells.length >= 2) break;
+      if (entry.key.length >= 5 && normMsg.contains(entry.key)) {
+        matchedSpells.add(entry.value);
+      }
+    }
+
+    final lowerMsg = userMessage.toLowerCase();
+    final asksWorld = lowerMsg.contains('dragon') ||
+        lowerMsg.contains('dragón') ||
+        lowerMsg.contains('baron') ||
+        lowerMsg.contains('barón') ||
+        lowerMsg.contains('nashor') ||
+        lowerMsg.contains('heraldo') ||
+        lowerMsg.contains('torre') ||
+        lowerMsg.contains('placa') ||
+        lowerMsg.contains('objetivo') ||
+        lowerMsg.contains('meta') ||
+        lowerMsg.contains('parche');
+    final asksPatchNews = lowerMsg.contains('nuevo') ||
+        lowerMsg.contains('nueva') ||
+        lowerMsg.contains('nuevos') ||
+        lowerMsg.contains('nuevas') ||
+        lowerMsg.contains('cambio') ||
+        lowerMsg.contains('parche') ||
+        lowerMsg.contains('runa') ||
+        lowerMsg.contains('objeto') ||
+        lowerMsg.contains('item');
+
+    if (matched.isEmpty &&
+        matchedItems.isEmpty &&
+        matchedRunes.isEmpty &&
+        matchedSpells.isEmpty &&
+        !asksWorld &&
+        !(asksPatchNews && (_v4NewItems.isNotEmpty || _v4NewRunes.isNotEmpty)) &&
+        v4ReasoningResult == null) {
+      return '';
+    }
+
+    final buf = StringBuffer();
+    buf.writeln('[CONOCIMIENTO_V4_OFICIAL · Parche $_patchVersion · ${_champions.length} campeones activos]');
+
+    if (v4ReasoningResult != null) {
+      final champ = (v4ReasoningResult['champion'] ?? '').toString();
+      final role = (v4ReasoningResult['role'] ?? '').toString();
+      final boots = (v4ReasoningResult['bootsTier3'] ?? '').toString();
+      final spells = (v4ReasoningResult['spells'] as List?)?.join(' + ') ?? '';
+      final runes = (v4ReasoningResult['runes'] ?? '').toString();
+      final runeSwaps = (v4ReasoningResult['runeSwaps'] as List?)?.join(', ') ?? '';
+      final items = ((v4ReasoningResult['items'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((m) {
+            final n = (m['name'] ?? '').toString();
+            final isNew = m['isNewDiscovery'] == true ? ' [NUEVO]' : '';
+            return '$n$isNew';
+          })
+          .join(', ');
+      buf.writeln('- Análisis V4 en vivo ($champ · $role):');
+      if (runes.isNotEmpty) buf.writeln('  Runas V4 verificadas: $runes');
+      if (runeSwaps.isNotEmpty) buf.writeln('  Ajustes de runa V4: $runeSwaps');
+      if (items.isNotEmpty) buf.writeln('  Build V4 (5 objetos vivos): $items');
+      if (boots.isNotEmpty) buf.writeln('  Bota Nivel 3: $boots | Hechizos: $spells');
+    }
+
+    for (final name in matched) {
+      final c = _champions[name]!;
+      final prof = getChampionProfile(name);
+      buf.writeln('- $name (${c.roles.join("/")}) | ${c.damageTypeLabel}');
+      if (v4ReasoningResult == null || v4ReasoningResult['champion'] != name) {
+        buf.writeln('  Runas: ${c.runes}');
+        buf.writeln('  Objetos core: ${c.items.join(", ")}');
+      }
+      if (prof != null) {
+        if (prof.strongAgainst.isNotEmpty) {
+          buf.writeln('  Fuerte contra: ${prof.strongAgainst.take(4).join(", ")}');
+        }
+        if (prof.weakAgainst.isNotEmpty) {
+          buf.writeln('  Counters rivales: ${prof.weakAgainst.take(4).join(", ")}');
+        }
+        if (prof.bestCombos.isNotEmpty) {
+          buf.writeln('  Mejores aliados: ${prof.bestCombos.take(4).join(", ")}');
+        }
+      }
+    }
+
+    for (final it in matchedItems) {
+      final name = (it['name'] ?? '').toString();
+      final eff = (it['effect'] ?? it['passive'] ?? '').toString();
+      final tags = (it['tags'] as List?)?.take(4).join(', ') ?? '';
+      buf.writeln('- Objeto vigente V4 [$name]: tags=($tags)${eff.isNotEmpty ? ' | $eff' : ''}');
+    }
+    for (final r in matchedRunes) {
+      final name = (r['name'] ?? '').toString();
+      final tree = (r['tree'] ?? 'Runa Clave').toString();
+      final eff = (r['effect'] ?? '').toString();
+      buf.writeln('- Runa vigente V4 [$name · $tree]: $eff');
+    }
+    for (final sp in matchedSpells) {
+      final name = (sp['name'] ?? '').toString();
+      final eff = (sp['effect'] ?? '').toString();
+      buf.writeln('- Hechizo vigente V4 [$name]: $eff');
+    }
+
+    if (asksPatchNews && (_v4NewItems.isNotEmpty || _v4NewRunes.isNotEmpty)) {
+      if (_v4NewRunes.isNotEmpty) {
+        final list = _v4NewRunes.take(4).map((r) => '${r['name']} (${r['effect'] ?? ''})').join(' ; ');
+        buf.writeln('- Runas NUEVAS en parche $_patchVersion: $list');
+      }
+      if (_v4NewItems.isNotEmpty) {
+        final list = _v4NewItems.take(4).map((it) => '${it['name']} (${(it['tags'] as List?)?.join(',') ?? ''})').join(' ; ');
+        buf.writeln('- Objetos NUEVOS en parche $_patchVersion: $list');
+      }
+    }
+
+    if (asksWorld && _v4PatchMeta.isNotEmpty) {
+      final pace = (_v4PatchMeta['game_pace'] ?? '').toString();
+      final prio = (_v4PatchMeta['objective_priority_order'] as List<dynamic>? ?? const [])
+          .take(4)
+          .join(' > ');
+      final rules = (_v4PatchMeta['macro_rules'] as List<dynamic>? ?? const []).take(2);
+      buf.writeln('- Meta/Mapa V4: ritmo=$pace | prioridad=$prio');
+      for (final r in rules) {
+        buf.writeln('  Regla macro: $r');
+      }
+      final monsters = (_v4WorldObjectives['epic_monsters'] as List<dynamic>? ?? const []);
+      for (final m in monsters) {
+        if (m is! Map<String, dynamic>) continue;
+        final mName = (m['name'] ?? '').toString();
+        if (lowerMsg.contains(mName.toLowerCase().split(' ').last)) {
+          buf.writeln('  Objetivo $mName: ${m['buff_effect']} (${m['macro_advice']})');
+        }
+      }
+    }
+    buf.writeln('REGLA V4: Usa ÚNICAMENTE campeones, runas y objetos vigentes arriba; si algo no figura en el parche $_patchVersion, indícalo sin inventar.');
+    return buf.toString().trim();
   }
 
   /// Verifica en segundo plano (máx. cada 6 h) si hay un nuevo parche OTA en el backend
   /// sin bloquear la UI y manteniendo 100% compatibilidad offline.
   Future<void> syncOtaInBackground({bool force = false}) async {
+    // Nunca sobrescribir el árbol V4 vivo con el wr_vectors.json legado.
+    if (_v4Loaded) return;
     if (_otaSyncInFlight) return;
     _otaSyncInFlight = true;
     try {
@@ -654,11 +1112,84 @@ class WrMathEngineService {
     );
   }
 
-  /// Analiza un Draft Manual 5v5 en < 1 ms respetando estrictamente la línea elegida.
+  /// Normalización justa combinando norma L2 y suma total de stats para que campeones
+  /// "todoterreno" (Galio, Alistar, Poppy, Shen, Lissandra con suma 23-26) no aplasten por volumen
+  /// a especialistas de daño, poke o enchanters (suma 16-20).
+  double _vecNormScale(List<int> v) {
+    double sumSq = 0.0;
+    int sum = 0;
+    for (final x in v) {
+      sumSq += x * x;
+      sum += x;
+    }
+    if (sumSq <= 0.0 || sum <= 0) return 1.0;
+    final l2Factor = math.sqrt(sumSq) / 7.2;
+    final sumFactor = sum / 18.5;
+    return ((l2Factor * 0.5 + sumFactor * 0.5)).clamp(0.72, 1.75);
+  }
+
+  double _normalizedBilinearDot(List<int> v1, List<List<double>> mat, List<int> v2) {
+    final raw = _bilinearDot(v1, mat, v2);
+    if (raw == 0.0) return 0.0;
+    return raw / _vecNormScale(v1);
+  }
+
+  /// Clasifica el sub-arquetipo táctico real (usando `archetype` V4 + vector) para ofrecer
+  /// 3 estilos genuinamente distintos en las alternativas de cualquier línea.
+  String _tacticalArchetypeOf(WrChampionData c) {
+    final a = c.archetype;
+    if (a.isNotEmpty) {
+      if (a == 'warden' || a == 'tank') return 'warden_tank';
+      if (a == 'vanguard') return 'vanguard_engage';
+      if (a == 'enchanter') return 'enchanter';
+      if (a == 'catcher') return 'catcher_pick';
+      if (a == 'assassin') return 'assassin';
+      if (a == 'burst_mage' || a == 'artillery_mage') return 'burst_poke_mage';
+      if (a == 'battle_mage') return 'battle_mage';
+      if (a == 'marksman') {
+        if (c.vec[WrChampionData.antiTank] >= 3 || c.vec[WrChampionData.lateScaling] >= 3) {
+          return 'marksman_hypercarry';
+        }
+        if (c.vec[WrChampionData.pokeRange] >= 3) return 'marksman_poke';
+        return 'marksman_mobile';
+      }
+      if (a == 'juggernaut') return 'juggernaut';
+      if (a == 'skirmisher') return 'skirmisher';
+      if (a == 'fighter') return 'bruiser_fighter';
+    }
+    final adVal = c.vec[WrChampionData.ad];
+    final apVal = c.vec[WrChampionData.ap];
+    final tankVal = c.vec[WrChampionData.tank];
+    final peelVal = c.vec[WrChampionData.peel];
+    final burstVal = c.vec[WrChampionData.burst];
+    final pokeVal = c.vec[WrChampionData.pokeRange];
+    final shieldVal = c.vec[WrChampionData.shieldHeavy];
+    final healVal = c.vec[WrChampionData.sustainHeal];
+
+    if (tankVal >= 3 && (peelVal >= 2 || c.vec[WrChampionData.antiDashZone] >= 2)) {
+      return 'warden_tank';
+    }
+    if (tankVal >= 3) return 'vanguard_engage';
+    if (shieldVal >= 3 || healVal >= 3) return 'enchanter';
+    if (apVal >= 2 && adVal <= 1) return pokeVal >= 3 ? 'burst_poke_mage' : 'battle_mage';
+    if (burstVal >= 3 && c.vec[WrChampionData.mobility] >= 2) return 'assassin';
+    if (pokeVal >= 3 && adVal >= 2) return 'marksman';
+    return 'bruiser_fighter';
+  }
+
+  /// Analiza un Draft Manual 5v5 con los 6 pilares de coaching profesional:
+  /// 1) Identidad de composición y triángulo pro (Engage > Poke > Peel > Engage)
+  /// 2) Curva de poder (Early / Mid / Late)
+  /// 3) Checklist de piezas faltantes (Engage, Peel, Anti-Tank, CC anti-reset, AD/AP)
+  /// 4) Sinergia 2v2 real por pareja de línea (Bot: ADC↔Supp, Río: Mid↔Jg) + Rival directo 1v1
+  /// 5) Control de objetivos y asedio de torres (`objective_profile`)
+  /// 6) Normalización justa + diversidad estricta de 3 arquetipos
   ManualDraftResult analyzeManualDraft({
     required String role,
     required List<String> allies,
     required List<String> enemies,
+    String? laneRival,
+    Map<String, String> alliesByLane = const {},
     List<String> bans = const [],
     List<String> championPool = const [],
     String otp = '',
@@ -668,6 +1199,12 @@ class WrMathEngineService {
 
     final cleanAllies = allies.map(resolveChampion).whereType<String>().toList();
     final cleanEnemies = enemies.map(resolveChampion).whereType<String>().toList();
+    final cleanRival = (laneRival != null && laneRival.trim().isNotEmpty)
+        ? resolveChampion(laneRival)
+        : null;
+    if (cleanRival != null && !cleanEnemies.contains(cleanRival)) {
+      cleanEnemies.insert(0, cleanRival);
+    }
     final cleanBans = bans.map(resolveChampion).whereType<String>().toList();
     final cleanPool = championPool.map(resolveChampion).whereType<String>().toSet();
     final cleanOtp = otp.trim().isNotEmpty ? resolveChampion(otp) : null;
@@ -675,33 +1212,92 @@ class WrMathEngineService {
 
     final excluded = <String>{...cleanAllies, ...cleanEnemies, ...cleanBans};
 
-    // Detectar necesidad de Anti-Curación / Anti-Escudos en el equipo enemigo
+    // Identificar pareja directa de línea (2v2 Bot o 2v2 Mid-Jungla)
+    String? lanePartner;
+    double partnerWeight = 1.0;
+    String partnerLabel = '';
+    if (normRole == 'Dragon') {
+      lanePartner = resolveChampion(alliesByLane['Support'] ?? '');
+      partnerWeight = 1.85;
+      partnerLabel = 'dúo de línea Bot';
+    } else if (normRole == 'Support') {
+      lanePartner = resolveChampion(alliesByLane['Dragon'] ?? '');
+      partnerWeight = 1.85;
+      partnerLabel = 'dúo de línea Bot';
+    } else if (normRole == 'Mid') {
+      lanePartner = resolveChampion(alliesByLane['Jungle'] ?? '');
+      partnerWeight = 1.5;
+      partnerLabel = '2v2 Mid-Jungla';
+    } else if (normRole == 'Jungle') {
+      lanePartner = resolveChampion(alliesByLane['Mid'] ?? '');
+      partnerWeight = 1.5;
+      partnerLabel = '2v2 Jungla-Mid';
+    }
+
+    // === PILAR 1 & 2 & 3: Perfil estructural del equipo ENEMIGO ===
     int healScore = 0;
     int shieldScore = 0;
+    int enemyTanks = 0;
+    int enemyEngageDive = 0;
+    int enemyPoke = 0;
+    int enemyLate = 0;
+    int enemyResetsOrDive = 0;
     for (final e in cleanEnemies) {
       final ec = _champions[e];
       if (ec == null) continue;
-      if (ec.vec[WrChampionData.sustainHeal] >= 3 || ec.tags.contains('heavy_heal')) {
-        healScore++;
+      if (ec.vec[WrChampionData.sustainHeal] >= 3 || ec.tags.contains('heavy_heal')) healScore++;
+      if (ec.vec[WrChampionData.shieldHeavy] >= 3 || ec.tags.contains('heavy_shield')) shieldScore++;
+      if (ec.vec[WrChampionData.tank] >= 2) enemyTanks++;
+      if (ec.vec[WrChampionData.engage] >= 2 || (ec.vec[WrChampionData.mobility] >= 3 && ec.vec[WrChampionData.burst] >= 2)) {
+        enemyEngageDive++;
       }
-      if (ec.vec[WrChampionData.shieldHeavy] >= 3 || ec.tags.contains('heavy_shield')) {
-        shieldScore++;
+      if (ec.vec[WrChampionData.pokeRange] >= 3) enemyPoke++;
+      if (ec.powerCurve[2] >= 3 || ec.vec[WrChampionData.lateScaling] >= 3) enemyLate++;
+      if (ec.tags.contains('reset_teamfight') || (ec.vec[WrChampionData.mobility] >= 3 && ec.vec[WrChampionData.burst] >= 3)) {
+        enemyResetsOrDive++;
       }
     }
     final needAntiHeal = healScore >= 1;
     final needAntiShield = shieldScore >= 2;
+    final enemyIsPokeComp = enemyPoke >= 2 && enemyEngageDive <= 1;
+    final enemyIsDiveComp = enemyEngageDive >= 2;
+    final enemyIsLateComp = enemyLate >= 2;
 
-    // Balance de daño actual del equipo aliado
+    // === PILAR 1, 2, 3 & 5: Perfil estructural del equipo ALIADO ===
     int allyAd = 0;
     int allyAp = 0;
     int allyTanks = 0;
+    int allyEngage = 0;
+    int allyAntiTank = 0;
+    int allyWeakEarly = 0;
+    int allyLate = 0;
+    int allyObjDps = 0;
+    int allyTurretShred = 0;
+    bool hasImmobileHyperCarry = false;
+
     for (final a in cleanAllies) {
       final ac = _champions[a];
       if (ac == null) continue;
       if (ac.vec[WrChampionData.ad] >= 2) allyAd++;
       if (ac.vec[WrChampionData.ap] >= 2) allyAp++;
       if (ac.vec[WrChampionData.tank] >= 2) allyTanks++;
+      if (ac.vec[WrChampionData.engage] >= 2) allyEngage++;
+      if (ac.vec[WrChampionData.antiTank] >= 2) allyAntiTank++;
+      if (ac.powerCurve[0] <= 1) allyWeakEarly++;
+      if (ac.powerCurve[2] >= 3 || ac.vec[WrChampionData.lateScaling] >= 3) allyLate++;
+      allyObjDps += ac.dragonBaronDps;
+      allyTurretShred += ac.turretShred;
+      if (ac.vec[WrChampionData.lateScaling] >= 3 && ac.vec[WrChampionData.mobility] <= 1 && ac.vec[WrChampionData.tank] == 0) {
+        hasImmobileHyperCarry = true;
+      }
     }
+
+    final needsEngage = cleanAllies.length >= 2 && allyEngage == 0;
+    final needsAntiTank = enemyTanks >= 2 && allyAntiTank == 0;
+    final needsEarlyStability = allyWeakEarly >= 2 || allyLate >= 3;
+    final needsPeelForCarry = hasImmobileHyperCarry && enemyIsDiveComp;
+    final needsObjectiveDps = cleanAllies.length >= 3 && allyObjDps <= 5;
+    final needsTurretPressure = cleanAllies.length >= 3 && allyTurretShred <= 5;
 
     ManualPickRecommendation evaluateCandidate(String name, {bool boostPool = true}) {
       final c = _champions[name]!;
@@ -709,71 +1305,139 @@ class WrMathEngineService {
       final reasons = <String>[];
       final comboAllies = <String>[];
 
-      // 1. Counters vs enemigos
+      // 1. Counters vs enemigos (con tope anti-monopolio + peso extra al rival directo de línea)
+      double hardCounterAccum = 0.0;
       for (final e in cleanEnemies) {
         final ec = _champions[e];
         if (ec == null) continue;
+        final isDirectRival = cleanRival != null && e == cleanRival;
+        final laneWeight = isDirectRival ? 1.7 : 1.0;
+
         final hc = _hardCounters[name]?.contains(e) == true;
         if (hc) {
-          score += 5.5;
-          reasons.add('Counter directo contra $e');
+          if (isDirectRival) {
+            score += 4.2;
+            reasons.insert(0, 'Counter directo en línea contra $e');
+          } else {
+            hardCounterAccum += 2.4;
+            reasons.add('Contrarresta muy bien a $e');
+          }
         }
         final revHc = _hardCounters[e]?.contains(name) == true;
         if (revHc) {
-          score -= 4.5;
+          score -= isDirectRival ? 5.5 : 3.4;
         }
-        score += _bilinearDot(c.vec, _wCnt, ec.vec) * 0.45;
-        score -= _bilinearDot(ec.vec, _wCnt, c.vec) * 0.30;
-      }
 
-      // 2. Sinergias / Combos con aliados
+        // Rival de rango/poke fuera de posición (ej. Caitlyn o Vayne en Top)
+        if (isDirectRival && (ec.vec[WrChampionData.pokeRange] >= 3 || (ec.rangeType == 'ranged' && normRole == 'Baron'))) {
+          if (c.vec[WrChampionData.mobility] >= 2 && (c.vec[WrChampionData.burst] >= 2 || c.vec[WrChampionData.engage] >= 2)) {
+            score += 2.8;
+            reasons.add('Cierra distancia rápido y castiga el rango de $e');
+          } else if (c.vec[WrChampionData.mobility] == 0 && c.vec[WrChampionData.pokeRange] == 0) {
+            score -= 2.4;
+          }
+        }
+
+        score += _normalizedBilinearDot(c.vec, _wCnt, ec.vec) * 0.40 * laneWeight;
+        score -= _normalizedBilinearDot(ec.vec, _wCnt, c.vec) * 0.28 * laneWeight;
+      }
+      score += hardCounterAccum.clamp(0.0, 4.4);
+
+      // 2. Sinergias / Combos con aliados (con peso 2v2 para pareja de línea Bot / Mid-Jg)
       for (final a in cleanAllies) {
         final ac = _champions[a];
         if (ac == null) continue;
+        final isPartner = lanePartner != null && a == lanePartner;
+        final synMult = isPartner ? partnerWeight : 1.0;
         final isDuo = (_duos[name]?.contains(a) == true) || (_duos[a]?.contains(name) == true);
         if (isDuo) {
-          score += 4.2;
+          score += isPartner ? 5.0 : 3.6;
           comboAllies.add(a);
-          reasons.add('Gran combo con $a');
+          reasons.insert(0, isPartner ? 'Dúo top con $a ($partnerLabel)' : 'Gran combo con $a');
         } else {
-          final syn = _bilinearDot(c.vec, _wSyn, ac.vec);
-          score += syn * 0.35;
+          final syn = _normalizedBilinearDot(c.vec, _wSyn, ac.vec);
+          score += syn * 0.30 * synMult;
           if (syn >= 2.2) comboAllies.add(a);
         }
       }
 
-      // 3. Balance de composición aliada
+      // 3. Triángulo Pro de Composiciones (Engage > Poke > Peel/Disengage > Engage)
+      if (enemyIsPokeComp && c.vec[WrChampionData.engage] >= 2) {
+        score += 2.4;
+        reasons.add('Rompe la composición de desgaste (poke) enemiga iniciando peleas');
+      } else if (enemyIsDiveComp && (c.vec[WrChampionData.peel] >= 2 || c.vec[WrChampionData.antiDashZone] >= 2)) {
+        score += 1.9;
+        if (needsPeelForCarry) {
+          score += 1.6;
+          reasons.add('Protege a tu hiper-carry frente al dive enemigo');
+        }
+      }
+
+      // 4. Curva de Poder (Early / Mid / Late)
+      if (needsEarlyStability) {
+        if (c.powerCurve[0] >= 3) {
+          score += 2.2;
+          reasons.add('Da presión temprana mientras tu equipo escala al late');
+        } else if (c.powerCurve[0] <= 1) {
+          score -= 1.8;
+        }
+      } else if (enemyIsLateComp && (c.powerCurve[0] >= 3 || c.powerCurve[1] >= 3)) {
+        score += 1.6;
+        reasons.add('Acelera el ritmo antes de que el rival escale');
+      }
+
+      // 5. Checklist de Piezas Faltantes (AD/AP, Engage, Anti-Tank, CC anti-reset, Frontline)
       if (allyAd >= 2 && allyAp == 0 && c.vec[WrChampionData.ap] >= 2) {
-        score += 2.4;
-        reasons.add('Aporta daño mágico que le falta a tu equipo');
+        score += allyAd >= 3 ? 3.8 : 2.6;
+        reasons.add('Aporta daño mágico clave para evitar que el rival acumule armadura');
       } else if (allyAp >= 2 && allyAd == 0 && c.vec[WrChampionData.ad] >= 2) {
-        score += 2.4;
-        reasons.add('Aporta daño físico para equilibrar el equipo');
+        score += allyAp >= 3 ? 3.8 : 2.6;
+        reasons.add('Equilibra el daño físico del equipo');
+      }
+      if (needsEngage && c.vec[WrChampionData.engage] >= 2 && normRole != 'Dragon') {
+        score += 2.1;
+        reasons.add('Aporta la iniciación que le falta a tu composición');
+      }
+      if (needsAntiTank && c.vec[WrChampionData.antiTank] >= 2) {
+        score += 2.6;
+        reasons.add('Derrite la línea frontal de tanques enemigos');
+      }
+      if (enemyResetsOrDive >= 2 && c.vec[WrChampionData.cc] >= 3) {
+        score += 1.5;
+        reasons.add('Control duro para frenar resets y asesinos rivales');
       }
       if (allyTanks == 0 && c.vec[WrChampionData.tank] >= 2 && (normRole == 'Baron' || normRole == 'Support' || normRole == 'Jungle')) {
-        score += 2.0;
-        reasons.add('Da aguante (tanque) que necesita tu equipo');
+        score += 1.2;
+        reasons.add('Da aguante (frontline) que necesita tu equipo');
       }
 
-      // 4. Si hay pocos enemigos visibles, premiar campeones seguros para elegir primero
+      // 6. Control de Objetivos y Asedio de Torres (`objective_profile` V4)
+      if (needsObjectiveDps && c.dragonBaronDps >= 3) {
+        score += 1.6;
+        reasons.add('Acelera Dragones y Barón Nashor para tu equipo');
+      }
+      if (needsTurretPressure && c.turretShred >= 3) {
+        score += 1.3;
+        reasons.add('Aporta presión de torres y cierre de partida');
+      }
+
+      // 7. Blind pick seguro si hay pocos enemigos visibles
       if (cleanEnemies.length <= 1 && c.vec[WrChampionData.blindSafe] >= 3) {
-        score += 2.2;
-        reasons.add('Seguro para elegir sin ver todo el equipo rival');
+        score += 1.6;
+        reasons.add('Seguro para elegir primero sin ver el draft rival');
       }
 
-      // 5. Bono por estar en el Pool del usuario
+      // 8. Bono por estar en el Pool del usuario
       final inPool = cleanPool.contains(name);
       if (boostPool && inPool) {
         score += 2.8;
         reasons.insert(0, 'Está en tu pool de campeones');
       }
 
-      // Razón por defecto en español sencillo
       if (reasons.isEmpty) {
         reasons.add(c.plainStrengths.first);
       }
 
-      // Build adaptada al rol seleccionado (inyectando Cortacuras o Antiescudos si hace falta)
       final roleOption = c.optionsForRole(normRole).first;
       final adaptedItems = List<String>.from(roleOption.items);
       if (needAntiHeal) {
@@ -807,7 +1471,26 @@ class WrMathEngineService {
 
     final evaluated = laneCandidates.map((n) => evaluateCandidate(n)).toList();
     evaluated.sort((a, b) => b.score.compareTo(a.score));
-    final top3 = evaluated.take(3).toList();
+
+    // Diversidad táctica estricta: 3 estilos distintos (máx. 1 por sub-arquetipo) para
+    // evitar repetir siempre los mismos 2 picks en Mid, Soporte, Top, Jungla o ADC.
+    final top3 = <ManualPickRecommendation>[];
+    final usedArchetypes = <String>{};
+    for (final rec in evaluated) {
+      if (top3.length >= 3) break;
+      final champ = _champions[rec.name];
+      final arch = champ != null ? _tacticalArchetypeOf(champ) : 'other';
+      if (usedArchetypes.contains(arch)) continue;
+      top3.add(rec);
+      usedArchetypes.add(arch);
+    }
+    if (top3.length < 3) {
+      for (final rec in evaluated) {
+        if (top3.length >= 3) break;
+        if (top3.any((e) => e.name == rec.name)) continue;
+        top3.add(rec);
+      }
+    }
 
     // Evaluar OTP específicamente si el usuario tiene uno configurado
     ManualPickRecommendation? otpEval;
@@ -883,6 +1566,8 @@ class WrMathEngineService {
     required List<String> allies,
     required List<String> enemies,
     required String candidateChampion,
+    String? laneRival,
+    Map<String, String> alliesByLane = const {},
   }) {
     if (!_loaded) return null;
     final normRole = orderedLanes.contains(role) ? role : 'Mid';
@@ -901,6 +1586,9 @@ class WrMathEngineService {
         .where((c) => c != candName && !cleanAllies.contains(c))
         .toSet()
         .toList();
+    final resolvedRival = (laneRival != null && laneRival.trim().isNotEmpty)
+        ? resolveChampion(laneRival)
+        : null;
 
     final lanePool = _lanes[normRole] ?? _lanes['Mid'] ?? [];
     final isNaturalRole = lanePool.contains(candName);
@@ -910,6 +1598,8 @@ class WrMathEngineService {
       role: normRole,
       allies: cleanAllies,
       enemies: cleanEnemies,
+      laneRival: resolvedRival,
+      alliesByLane: alliesByLane,
       otp: candName,
     );
 
@@ -984,11 +1674,29 @@ class WrMathEngineService {
       );
     }
 
+    if (resolvedRival != null && _champions.containsKey(resolvedRival)) {
+      final rivalData = _champions[resolvedRival]!;
+      final rivalNatural = lanePool.contains(resolvedRival);
+      if (!rivalNatural && rivalData.vec[WrChampionData.pokeRange] >= 3) {
+        explanations.insert(
+          0,
+          'Rival de línea detectado: $resolvedRival (rango/poke fuera de posición en ${laneDisplayName(normRole)}).',
+        );
+      } else {
+        explanations.insert(
+          0,
+          'Enfrentamiento directo en ${laneDisplayName(normRole)} contra $resolvedRival.',
+        );
+      }
+    }
+
     // Más sugerencias: otros campeones con mayor sinergia/utilidad aparte del elegido
     final altRes = analyzeManualDraft(
       role: normRole,
       allies: [...cleanAllies, candName], // excluir candName de las alternativas
       enemies: cleanEnemies,
+      laneRival: resolvedRival,
+      alliesByLane: alliesByLane,
     );
     final suggestions = altRes.top3
         .where((p) => p.name != candName)

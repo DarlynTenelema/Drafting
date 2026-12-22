@@ -15,6 +15,7 @@ RUN apk add --no-cache ca-certificates tzdata ffmpeg
 WORKDIR /app
 
 COPY --from=builder /app/api /app/api
+COPY --from=builder /app/v4_data /app/v4_data
 RUN mkdir -p /app/uploads/reels
 
 EXPOSE 8080

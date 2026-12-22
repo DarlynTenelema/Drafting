@@ -1,0 +1,125 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "generated_at": "2026-12-22T03:25:06Z",
+  "total_champions": 144,
+  "total_files": 23,
+  "total_bytes": 1242387,
+  "files": {
+    "core/rules.json": {
+      "sha256": "1345cdcc23391e1364fc6ab0f4e64a5977741801b6a7890d7b9fa70e7924b50d",
+      "bytes": 2921,
+      "description": "Reglas deterministas anti-error (maná, pasivas únicas, resistencias, sistema 7.3+)"
+    },
+    "core/taxonomy.json": {
+      "sha256": "2619e38c53c954d225aa488cf44e2fde99523976eb5686e614d33bf2a1f21b3c",
+      "bytes": 7275,
+      "description": "Mapa de ramas, vocabulario controlado y triggers data-driven V4.1"
+    },
+    "world/objectives_monsters.json": {
+      "sha256": "e29ea918df5a1178a2e7a4d95f978b971a27887adff3d356702d9ca18ce07849",
+      "bytes": 7766,
+      "description": "Catálogo extensible de Dragones, Barón Nashor, Heraldo y monstruos de jungla"
+    },
+    "world/structures_map.json": {
+      "sha256": "fd15faa5a7df7194f4f7f94c147d049f0e407dd734e3b9cf931263aa5adaea4d",
+      "bytes": 2023,
+      "description": "Reglas de torretas, placas, inhibidores y mecánicas del mapa"
+    },
+    "world/patch_meta.json": {
+      "sha256": "4249b8b311fc495b9f00d7b4607b77310e45f9a3fbf7ebe820cb058c192d5b3b",
+      "bytes": 1218,
+      "description": "Meta activo del parche, ritmo de partida y prioridad de objetivos"
+    },
+    "catalog/items/assassin_ad.json": {
+      "sha256": "7e268189f0877b42abf862ad4c67c31f771f83d096b2bbe71ee0bf3a28c7ba9e",
+      "bytes": 9259,
+      "description": "Rama de objetos oficiales Wild Rift: Asesino"
+    },
+    "catalog/items/fighter_bruiser.json": {
+      "sha256": "a900abc234eda67a5379d51b5bff283fc5444c5eab777f729216241e4c22f1a5",
+      "bytes": 26750,
+      "description": "Rama de objetos oficiales Wild Rift: Luchador"
+    },
+    "catalog/items/marksman.json": {
+      "sha256": "9e95183d8a69fa69e9294af3d5a055b939c7cbc797582b728e1bf4501163f04e",
+      "bytes": 27528,
+      "description": "Rama de objetos oficiales Wild Rift: Tirador"
+    },
+    "catalog/items/mage_ap.json": {
+      "sha256": "a0c3bc7a4342cf9e09dc29e72a408195fd4b39957311ac1e80bcc47adec86e3f",
+      "bytes": 37290,
+      "description": "Rama de objetos oficiales Wild Rift: Mágico"
+    },
+    "catalog/items/tank_resistances.json": {
+      "sha256": "c19cb68b879d1cf084aebc2e26c99e3069b0038a36c96085e290378acadf4331",
+      "bytes": 34363,
+      "description": "Rama de objetos oficiales Wild Rift: Defensa"
+    },
+    "catalog/items/support_utility.json": {
+      "sha256": "cf40a6149528ce8041281fab022633c9a30c4e19e03b9215f6d34e1f0c9938f6",
+      "bytes": 20440,
+      "description": "Rama de objetos oficiales Wild Rift: Apoyo"
+    },
+    "catalog/items/boots_tier3.json": {
+      "sha256": "f3901e9c36fa04118c9bf49007b8fbfb7d23c272538a44637a481cb45e5e2562",
+      "bytes": 11128,
+      "description": "Botas Nivel 2 y Nivel 3 oficiales de Wild Rift 7.3+"
+    },
+    "catalog/runes/keystones.json": {
+      "sha256": "091763674c4a7e384c4dff892a3af11036391a4b4884a381f86fe1b230ba1452",
+      "bytes": 12202,
+      "description": "13 Runas Clave oficiales de Wild Rift con triggers situacionales"
+    },
+    "catalog/runes/minor_trees.json": {
+      "sha256": "4890ac0ac736f060932f4b67fb2289806e48bb4e897a1085be347a6bf3fd2053",
+      "bytes": 30357,
+      "description": "4 Ramas de Runas Menores oficiales de Wild Rift con swaps situacionales"
+    },
+    "catalog/spells.json": {
+      "sha256": "e149df7e2b9ec19f96fa2a421f7dc2748110963f70764332679fedf7eddefcb0",
+      "bytes": 5899,
+      "description": "9 Hechizos de Invocador oficiales de Wild Rift con condiciones de uso"
+    },
+    "core/synergies_counters.json": {
+      "sha256": "e3f5712ed5fad0de99b62d2bc1efffdaf99544def378946bfc38c924de59bf54",
+      "bytes": 18236,
+      "description": "Matrices bilineales, hard counters, duos y asignación oficial de líneas (144 campeones)"
+    },
+    "champions/index.json": {
+      "sha256": "47209e859cada66502f0cce07cb447613265b2988c6c57813e74bf074844f6d5",
+      "bytes": 331195,
+      "description": "Índice maestro de 144 campeones oficiales de Wild Rift (incluye Rek'Sai)"
+    },
+    "champions/otp_builds/baron.json": {
+      "sha256": "4c6dd41dbffbb23c72025924992a0941fe2b2a70230290b0d3b6dd5f7f42279d",
+      "bytes": 64484,
+      "description": "Builds curadas y hechizos por campeón para la línea de Baron"
+    },
+    "champions/otp_builds/jungle.json": {
+      "sha256": "d043191a196d40d015a615341a981d1dd81c131ed2c4714bfda15a9bfe30205c",
+      "bytes": 61898,
+      "description": "Builds curadas y hechizos por campeón para la línea de Jungle"
+    },
+    "champions/otp_builds/mid.json": {
+      "sha256": "d69e68859e134d06569ef248cf2cee37020a2bd74d160bab3a56923120977e86",
+      "bytes": 57741,
+      "description": "Builds curadas y hechizos por campeón para la línea de Mid"
+    },
+    "champions/otp_builds/dragon.json": {
+      "sha256": "cf8bcc0b93e94fec4499845766ef337c864a3cc9d52f6b30a4a64b04fc4315ca",
+      "bytes": 29741,
+      "description": "Builds curadas y hechizos por campeón para la línea de Dragon"
+    },
+    "champions/otp_builds/support.json": {
+      "sha256": "491bf02a01bdc2f9938a53bccdad9fc68928c43d917fd0d9b5ca668595a4feb4",
+      "bytes": 37295,
+      "description": "Builds curadas y hechizos por campeón para la línea de Support"
+    },
+    "vision/wr_champ_embeddings.bin": {
+      "sha256": "9a9fda529081e02bdcf1b29481382cce4851a7fec407c665e0bee07ce58500a4",
+      "bytes": 405378,
+      "description": "Embeddings Int8 MobileNetV3-Small para reconocer bans/hovers de campeones nuevos vía OTA"
+    }
+  }
+}

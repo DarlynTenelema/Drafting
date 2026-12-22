@@ -251,7 +251,7 @@
     "heavy_mobility": {
       "condition": "2+ enemigos con mobility >= 3",
       "weight": 3.6,
-      "reason_es": "frena la alta movilidad y saltos del equipo rival",
+      "reason_es": "resiste los saltos y emboscadas de rivales con alta movilidad",
       "item_tags": [
         "anti_dash",
         "anti_burst"

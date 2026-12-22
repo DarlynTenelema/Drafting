@@ -1,0 +1,100 @@
+{
+  "version": "1.2",
+  "description": "Reglas deterministas anti-error para recomendaciones locales de objetos y runas en Wild Rift. Nombres alineados 100% con icon_manifest.json.",
+  "never_against_ap": [
+    "Presagio de Randuin",
+    "Corazón de hielo",
+    "Grebas de metal"
+  ],
+  "never_against_ad": [
+    "Fuerza de la naturaleza",
+    "Rookern kaénico",
+    "Fauces de Malmortius",
+    "Velo del hada de la muerte"
+  ],
+  "manaless_champions": [
+    "Aatrox",
+    "Akali",
+    "Ambessa",
+    "Dr. Mundo",
+    "Garen",
+    "Gnar",
+    "Katarina",
+    "Kennen",
+    "Lee Sin",
+    "Mordekaiser",
+    "Rek'Sai",
+    "Renekton",
+    "Rengar",
+    "Riven",
+    "Rumble",
+    "Sett",
+    "Shen",
+    "Shyvana",
+    "Tryndamere",
+    "Viego",
+    "Vladimir",
+    "Yasuo",
+    "Yone",
+    "Zed"
+  ],
+  "mana_items": [
+    "Corazón de hielo",
+    "Eco de Luden",
+    "Vara de las edades",
+    "Bastón del arcángel",
+    "Antorcha de fuego negro",
+    "Manamune",
+    "Llegada del invierno"
+  ],
+  "unique_passive_groups": {
+    "lifeline": [
+      "Calibrador de Sterak",
+      "Fauces de Malmortius",
+      "Arcoescudo inmortal"
+    ],
+    "armor_pen_pct": [
+      "Recordatorio letal",
+      "Recuerdos de Lord Dominik",
+      "Rencor de Serylda",
+      "Últimas palabras"
+    ],
+    "spellblade": [
+      "Fuerza de trinidad",
+      "Desgarrador divino",
+      "Guantelete de hielo",
+      "Perdición del liche",
+      "Segador de esencia"
+    ],
+    "magic_pen_pct": [
+      "Bastón del Vacío",
+      "Florescencia sepulcral",
+      "Maldición sanguinolenta"
+    ]
+  },
+  "crit_champions": [
+    "Yasuo",
+    "Yone",
+    "Tryndamere",
+    "Jinx",
+    "Caitlyn",
+    "Tristana",
+    "Xayah",
+    "Sivir",
+    "Draven",
+    "Jhin",
+    "Lucian",
+    "Ashe",
+    "Twitch",
+    "Vayne",
+    "Nilah",
+    "Samira",
+    "Zeri",
+    "Graves",
+    "Maestro Yi",
+    "Yunara"
+  ],
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "item_system_rules": "REGLA CRÍTICA DE OBJETOS Y BOTAS EN WILD RIFT ACTUAL: 1) Los objetos activos como Reloj de arena de Zhonya (3300g), Cintomisil hextech (2650g), Cimitarra mercurial (3100g), Cortasendas (3100g), Viento huracanado (3100g), Redención (2450g), Medallón de los Solari de Hierro (2500g), Protector pétreo de gárgola (2900g) y Canción de batalla de Shurelya (2500g) ahora son OBJETOS COMPLETOS en la tienda (y tienen componentes activos como Fajín de mercurio 1100g y Brazalete de la buscadora 1400g), NO son encantamientos de botas. 2) Las botas de nivel medio (1000-1200g) evolucionan en Botas Mejoradas de Nivel 3 (2000-2200g): Botas inmortales, Lucidez carmesí, Grebas de metal, Trituradoras encadenadas, Avance blindado, Botas del lanzahechizos y Botas quebrantarmaduras. 3) PROHIBIDO recomendar objetos exclusivos de LoL PC que no estén en este archivo."
+}

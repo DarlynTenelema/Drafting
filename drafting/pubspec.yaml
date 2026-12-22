@@ -41,6 +41,14 @@ flutter:
     - assets/campeones/
     - assets/champions/
     - assets/data/wr_vectors.json
+    - assets/v4/
+    - assets/v4/core/
+    - assets/v4/catalog/
+    - assets/v4/catalog/items/
+    - assets/v4/catalog/runes/
+    - assets/v4/champions/
+    - assets/v4/champions/otp_builds/
+    - assets/v4/world/
     - assets/icons/icon_manifest.json
     - assets/icons/items/
     - assets/icons/runes/

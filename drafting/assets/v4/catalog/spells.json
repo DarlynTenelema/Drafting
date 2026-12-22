@@ -1,0 +1,252 @@
+{
+  "schema_version": "4.1",
+  "patch": "7.3h",
+  "summoner_spells": [
+    {
+      "id": "destello",
+      "name": "Destello",
+      "en": "Flash",
+      "pt": "Flash",
+      "fr": "Saut éclair",
+      "media": {
+        "asset_slug": "destello",
+        "icon_url": ""
+      },
+      "cooldown": "150 s",
+      "roles": [
+        "Baron",
+        "Jungle",
+        "Mid",
+        "Dragon",
+        "Support"
+      ],
+      "triggers": [
+        "core_universal"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Teleportación instantánea a corta distancia.",
+      "ext": {}
+    },
+    {
+      "id": "prender",
+      "name": "Prender",
+      "en": "Ignite",
+      "pt": "Incendiar",
+      "fr": "Embrasement",
+      "media": {
+        "asset_slug": "prender",
+        "icon_url": ""
+      },
+      "cooldown": "100 s",
+      "roles": [
+        "Baron",
+        "Mid",
+        "Support"
+      ],
+      "triggers": [
+        "kill_pressure",
+        "vs_heal"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Inflige daño verdadero prolongado y aplica Heridas Graves (corta-curas) durante 5 s.",
+      "ext": {}
+    },
+    {
+      "id": "barrera",
+      "name": "Barrera",
+      "en": "Barrier",
+      "pt": "Barreira",
+      "fr": "Barrière",
+      "media": {
+        "asset_slug": "barrera",
+        "icon_url": ""
+      },
+      "cooldown": "120 s",
+      "roles": [
+        "Mid",
+        "Dragon"
+      ],
+      "triggers": [
+        "vs_burst",
+        "safe_lane"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Otorga un escudo temporal contra todo tipo de daño.",
+      "ext": {}
+    },
+    {
+      "id": "extenuacion",
+      "name": "Extenuación",
+      "en": "Exhaust",
+      "pt": "Exaustão",
+      "fr": "Fatigue",
+      "media": {
+        "asset_slug": "extenuacion",
+        "icon_url": ""
+      },
+      "cooldown": "105 s",
+      "roles": [
+        "Support",
+        "Dragon",
+        "Mid"
+      ],
+      "triggers": [
+        "vs_assassin",
+        "vs_burst",
+        "vs_dive"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Ralentiza al enemigo y reduce drásticamente el daño que inflige.",
+      "ext": {}
+    },
+    {
+      "id": "curar",
+      "name": "Curar",
+      "en": "Heal",
+      "pt": "Curar",
+      "fr": "Soin",
+      "media": {
+        "asset_slug": "curar",
+        "icon_url": ""
+      },
+      "cooldown": "130 s",
+      "roles": [
+        "Dragon",
+        "Support"
+      ],
+      "triggers": [
+        "duo_sustain",
+        "kite"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Restaura vida y otorga velocidad de movimiento a ti y al aliado más herido.",
+      "ext": {}
+    },
+    {
+      "id": "fantasmal",
+      "name": "Fantasmal",
+      "en": "Ghost",
+      "pt": "Fantasma",
+      "fr": "Fantôme",
+      "media": {
+        "asset_slug": "fantasmal",
+        "icon_url": ""
+      },
+      "cooldown": "90 s",
+      "roles": [
+        "Baron",
+        "Mid",
+        "Jungle"
+      ],
+      "triggers": [
+        "extended_fights",
+        "immobile_bruiser"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Otorga gran velocidad de movimiento durante 8 s que se extiende 6 s y se reinicia con asesinatos o asistencias.",
+      "ext": {}
+    },
+    {
+      "id": "purificar",
+      "name": "Purificar",
+      "en": "Cleanse",
+      "pt": "Purificar",
+      "fr": "Purge",
+      "media": {
+        "asset_slug": "purificar",
+        "icon_url": ""
+      },
+      "cooldown": "110 s",
+      "roles": [
+        "Dragon",
+        "Mid"
+      ],
+      "triggers": [
+        "vs_cc"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Elimina todas las inhabilitaciones (excepto supresión y derribo aéreo) y hechizos de invocador, otorgando tenacidad breve.",
+      "ext": {}
+    },
+    {
+      "id": "castigo",
+      "name": "Castigo",
+      "en": "Smite",
+      "pt": "Golpear",
+      "fr": "Châtiment",
+      "media": {
+        "asset_slug": "castigo",
+        "icon_url": ""
+      },
+      "cooldown": "45 s",
+      "roles": [
+        "Jungle"
+      ],
+      "triggers": [
+        "mandatory_jungle"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Exclusivo para Jungla. Inflige daño verdadero a monstruos y evoluciona a Castigo Desafiante.",
+      "ext": {}
+    },
+    {
+      "id": "teleportar",
+      "name": "Teleportar",
+      "en": "Teleport",
+      "pt": "Teleporte",
+      "fr": "Téléportation",
+      "media": {
+        "asset_slug": "teleportar",
+        "icon_url": ""
+      },
+      "cooldown": "180 s",
+      "roles": [
+        "Baron",
+        "Mid"
+      ],
+      "triggers": [
+        "split_push",
+        "macro_map"
+      ],
+      "patch_status": {
+        "is_new": false,
+        "reworked": false,
+        "last_changed_patch": "7.3h"
+      },
+      "effect": "Canaliza para teletransportarse a una estructura, guardián o unidad aliada.",
+      "ext": {}
+    }
+  ]
+}
