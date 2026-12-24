@@ -7,24 +7,27 @@ import (
 
 func TestPackResolutionAndEconomics(t *testing.T) {
 	testCases := []struct {
-		inputKey      string
-		expectedID    string
-		expectedPrice float64
-		expectedTotal int
-		expectedBonus int
-		isStarter     bool
+		inputKey         string
+		expectedID       string
+		expectedPrice    float64
+		expectedTotal    int
+		expectedBonus    int
+		expectedPassDays int
+		isStarter        bool
 	}{
-		{"pack_classic_100", "pack_classic_100", 0.99, 100, 0, false},
-		{"pack_flake_50", "pack_flake_50", 0.99, 50, 0, false},
-		{"pack_aureon_20", "pack_aureon_20", 0.99, 20, 0, false},
-		{"pack_starter", "pack_starter", 0.19, 20, 0, true},
-		{"starter", "pack_starter", 0.19, 20, 0, true},
-		{"pack_plus", "pack_plus", 0.19, 20, 0, false},
-		{"plus", "pack_plus", 0.19, 20, 0, false},
-		{"pack_pro", "pack_pro", 0.49, 50, 0, false},
-		{"pro", "pack_pro", 0.49, 50, 0, false},
-		{"pack_ultra", "pack_ultra", 0.99, 100, 0, false},
-		{"ultra", "pack_ultra", 0.99, 100, 0, false},
+		{"drafting_pass_3d", "drafting_pass_3d", 0.99, 0, 0, 3, false},
+		{"pass_3d", "drafting_pass_3d", 0.99, 0, 0, 3, false},
+		{"pack_classic_100", "pack_classic_100", 0.99, 100, 0, 0, false},
+		{"pack_flake_50", "pack_flake_50", 0.99, 50, 0, 0, false},
+		{"pack_aureon_20", "pack_aureon_20", 0.99, 20, 0, 0, false},
+		{"pack_starter", "pack_starter", 0.19, 20, 0, 0, true},
+		{"starter", "pack_starter", 0.19, 20, 0, 0, true},
+		{"pack_plus", "pack_plus", 0.19, 20, 0, 0, false},
+		{"plus", "pack_plus", 0.19, 20, 0, 0, false},
+		{"pack_pro", "pack_pro", 0.49, 50, 0, 0, false},
+		{"pro", "pack_pro", 0.49, 50, 0, 0, false},
+		{"pack_ultra", "pack_ultra", 0.99, 100, 0, 0, false},
+		{"ultra", "pack_ultra", 0.99, 100, 0, 0, false},
 	}
 
 	for _, tc := range testCases {
@@ -45,6 +48,9 @@ func TestPackResolutionAndEconomics(t *testing.T) {
 			if pack.BonusQueries != tc.expectedBonus {
 				t.Errorf("Expected bonus queries %d, got %d", tc.expectedBonus, pack.BonusQueries)
 			}
+			if pack.PassDays != tc.expectedPassDays {
+				t.Errorf("Expected pass days %d, got %d", tc.expectedPassDays, pack.PassDays)
+			}
 			if pack.IsStarter != tc.isStarter {
 				t.Errorf("Expected isStarter %v, got %v", tc.isStarter, pack.IsStarter)
 			}
@@ -59,6 +65,8 @@ func TestSubscriptionResolutionAndEconomics(t *testing.T) {
 		expectedPrice float64
 		expectedMonth int
 	}{
+		{"drafting_pass_monthly", "drafting_pass_monthly", 4.99, 0},
+		{"drafting_pass_annual", "drafting_pass_annual", 49.99, 0},
 		{"sub_plus", "sub_plus", 0.99, 300},
 		{"plus", "sub_plus", 0.99, 300},
 		{"sub_pro", "sub_pro", 1.99, 600},

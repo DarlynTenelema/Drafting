@@ -33,6 +33,8 @@ class IapPurchaseResult {
   final int queriesAdded;
   final int triviaLivesAdded;
   final bool isSubscription;
+  final bool passActivated;
+  final int passDaysAdded;
 
   const IapPurchaseResult({
     required this.success,
@@ -42,6 +44,8 @@ class IapPurchaseResult {
     this.queriesAdded = 0,
     this.triviaLivesAdded = 0,
     this.isSubscription = false,
+    this.passActivated = false,
+    this.passDaysAdded = 0,
   });
 }
 
@@ -66,10 +70,14 @@ class InAppPurchaseService {
   static const String donate99 = 'donate_99';
   static const String donateIosLaunch = 'donate_ios_launch';
 
+  // ID de Producto Único Drafting Pass 3 Días ($0.99 pago único, sin renovación automática)
+  static const String draftingPass3Days = 'drafting_pass_3d';
+
   // ID de Boost de Viralidad en Reels ($0.99 / 24h)
   static const String boostReel99 = 'boost_reel_99';
 
   static const Set<String> packIds = {
+    draftingPass3Days,
     packClassic100,
     packFlake50,
     packAureon20,
@@ -118,6 +126,7 @@ class InAppPurchaseService {
 
   final ValueNotifier<bool> isProcessing = ValueNotifier<bool>(false);
   final ValueNotifier<String?> pendingProductId = ValueNotifier<String?>(null);
+  final ValueNotifier<int> productsVersion = ValueNotifier<int>(0);
 
   bool _isInitialized = false;
   bool _isCleaningUp = false;
@@ -245,6 +254,7 @@ class InAppPurchaseService {
         } catch (subErr) {
           debugPrint('[IAP] Aviso consultando suscripciones: $subErr');
         }
+        productsVersion.value++;
       }
     } catch (e) {
       debugPrint('[IAP] Error al inicializar IAP: $e');
@@ -806,8 +816,10 @@ class InAppPurchaseService {
         final data = jsonDecode(response.body);
         final int queriesAdded = (data['queries_added'] is int) ? data['queries_added'] : 0;
         final int triviaLivesAdded = (data['trivia_lives_added'] is int) ? data['trivia_lives_added'] : 0;
+        final bool passActivated = data['pass_activated'] == true;
+        final int passDaysAdded = (data['pass_days_added'] is int) ? data['pass_days_added'] : 0;
         final bool alreadyProcessed = data['already_processed'] == true ||
-            (!isSub && !isDonation && queriesAdded == 0 && triviaLivesAdded == 0);
+            (!isSub && !isDonation && !passActivated && queriesAdded == 0 && triviaLivesAdded == 0);
 
         _completedPurchaseKeys.add(purchaseKey);
 
@@ -829,8 +841,10 @@ class InAppPurchaseService {
             queriesAdded: queriesAdded,
             triviaLivesAdded: triviaLivesAdded,
             isSubscription: isSub,
+            passActivated: passActivated,
+            passDaysAdded: passDaysAdded,
           ));
-        } else if (!alreadyProcessed && (queriesAdded > 0 || triviaLivesAdded > 0)) {
+        } else if (!alreadyProcessed && (queriesAdded > 0 || triviaLivesAdded > 0 || passActivated)) {
           // Si durante una limpieza silenciosa se encontró una compra real pagada que no había sido acreditada,
           // notificar una única vez al usuario.
           _purchaseResultController.add(IapPurchaseResult(
@@ -841,9 +855,12 @@ class InAppPurchaseService {
             queriesAdded: queriesAdded,
             triviaLivesAdded: triviaLivesAdded,
             isSubscription: isSub,
+            passActivated: passActivated,
+            passDaysAdded: passDaysAdded,
           ));
         }
 
+        if (passActivated && passDaysAdded > 0) return passDaysAdded;
         return queriesAdded > 0 ? queriesAdded : triviaLivesAdded;
       } else if (response.statusCode == 403 || response.statusCode == 409) {
         // Si el servidor indica que el ítem único (ej. Pack Starter) ya fue canjeado antes,

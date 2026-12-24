@@ -107,6 +107,19 @@ class HomeTabView extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     _buildBottomActionRow(),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Text(
+                        'SC XXIII | Creamos hoy la tecnología del futuro.',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.body(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

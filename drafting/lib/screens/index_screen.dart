@@ -552,7 +552,7 @@ class _IndexScreenState extends State<IndexScreen>
       context: context,
       title: 'Sistema de Consultas PRO',
       message:
-          'Tu mes gratuito de bienvenida ha finalizado.\n\nSuscríbete a Drafting Pass PRO (primer mes \$2.99, después \$4.99/mes o \$49.99/año) para seguir usando el Asistente de Consultas, el Laboratorio 5v5, Chat Coach Aureon y Trivia ilimitada.',
+          'Tu prueba gratuita ha finalizado.\n\nActiva Drafting Pass PRO (Pase 3 días \$0.99, primer mes \$2.99 o \$4.99/mes) para seguir usando el Sistema de Consultas, el Laboratorio 5v5 y Chat Coach Aureon.',
       cancelLabel: 'Ahora no',
       confirmLabel: 'Ver Drafting Pass',
       confirmColor: AppTheme.hextechCyan,
@@ -695,7 +695,7 @@ class _IndexScreenState extends State<IndexScreen>
                 0,
                 () => const BuildsScreen(initialRole: 'Mid'),
               ),
-              // 1: Draft Manual 5v5 (incluido en mes gratuito y Drafting Pass PRO)
+              // 1: Draft Manual 5v5 (incluido en prueba gratuita y Drafting Pass PRO)
               _buildPrioritizedTab(
                 1,
                 () => _hasPassAccess
@@ -709,7 +709,7 @@ class _IndexScreenState extends State<IndexScreen>
                         badgeText: 'DRAFTING PASS PRO',
                         title: 'Laboratorio de Draft 5v5',
                         description:
-                            'Tu mes gratuito de bienvenida terminó. Activa Drafting Pass para seguir evaluando sinergias, counters y composiciones en el Laboratorio.',
+                            'Tu prueba gratuita finalizó. Activa Drafting Pass PRO para seguir evaluando sinergias, counters y composiciones en el Laboratorio.',
                         highlights: const [
                           'Simulador matemático 5v5 con los 143 campeones',
                           'Sistema de Consultas y Asistente Flotante ilimitado',
@@ -739,14 +739,14 @@ class _IndexScreenState extends State<IndexScreen>
                           badgeText: 'EXCLUSIVO PRO DE PAGO',
                           title: 'Chat Coach Aureon',
                           description: _hasPassAccess
-                              ? 'Estás disfrutando tu mes gratuito de bienvenida (Consultas, Laboratorio y Trivia ilimitada). El Chat Coach Aureon con análisis visual IA es exclusivo para suscriptores PRO de pago.'
+                              ? 'Estás disfrutando tu prueba gratuita (Consultas, Laboratorio y Trivia ilimitada). El Chat Coach Aureon con análisis visual IA es exclusivo para usuarios PRO de pago.'
                               : 'Activa Drafting Pass PRO para chatear con Aureon, analizar tus capturas de perfil/partidas con IA y desbloquear todas las herramientas.',
                           highlights: const [
                             'Análisis visual con IA de tus estadísticas y partidas',
                             'Memoria personalizada de tu estilo de juego y campeones',
                             'Incluye Consultas, Laboratorio 5v5, Trivia ilimitada y Aro PRO',
                           ],
-                          ctaLabel: 'Suscribirme desde \$2.99',
+                          ctaLabel: 'Activar PRO desde \$0.99',
                           onUnlockPressed: _openStoreScreen,
                         ),
                 ),

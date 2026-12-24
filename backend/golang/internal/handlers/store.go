@@ -28,6 +28,7 @@ type PackConfig struct {
 	BaseQueries  int     `json:"base_queries"`
 	BonusQueries int     `json:"bonus_queries"`
 	TriviaLives  int     `json:"trivia_lives,omitempty"`
+	PassDays     int     `json:"pass_days,omitempty"`
 	Tag          string  `json:"tag"`
 	IsStarter    bool    `json:"is_starter"`
 	Description  string  `json:"description"`
@@ -44,6 +45,19 @@ type SubscriptionConfig struct {
 }
 
 var AvailablePacks = map[string]PackConfig{
+	// Producto único de entrada: Drafting Pass por 3 días ($0.99 pago único, sin renovación automática)
+	models.PlanPass3Days: {
+		ID:           models.PlanPass3Days,
+		Name:         "Drafting Pass 3 Días",
+		PriceUSD:     0.99,
+		TotalQueries: 0,
+		BaseQueries:  0,
+		BonusQueries: 0,
+		PassDays:     3,
+		Tag:          "Pago único • 3 días",
+		IsStarter:    false,
+		Description:  "Acceso PRO completo durante 3 días (Chat Coach Aureon, Laboratorio 5v5, Consultas, Videos offline y Trivia ilimitada) sin suscripción.",
+	},
 	// Nuevos IDs oficiales por modelo de IA ($0.99 c/u)
 	"pack_classic_100": {
 		ID:           "pack_classic_100",
@@ -171,6 +185,9 @@ var AvailableSubscriptions = map[string]SubscriptionConfig{
 func ResolvePack(id string) (PackConfig, bool) {
 	id = strings.TrimSpace(strings.ToLower(id))
 	switch id {
+	case models.PlanPass3Days, "pass_3d", "pass_3_days", "drafting_pass_3_days":
+		p, ok := AvailablePacks[models.PlanPass3Days]
+		return p, ok
 	case "classic", "pack_classic", "pack_classic_100":
 		p, ok := AvailablePacks["pack_classic_100"]
 		return p, ok
@@ -572,10 +589,29 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 		lockedUser.SyncModelWalletsToTotals()
 	}
 
+	nowUTC := time.Now().UTC()
+	passActivated := false
+	if pack.PassDays > 0 {
+		baseTime := nowUTC
+		// Si el usuario ya tiene un pase PAGO activo, sumar los días a su vencimiento actual
+		if lockedUser.PassStatus == "active" && lockedUser.PassExpiresAt != nil && lockedUser.PassExpiresAt.After(nowUTC) {
+			baseTime = lockedUser.PassExpiresAt.UTC()
+		}
+		expiryDate := baseTime.AddDate(0, 0, pack.PassDays)
+		lockedUser.PassStatus = "active"
+		lockedUser.PassPlan = pack.ID
+		lockedUser.PassExpiresAt = &expiryDate
+		passActivated = true
+	}
+
 	// 3. Registrar primero la transacción dentro de la transacción SQL atómica
+	txType := "pack"
+	if pack.PassDays > 0 {
+		txType = "pass_one_time"
+	}
 	transactionRecord := models.Transaction{
 		UserID:                lockedUser.ID,
-		Type:                  "pack",
+		Type:                  txType,
 		ItemKey:               pack.ID,
 		AmountUSD:             pack.PriceUSD,
 		QueriesAdded:          pack.TotalQueries,
@@ -583,7 +619,7 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 		ProviderTransactionID: txID,
 		PurchaseToken:         purchaseToken,
 		Status:                "completed",
-		CreatedAt:             time.Now().UTC(),
+		CreatedAt:             nowUTC,
 	}
 
 	if err := tx.Create(&transactionRecord).Error; err != nil {
@@ -594,7 +630,7 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 4. Actualizar el saldo del usuario dentro de la misma transacción SQL
-	if err := tx.Model(&lockedUser).Updates(map[string]interface{}{
+	userUpdates := map[string]interface{}{
 		"classic_purchased":     lockedUser.ClassicPurchased,
 		"flake_purchased":       lockedUser.FlakePurchased,
 		"aureon_purchased":      lockedUser.AureonPurchased,
@@ -603,7 +639,13 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 		"available_queries":     lockedUser.AvailableQueries,
 		"has_purchased_starter": lockedUser.HasPurchasedStarter,
 		"trivia_lives":          lockedUser.TriviaLives,
-	}).Error; err != nil {
+	}
+	if passActivated {
+		userUpdates["pass_status"] = lockedUser.PassStatus
+		userUpdates["pass_plan"] = lockedUser.PassPlan
+		userUpdates["pass_expires_at"] = lockedUser.PassExpiresAt
+	}
+	if err := tx.Model(&lockedUser).Updates(userUpdates).Error; err != nil {
 		tx.Rollback()
 		log.Printf("[STORE] Error actualizando usuario tras compra: %v", err)
 		http.Error(w, fmt.Sprintf("Error actualizando saldo de consultas: %v", err), http.StatusInternalServerError)
@@ -622,7 +664,9 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 	*user = lockedUser
 
 	successMsg := fmt.Sprintf("¡Compra exitosa! Se han añadido %d consultas a tu cuenta.", pack.TotalQueries)
-	if giftAdded > 0 {
+	if passActivated {
+		successMsg = fmt.Sprintf("¡Drafting Pass por %d días activado! Ya disfrutas acceso PRO completo.", pack.PassDays)
+	} else if giftAdded > 0 {
 		successMsg = fmt.Sprintf("¡Compra exitosa! Tienes +%d consultas para ti y +%d consultas de regalo para compartir con tus amigos.", pack.TotalQueries, giftAdded)
 	} else if pack.TriviaLives > 0 {
 		successMsg = fmt.Sprintf("¡Compra exitosa! Tienes +%d vidas para continuar jugando en Trivia.", pack.TriviaLives)
@@ -638,6 +682,13 @@ func PurchasePack(w http.ResponseWriter, r *http.Request) {
 		"queries_added":         pack.TotalQueries,
 		"gift_queries_added":    giftAdded,
 		"trivia_lives_added":    pack.TriviaLives,
+		"pass_activated":        passActivated,
+		"pass_days_added":       pack.PassDays,
+		"has_active_pass":       lockedUser.HasActivePass(nowUTC),
+		"has_paid_pass":         lockedUser.HasPaidPass(nowUTC),
+		"pass_status":           lockedUser.PassStatus,
+		"pass_plan":             lockedUser.PassPlan,
+		"pass_expires_at":       lockedUser.PassExpiresAt,
 		"trivia_lives":          lockedUser.TriviaLives,
 		"available_queries":     lockedUser.AvailableQueries,
 		"classic_queries":       lockedUser.ClassicQueries(),

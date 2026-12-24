@@ -37,6 +37,14 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 	)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_trial_devices_user_id ON trial_devices(user_id)`)
 
+	// Tope de prueba gratuita para cuentas existentes: finaliza a las 12:00 AM del 1 de enero de 2027 (-05:00 = 05:00 UTC)
+	db.Exec(`UPDATE users
+		SET pass_expires_at = '2027-01-01 05:00:00+00'
+		WHERE pass_status = 'trial'
+		  AND pass_plan = 'trial'
+		  AND created_at < '2026-12-24 15:00:00+00'
+		  AND (pass_expires_at IS NULL OR pass_expires_at > '2027-01-01 05:00:00+00')`)
+
 	// Boost de Reels ($0.99) + Botón directo a redes sociales (TikTok/Twitch/Kick/YouTube)
 	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS boosted_until timestamp with time zone`)
 	db.Exec(`ALTER TABLE reels ADD COLUMN IF NOT EXISTS cta_platform varchar(24) DEFAULT ''`)

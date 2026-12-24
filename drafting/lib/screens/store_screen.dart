@@ -64,11 +64,17 @@ class _StoreScreenState extends State<StoreScreen>
 
   @override
   void dispose() {
+    InAppPurchaseService.instance.productsVersion.removeListener(_onIapProductsUpdated);
     _iapSub?.cancel();
     super.dispose();
   }
 
+  void _onIapProductsUpdated() {
+    if (mounted) setState(() {});
+  }
+
   void _initIap() {
+    InAppPurchaseService.instance.productsVersion.addListener(_onIapProductsUpdated);
     InAppPurchaseService.instance.initialize();
     _iapSub = InAppPurchaseService.instance.onPurchaseResult.listen((result) async {
       if (!mounted) return;
@@ -84,10 +90,16 @@ class _StoreScreenState extends State<StoreScreen>
         widget.onDataChanged();
         if (!mounted) return;
         HapticFeedback.heavyImpact();
-        if (!result.alreadyProcessed && result.isSubscription) {
+        if (!result.alreadyProcessed && (result.isSubscription || result.passActivated)) {
+          final isThreeDayPass = result.productId == InAppPurchaseService.draftingPass3Days ||
+              (!result.isSubscription && result.passDaysAdded > 0);
           _showActivationDialog(
-            title: '¡Bienvenido a Drafting Pass!',
-            subtitle: 'Tu plan PRO está activo. Ya disfrutas Chat Coach Aureon, Laboratorio 5v5, Asistente de Consultas, Videos 100% offline (100/día), Trivia ilimitado sin espera, tus redes en Impulsa tu Canal y el aro azul PRO.',
+            title: isThreeDayPass
+                ? '¡Pase de ${result.passDaysAdded > 0 ? result.passDaysAdded : 3} días activado!'
+                : '¡Bienvenido a Drafting Pass!',
+            subtitle: isThreeDayPass
+                ? 'Tu acceso PRO por ${result.passDaysAdded > 0 ? result.passDaysAdded : 3} días está activo (pago único, sin renovación automática). Disfruta Chat Coach Aureon, Laboratorio 5v5, Consultas, Videos offline, Trivia ilimitada y el aro azul PRO.'
+                : 'Tu plan PRO está activo. Ya disfrutas Chat Coach Aureon, Laboratorio 5v5, Asistente de Consultas, Videos 100% offline (100/día), Trivia ilimitado sin espera, tus redes en Impulsa tu Canal y el aro azul PRO.',
           );
         } else if (result.message != null && result.message!.isNotEmpty) {
           AppSnackBar.showSuccess(context, result.message!);
@@ -142,6 +154,21 @@ class _StoreScreenState extends State<StoreScreen>
 
     if (mounted) {
       setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _buyThreeDayPass() async {
+    if (!AppConfig.enablePaymentPlans) return;
+    if (_isPurchasing) return;
+
+    setState(() => _isPurchasing = true);
+    HapticFeedback.mediumImpact();
+
+    final launched = await InAppPurchaseService.instance.buyPack(
+      InAppPurchaseService.draftingPass3Days,
+    );
+    if (!launched && mounted) {
+      setState(() => _isPurchasing = false);
     }
   }
 
@@ -236,7 +263,9 @@ class _StoreScreenState extends State<StoreScreen>
   String _planDisplayName(String planId) {
     switch (planId) {
       case 'trial':
-        return 'Mes Gratis de Bienvenida';
+        return 'Prueba Gratuita';
+      case InAppPurchaseService.draftingPass3Days:
+        return 'Pase 3 Días';
       case InAppPurchaseService.draftingPassAnnual:
         return 'Plan Anual';
       case InAppPurchaseService.draftingPassMonthly:
@@ -267,6 +296,10 @@ class _StoreScreenState extends State<StoreScreen>
     final String annualPrice = iap.getDisplayPrice(
       InAppPurchaseService.draftingPassAnnual,
       '\$49.99',
+    );
+    final String threeDayPrice = iap.getDisplayPrice(
+      InAppPurchaseService.draftingPass3Days,
+      '\$0.99',
     );
     final String activePrice = _isAnnual ? annualPrice : monthlyPrice;
     final String activeSuffix = _isAnnual ? 'al año' : 'al mes';
@@ -629,7 +662,7 @@ class _StoreScreenState extends State<StoreScreen>
                         ),
                         const SizedBox(height: 10),
                         const HextechCheckRow(
-                          text: 'Asistente de Draft en tiempo real para Wild Rift y escáner LoL PC (incluido en el mes de bienvenida)',
+                          text: 'Asistente de Draft en tiempo real para Wild Rift y escáner LoL PC (incluido en la prueba gratuita)',
                         ),
 
                         const SizedBox(height: 14),
@@ -738,6 +771,11 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
 
                   const SizedBox(height: 18),
+
+                  // Tarjeta de producto único: Pase 3 Días ($0.99 sin renovación automática)
+                  _buildThreeDayPassCard(threeDayPrice),
+
+                  const SizedBox(height: 18),
                   Text(
                     'Puedes cancelar o gestionar tu suscripción en cualquier momento desde Google Play.',
                     textAlign: TextAlign.center,
@@ -784,9 +822,151 @@ class _StoreScreenState extends State<StoreScreen>
                       hasDonated: widget.hasDonatedIosLaunch,
                       onDonationSuccess: widget.onIosDonationSuccess!,
                     ),
+
+                  const SizedBox(height: 24),
+                  Text(
+                    'SC XXIII | Creamos hoy la tecnología del futuro.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.body(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildThreeDayPassCard(String threeDayPrice) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.hextechGold.withValues(alpha: 0.14),
+            AppTheme.surface,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppTheme.hextechGold.withValues(alpha: 0.65),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.hextechGold.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'PAGO ÚNICO • SIN SUSCRIPCIÓN',
+                  style: AppTypography.display(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.hextechGold,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.flash_on_rounded,
+                color: AppTheme.hextechGold,
+                size: 20,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Pase Express 3 Días',
+            style: AppTypography.display(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                threeDayPrice,
+                style: AppTypography.display(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.hextechGold,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'por 3 días (pago único)',
+                style: AppTypography.body(
+                  fontSize: 13.5,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Prueba todo Drafting Pass PRO (incluyendo Chat Coach Aureon, Consultas, Laboratorio 5v5, Trivia ilimitada y Aro PRO) durante 3 días completos. Sin cobros automáticos.',
+            style: AppTypography.body(
+              fontSize: 12.5,
+              color: Colors.white70,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton(
+              onPressed: (!AppConfig.enablePaymentPlans || _isPurchasing)
+                  ? null
+                  : _buyThreeDayPass,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.hextechGold,
+                foregroundColor: Colors.black,
+                disabledBackgroundColor: Colors.white12,
+                disabledForegroundColor: Colors.white38,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: _isPurchasing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.black,
+                      ),
+                    )
+                  : Text(
+                      !AppConfig.enablePaymentPlans
+                          ? 'Se establecerá pronto'
+                          : 'Activar 3 días por $threeDayPrice',
+                      style: AppTypography.display(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -24,12 +24,21 @@ const (
 	TriviaRechargeInterval     = 24 * time.Hour
 	TriviaPassRechargeInterval = 0
 
-	DraftingPassTrialDays = 30
+	DraftingPassTrialDays = 7
 	PlanPassNone          = "none"
 	PlanPassTrial         = "trial"
+	PlanPass3Days         = "drafting_pass_3d"
 	PlanPassMonthly       = "drafting_pass_monthly"
 	PlanPassAnnual        = "drafting_pass_annual"
 )
+
+// LegacyTrialPromoCutoff corresponde a las 00:00 del 1 de enero de 2027 (hora local -05:00 = 05:00 UTC),
+// es decir, las 12 de la noche del 31 de diciembre de 2026.
+// Toda prueba gratuita otorgada a cuentas existentes antes del cambio de política vence como máximo aquí.
+var LegacyTrialPromoCutoff = time.Date(2027, time.January, 1, 5, 0, 0, 0, time.UTC)
+
+// SevenDayTrialPolicyStart marca el inicio de la política de 7 días de prueba gratuita para cuentas nuevas.
+var SevenDayTrialPolicyStart = time.Date(2026, time.December, 24, 15, 0, 0, 0, time.UTC)
 
 // NormalizeModelTier normaliza el identificador del modelo de IA ("classic", "flake", "aureon").
 func NormalizeModelTier(raw string) string {
@@ -154,6 +163,28 @@ type TrialDevice struct {
 
 func (TrialDevice) TableName() string {
 	return "trial_devices"
+}
+
+// EnforceLegacyTrialCutoff recorta la prueba gratuita de cuentas existentes (creadas antes
+// de la política de 7 días) para que venza como máximo a las 12 de la noche del 31 de diciembre.
+// Devuelve true si modificó PassExpiresAt o PassStatus.
+func (user *User) EnforceLegacyTrialCutoff(now time.Time) bool {
+	if user.PassStatus != PlanPassTrial || user.PassPlan != PlanPassTrial {
+		return false
+	}
+	if user.CreatedAt.IsZero() || !user.CreatedAt.Before(SevenDayTrialPolicyStart) {
+		return false
+	}
+	changed := false
+	if user.PassExpiresAt == nil || user.PassExpiresAt.UTC().After(LegacyTrialPromoCutoff) {
+		cutoff := LegacyTrialPromoCutoff
+		user.PassExpiresAt = &cutoff
+		changed = true
+	}
+	if user.SyncPassStatus(now) {
+		changed = true
+	}
+	return changed
 }
 
 // SyncPassStatus actualiza el estado de Drafting Pass si ya venció. Devuelve true si cambió.

@@ -190,7 +190,7 @@ class ProFeatureLockView extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Primer mes desde \$2.99 · Después \$4.99/mes o \$49.99/año',
+                    'Pase 3 días \$0.99 (pago único) · Primer mes \$2.99 · Después \$4.99/mes',
                     textAlign: TextAlign.center,
                     style: AppTypography.body(
                       fontSize: 11.5,

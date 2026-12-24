@@ -348,4 +348,73 @@ func TestTriviaLivesRechargeFreeVsPass(t *testing.T) {
 	}
 }
 
+func TestLegacyTrialCutoffAndSevenDayNewUserTrial(t *testing.T) {
+	if models.DraftingPassTrialDays != 7 {
+		t.Fatalf("Expected DraftingPassTrialDays to be 7, got %d", models.DraftingPassTrialDays)
+	}
+
+	// 1. Usuario existente con prueba de 30 días extendida a enero -> se recorta a medianoche del 31 de diciembre
+	oldCreated := time.Date(2026, time.December, 15, 12, 0, 0, 0, time.UTC)
+	oldExp := time.Date(2027, time.January, 15, 12, 0, 0, 0, time.UTC)
+	legacyUser := models.User{
+		ID:            uuid.New(),
+		CreatedAt:     oldCreated,
+		PassStatus:    models.PlanPassTrial,
+		PassPlan:      models.PlanPassTrial,
+		PassExpiresAt: &oldExp,
+	}
+
+	dec28 := time.Date(2026, time.December, 28, 12, 0, 0, 0, time.UTC)
+	if !legacyUser.EnforceLegacyTrialCutoff(dec28) {
+		t.Fatalf("Expected EnforceLegacyTrialCutoff to cap legacy trial user")
+	}
+	if !legacyUser.PassExpiresAt.Equal(models.LegacyTrialPromoCutoff) {
+		t.Fatalf("Expected PassExpiresAt=%v, got %v", models.LegacyTrialPromoCutoff, legacyUser.PassExpiresAt)
+	}
+	if !legacyUser.HasActivePass(dec28) {
+		t.Fatalf("Expected legacy trial user to remain active before Dec 31 midnight")
+	}
+
+	// Al llegar enero (00:00 del 1 de enero hora -05:00 = 05:00 UTC) -> debe vencer automáticamente
+	jan1 := models.LegacyTrialPromoCutoff
+	if legacyUser.HasActivePass(jan1) {
+		t.Fatalf("Expected legacy trial user to expire at Jan 1 00:00 (-05:00)")
+	}
+	if legacyUser.PassStatus != "expired" {
+		t.Fatalf("Expected PassStatus='expired', got %q", legacyUser.PassStatus)
+	}
+
+	// 2. Usuario nuevo creado tras el cambio de política -> conserva sus 7 días completos aunque crucen a enero
+	newCreated := time.Date(2026, time.December, 28, 18, 0, 0, 0, time.UTC)
+	newExp := newCreated.AddDate(0, 0, models.DraftingPassTrialDays) // 4 de enero
+	newUser := models.User{
+		ID:            uuid.New(),
+		CreatedAt:     newCreated,
+		PassStatus:    models.PlanPassTrial,
+		PassPlan:      models.PlanPassTrial,
+		PassExpiresAt: &newExp,
+	}
+	if newUser.EnforceLegacyTrialCutoff(jan1) {
+		t.Fatalf("New user trial should NOT be cut off by legacy Dec 31 cutoff")
+	}
+	if !newUser.HasActivePass(jan1) {
+		t.Fatalf("Expected new user to keep 7-day trial active on Jan 1")
+	}
+
+	// 3. Usuario pago existente -> nunca se recorta
+	paidUser := models.User{
+		ID:            uuid.New(),
+		CreatedAt:     oldCreated,
+		PassStatus:    "active",
+		PassPlan:      models.PlanPassMonthly,
+		PassExpiresAt: &oldExp,
+	}
+	if paidUser.EnforceLegacyTrialCutoff(jan1) {
+		t.Fatalf("Paid user should never be affected by legacy trial cutoff")
+	}
+	if !paidUser.HasPaidPass(jan1) {
+		t.Fatalf("Paid user should remain active on Jan 1")
+	}
+}
+
 

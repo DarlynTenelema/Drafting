@@ -136,8 +136,13 @@ func Me(w http.ResponseWriter, r *http.Request) {
 	}
 
 	EnsureAutoLaunchTrial(user, now)
-	if user.SyncPassStatus(now) {
-		database.DB.Model(user).Update("pass_status", user.PassStatus)
+	cutoffChanged := user.EnforceLegacyTrialCutoff(now)
+	statusChanged := user.SyncPassStatus(now)
+	if cutoffChanged || statusChanged {
+		database.DB.Model(user).Updates(map[string]interface{}{
+			"pass_status":     user.PassStatus,
+			"pass_expires_at": user.PassExpiresAt,
+		})
 	}
 
 	hasActivePass := user.HasActivePass(now)

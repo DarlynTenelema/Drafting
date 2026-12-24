@@ -30,6 +30,14 @@ type DraftingPassPlanDTO struct {
 func defaultDraftingPassPlans() []DraftingPassPlanDTO {
 	return []DraftingPassPlanDTO{
 		{
+			ID:            models.PlanPass3Days,
+			Name:          "Drafting Pass 3 Días",
+			BillingPeriod: "one_time_3d",
+			PriceUSD:      0.99,
+			SavingsBadge:  "Pago único • 3 días",
+			Description:   "Prueba todo Drafting Pass PRO durante 3 días completos sin renovación automática.",
+		},
+		{
 			ID:            models.PlanPassMonthly,
 			Name:          "Drafting Pass Mensual",
 			BillingPeriod: "monthly",
@@ -47,8 +55,10 @@ func defaultDraftingPassPlans() []DraftingPassPlanDTO {
 	}
 }
 
-// EnsureAutoLaunchTrial activa automáticamente 1 mes (30 días) gratis de Drafting Pass
-// la primera vez que un usuario (existente o nuevo) entra a la app, sin tarjeta y sin clics.
+// EnsureAutoLaunchTrial activa automáticamente la prueba gratuita de Drafting Pass
+// la primera vez que un usuario entra a la app, sin tarjeta y sin clics:
+// - Cuentas nuevas (creadas a partir de SevenDayTrialPolicyStart): 7 días de prueba gratuita.
+// - Cuentas existentes (anteriores al cambio): tope máximo hasta las 12:00 AM del 1 de enero (fin del 31 de diciembre).
 // Aplica control anti-abuso por cuenta y por device_id (tabla trial_devices).
 func EnsureAutoLaunchTrial(user *models.User, now time.Time) bool {
 	if user == nil || database.DB == nil {
@@ -79,7 +89,7 @@ func EnsureAutoLaunchTrial(user *models.User, now time.Time) bool {
 	if deviceID != "" {
 		var existingDevice models.TrialDevice
 		if err := tx.Where("device_id = ?", deviceID).First(&existingDevice).Error; err == nil {
-			// Este dispositivo ya recibió el mes gratis en otra cuenta: marcar como usado para no reintentar
+			// Este dispositivo ya recibió la prueba gratuita en otra cuenta: marcar como usado para no reintentar
 			lockedUser.HasUsedFreeTrial = true
 			_ = tx.Model(&lockedUser).Update("has_used_free_trial", true).Error
 			_ = tx.Commit().Error
@@ -88,7 +98,24 @@ func EnsureAutoLaunchTrial(user *models.User, now time.Time) bool {
 		}
 	}
 
-	expiresAt := now.AddDate(0, 0, models.DraftingPassTrialDays)
+	isLegacyAccount := !lockedUser.CreatedAt.IsZero() && lockedUser.CreatedAt.Before(models.SevenDayTrialPolicyStart)
+	if isLegacyAccount && !now.UTC().Before(models.LegacyTrialPromoCutoff) {
+		// La ventana gratuita hasta el 31 de diciembre ya finalizó para cuentas existentes.
+		lockedUser.HasUsedFreeTrial = true
+		lockedUser.PassStatus = "expired"
+		_ = tx.Model(&lockedUser).Updates(map[string]interface{}{
+			"has_used_free_trial": true,
+			"pass_status":         lockedUser.PassStatus,
+		}).Error
+		_ = tx.Commit().Error
+		*user = lockedUser
+		return false
+	}
+
+	expiresAt := now.UTC().AddDate(0, 0, models.DraftingPassTrialDays)
+	if isLegacyAccount && expiresAt.After(models.LegacyTrialPromoCutoff) {
+		expiresAt = models.LegacyTrialPromoCutoff
+	}
 	lockedUser.PassStatus = models.PlanPassTrial
 	lockedUser.PassPlan = models.PlanPassTrial
 	lockedUser.PassExpiresAt = &expiresAt
@@ -162,8 +189,13 @@ func GetPassStatus(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now().UTC()
 	EnsureAutoLaunchTrial(user, now)
-	if user.SyncPassStatus(now) {
-		database.DB.Model(user).Update("pass_status", user.PassStatus)
+	cutoffChanged := user.EnforceLegacyTrialCutoff(now)
+	statusChanged := user.SyncPassStatus(now)
+	if cutoffChanged || statusChanged {
+		database.DB.Model(user).Updates(map[string]interface{}{
+			"pass_status":     user.PassStatus,
+			"pass_expires_at": user.PassExpiresAt,
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
