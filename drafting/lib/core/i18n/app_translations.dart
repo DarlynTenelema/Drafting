@@ -7,6 +7,7 @@ class AppTranslations {
     'es': {
       'lang_modal_title': 'Idioma de la App e IA',
       'lang_modal_subtitle': 'Traduce la interfaz, la burbuja flotante y los análisis de IA.',
+      'brand_slogan': 'SC XXIII | Creamos hoy la tecnología del futuro.',
       // Login
       'login_subtitle': 'Tus mejores picks, al instante.',
       'login_btn_google': 'Continuar con Google',
@@ -345,6 +346,7 @@ class AppTranslations {
     'pt': {
       'lang_modal_title': 'Idioma do App e da IA',
       'lang_modal_subtitle': 'Traduz a interface, a bolha flutuante e as análises de IA.',
+      'brand_slogan': 'SC XXIII | Criamos hoje a tecnologia do futuro.',
       // Login
       'login_subtitle': 'Seus melhores picks, na hora.',
       'login_btn_google': 'Continuar com o Google',
@@ -683,6 +685,7 @@ class AppTranslations {
     'en': {
       'lang_modal_title': 'App & AI Language',
       'lang_modal_subtitle': 'Translates the UI, floating overlay, and AI draft analysis.',
+      'brand_slogan': 'SC XXIII | Creating the technology of the future today.',
       // Login
       'login_subtitle': 'Your best picks, instantly.',
       'login_btn_google': 'Continue with Google',
@@ -1021,6 +1024,7 @@ class AppTranslations {
     'fr': {
       'lang_modal_title': "Langue de l'App et de l'IA",
       'lang_modal_subtitle': "Traduit l'interface, la bulle flottante et les analyses IA.",
+      'brand_slogan': "SC XXIII | Nous créons aujourd'hui la technologie du futur.",
       // Login
       'login_subtitle': 'Vos meilleurs choix, instantanément.',
       'login_btn_google': 'Continuer avec Google',

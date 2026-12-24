@@ -825,13 +825,13 @@ class _StoreScreenState extends State<StoreScreen>
 
                   const SizedBox(height: 24),
                   Text(
-                    'SC XXIII | Creamos hoy la tecnología del futuro.',
+                    tr('brand_slogan'),
                     textAlign: TextAlign.center,
                     style: AppTypography.body(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 14.0,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
-                      letterSpacing: 0.3,
+                      letterSpacing: 0.35,
                     ),
                   ),
                 ],
