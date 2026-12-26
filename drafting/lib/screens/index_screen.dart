@@ -34,9 +34,11 @@ import 'app_guide_screen.dart';
 import 'bug_report_screen.dart';
 import 'builds_screen.dart';
 import 'coach_chat_screen.dart';
+import 'daily_challenge_screen.dart';
 import 'events_screen.dart';
 import 'login_screen.dart';
 import 'manual_draft_screen.dart';
+import 'match_card_screen.dart';
 import 'store_screen.dart';
 import 'system_phases_guide_screen.dart';
 import 'voice_hub_screen.dart';
@@ -801,6 +803,23 @@ class _IndexScreenState extends State<IndexScreen>
       onToggleService: _toggleService,
       onOpenVoiceProfile: _openVoiceProfileScreen,
       onOpenOtpPicker: _showOtpChampionPickerModal,
+      onOpenMatchCard: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MatchCardScreen(
+              fallbackChampionSlug: _selectedOtpChampion,
+              onOpenStore: _openStoreScreen,
+            ),
+          ),
+        );
+      },
+      onOpenDailyChallenge: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const DailyChallengeScreen(),
+          ),
+        );
+      },
     );
   }
 }

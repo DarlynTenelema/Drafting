@@ -100,6 +100,9 @@ func autoMigrateModels(db *gorm.DB) {
 		&models.SystemBugReport{},
 		&models.TelemetryEvent{},
 		&models.UserEngagementStats{},
+		&models.MatchAnalysisUsage{},
+		&models.DailyDraftVote{},
+		&models.DailyDraftStreak{},
 	)
 	if err != nil {
 		log.Printf("Warning: Non-fatal AutoMigrate notice: %v", err)

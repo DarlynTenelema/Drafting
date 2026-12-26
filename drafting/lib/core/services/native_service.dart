@@ -551,4 +551,21 @@ class NativeService {
       debugPrint('Failed to stop local speech: $e');
     }
   }
+
+  /// Comparte una tarjeta PNG generada en Flutter mediante el selector nativo (WhatsApp, Facebook, etc.).
+  static Future<bool> shareImageBytes({
+    required Uint8List bytes,
+    String caption = 'Analizado con Drafting',
+  }) async {
+    try {
+      final bool? ok = await _channel.invokeMethod<bool>('shareImageBytes', {
+        'bytes': bytes,
+        'caption': caption,
+      });
+      return ok ?? false;
+    } catch (e) {
+      debugPrint('Failed to share image bytes: $e');
+      return false;
+    }
+  }
 }

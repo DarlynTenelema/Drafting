@@ -855,6 +855,35 @@ class MainActivity : FlutterActivity() {
             } else if (call.method == "stopLocalSpeech") {
                 stopLocalGuideSpeech()
                 result.success(true)
+            } else if (call.method == "shareImageBytes") {
+                val bytes = call.argument<ByteArray>("bytes")
+                val caption = call.argument<String>("caption") ?: "Analizado con Drafting"
+                if (bytes == null || bytes.isEmpty()) {
+                    result.success(false)
+                } else {
+                    try {
+                        val dir = java.io.File(cacheDir, "shared_cards")
+                        if (!dir.exists()) dir.mkdirs()
+                        val file = java.io.File(dir, "drafting_card_${System.currentTimeMillis()}.png")
+                        file.writeBytes(bytes)
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            this,
+                            "${packageName}.fileprovider",
+                            file
+                        )
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_TEXT, caption)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(shareIntent, "Compartir tarjeta"))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        android.util.Log.e("MainActivity", "Error sharing image: ${e.message}", e)
+                        result.success(false)
+                    }
+                }
             } else {
                 result.notImplemented()
             }

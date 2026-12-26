@@ -33,6 +33,8 @@ class HomeTabView extends StatelessWidget {
   final VoidCallback onToggleService;
   final VoidCallback onOpenVoiceProfile;
   final VoidCallback onOpenOtpPicker;
+  final VoidCallback onOpenMatchCard;
+  final VoidCallback onOpenDailyChallenge;
 
   const HomeTabView({
     super.key,
@@ -58,6 +60,8 @@ class HomeTabView extends StatelessWidget {
     required this.onToggleService,
     required this.onOpenVoiceProfile,
     required this.onOpenOtpPicker,
+    required this.onOpenMatchCard,
+    required this.onOpenDailyChallenge,
   });
 
   void _handleSwipeUp(DragEndDetails details) {
@@ -639,10 +643,102 @@ class HomeTabView extends StatelessWidget {
 
   Widget _buildSystemActionButtons() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      padding: const EdgeInsets.symmetric(horizontal: 20.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onOpenMatchCard();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: AppTheme.hextechCyan.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppTheme.hextechCyan.withValues(alpha: 0.55),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.add_photo_alternate_rounded,
+                          size: 17,
+                          color: AppTheme.hextechCyan,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Analizar partida',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.display(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onOpenDailyChallenge();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: AppTheme.hextechGold.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppTheme.hextechGold.withValues(alpha: 0.55),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 17,
+                          color: AppTheme.hextechGold,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Reto diario',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.display(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           InkWell(
             onTap: () {
               HapticFeedback.selectionClick();

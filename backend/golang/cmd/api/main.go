@@ -179,6 +179,12 @@ func main() {
 			// Fase 2 — Telemetría ligera en lote y resumen de retención admin
 			r.Post("/telemetry/batch", handlers.IngestTelemetryBatch)
 			r.Get("/admin/analytics/summary", handlers.AdminGetAnalyticsSummary)
+
+			// Analizador de Partidas (1 captura -> tarjeta compartible, 3/día Free) y Reto Diario con votaciones
+			r.Get("/match-card/quota", handlers.GetMatchCardQuota)
+			r.Post("/match-card/analyze", handlers.AnalyzeMatchCard)
+			r.Get("/daily-challenge", handlers.GetDailyChallenge)
+			r.Post("/daily-challenge/vote", handlers.VoteDailyChallenge)
 		})
 	}
 
