@@ -87,10 +87,12 @@ func AnalyzeWildRiftMatchImage(ctx context.Context, base64Image, mimeType, lang 
 	}
 
 	temp := float32(0.25)
+	thinkingBudget := int32(0)
 	cfg := &genai.GenerateContentConfig{
 		Temperature:      &temp,
-		MaxOutputTokens:  512,
+		MaxOutputTokens:  900,
 		ResponseMIMEType: "application/json",
+		ThinkingConfig:   &genai.ThinkingConfig{ThinkingBudget: &thinkingBudget},
 	}
 
 	contents := []*genai.Content{
@@ -108,7 +110,7 @@ func AnalyzeWildRiftMatchImage(ctx context.Context, base64Image, mimeType, lang 
 	var promptTokens, outputTokens, totalTokens int32
 	if resp.UsageMetadata != nil {
 		promptTokens = resp.UsageMetadata.PromptTokenCount
-		outputTokens = resp.UsageMetadata.CandidatesTokenCount
+		outputTokens = resp.UsageMetadata.CandidatesTokenCount + resp.UsageMetadata.ThoughtsTokenCount
 		totalTokens = resp.UsageMetadata.TotalTokenCount
 	}
 	costUSD := EstimateGemini25FlashCostUSD(promptTokens, outputTokens)

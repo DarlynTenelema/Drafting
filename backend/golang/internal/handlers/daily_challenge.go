@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"math"
 	"net/http"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"backend/internal/middleware"
 	"backend/internal/models"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -442,6 +444,7 @@ func VoteDailyChallenge(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 
 	vote := models.DailyDraftVote{
+		BaseUUIDModel:  models.BaseUUIDModel{ID: uuid.New()},
 		ChallengeDate:  today,
 		UserID:         user.ID,
 		SelectedOption: chosen,
@@ -449,6 +452,7 @@ func VoteDailyChallenge(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:      now,
 	}
 	if err := database.DB.Create(&vote).Error; err != nil {
+		log.Printf("⚠️ [daily-challenge] Error guardando voto (user=%s date=%s): %v", user.ID, today, err)
 		writeJSONError(w, http.StatusInternalServerError, "No pudimos guardar tu voto.")
 		return
 	}

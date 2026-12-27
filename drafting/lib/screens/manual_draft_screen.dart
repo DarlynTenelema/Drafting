@@ -43,7 +43,11 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
   bool _hasPendingChanges = false;
   int _analyzedEnemiesCount = 0;
   int _analyzedAlliesCount = 0;
+  int _suggestionOffset = 0;
+  bool _reachedEffectivenessFloor = false;
 
+  static const int _suggestionsPageSize = 3;
+  static const int _minEffectivePct = 50;
   static const List<String> _orderedLanes = WrMathEngineService.orderedLanes;
 
   static String _slotLaneLabel(String lane) {
@@ -127,6 +131,62 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
     _evaluation = null;
     _v4Analysis = null;
     _v4AiLoading = false;
+    _suggestionOffset = 0;
+    _reachedEffectivenessFloor = false;
+  }
+
+  List<DraftLabSuggestion> _effectiveSuggestionsFor(DraftLabEvaluation eval) {
+    final source = eval.allRankedSuggestions.isNotEmpty
+        ? eval.allRankedSuggestions
+        : eval.suggestions;
+    return source.where((s) => s.compatibilityPct >= _minEffectivePct).toList();
+  }
+
+  List<DraftLabSuggestion> _visibleSuggestionsFor(DraftLabEvaluation eval) {
+    final effective = _effectiveSuggestionsFor(eval);
+    if (effective.isEmpty || _suggestionOffset >= effective.length) {
+      return const [];
+    }
+    final end = (_suggestionOffset + _suggestionsPageSize).clamp(0, effective.length);
+    return effective.sublist(_suggestionOffset, end);
+  }
+
+  void _consultNextDraftBatch() {
+    final eval = _evaluation;
+    if (eval == null) {
+      _analyzeDraft();
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final effective = _effectiveSuggestionsFor(eval);
+    final nextOffset = _suggestionOffset + _suggestionsPageSize;
+    if (nextOffset >= effective.length) {
+      setState(() {
+        _reachedEffectivenessFloor = true;
+      });
+    } else {
+      setState(() {
+        _suggestionOffset = nextOffset;
+        _reachedEffectivenessFloor = false;
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  void _resetSuggestionsToTop() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _suggestionOffset = 0;
+      _reachedEffectivenessFloor = false;
+    });
   }
 
   void _analyzeDraft({bool scrollToResults = true}) {
@@ -142,6 +202,7 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
       laneRival: _enemyLaneRival,
       alliesByLane: Map<String, String>.from(_alliesByLane),
     );
+    final hasAnyEffective = eval != null && _effectiveSuggestionsFor(eval).isNotEmpty;
     setState(() {
       _evaluation = eval;
       _v4Analysis = null;
@@ -149,6 +210,8 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
       _hasPendingChanges = false;
       _analyzedEnemiesCount = enemiesSnapshot.length;
       _analyzedAlliesCount = alliesSnapshot.length;
+      _suggestionOffset = 0;
+      _reachedEffectivenessFloor = !hasAnyEffective;
     });
     _fetchV4Analysis(includeAi: false);
     if (scrollToResults) {
@@ -289,6 +352,8 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
       _hasPendingChanges = false;
       _analyzedEnemiesCount = 0;
       _analyzedAlliesCount = 0;
+      _suggestionOffset = 0;
+      _reachedEffectivenessFloor = false;
     });
   }
 
@@ -565,12 +630,25 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ElevatedButton.icon(
-                        onPressed: _canAnalyzeDraft ? () => _analyzeDraft() : null,
-                        icon: const Icon(Icons.search_rounded, size: 20),
+                        onPressed: _canAnalyzeDraft
+                            ? () {
+                                if (_evaluation == null) {
+                                  _analyzeDraft();
+                                } else {
+                                  _consultNextDraftBatch();
+                                }
+                              }
+                            : null,
+                        icon: Icon(
+                          _evaluation == null
+                              ? Icons.search_rounded
+                              : Icons.refresh_rounded,
+                          size: 20,
+                        ),
                         label: Text(
                           _evaluation == null
                               ? 'Analizar Draft'
-                              : 'Volver a Analizar Draft',
+                              : 'Volver a consultar Draft',
                           style: AppTypography.display(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w800,
@@ -727,92 +805,189 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                     const SizedBox(height: 18),
 
                     // Más sugerencias con mayor sinergia o utilidad aparte del elegido
-                    if (eval.suggestions.isNotEmpty) ...[
-                      Text(
-                        'OTRAS OPCIONES CON ALTA SINERGIA / UTILIDAD',
-                        style: AppTypography.display(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.hextechEmerald,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ...eval.suggestions.map((s) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: InkWell(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedCandidate = s.name);
-                              _analyzeDraft(scrollToResults: false);
-                            },
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              padding: const EdgeInsets.all(11),
-                              decoration: BoxDecoration(
-                                color: AppTheme.cardDark.withValues(alpha: 0.85),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.1),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  ChampionAvatar(
-                                    championName: s.name,
-                                    size: 44,
-                                    borderColor: _colorForPct(s.compatibilityPct),
-                                    borderWidth: 1.6,
+                    Builder(
+                      builder: (context) {
+                        final effectiveAll = _effectiveSuggestionsFor(eval);
+                        final visibleSuggestions = _visibleSuggestionsFor(eval);
+                        final rangeStart = visibleSuggestions.isEmpty ? 0 : _suggestionOffset + 1;
+                        final rangeEnd = _suggestionOffset + visibleSuggestions.length;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'OTRAS OPCIONES CON ALTA SINERGIA / UTILIDAD',
+                                    style: AppTypography.display(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.hextechEmerald,
+                                    ),
                                   ),
-                                  const SizedBox(width: 11),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                ),
+                                if (effectiveAll.isNotEmpty && visibleSuggestions.isNotEmpty)
+                                  Text(
+                                    '$rangeStart–$rangeEnd de ${effectiveAll.length} (≥50%)',
+                                    style: AppTypography.body(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white60,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            if (_reachedEffectivenessFloor) ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                margin: const EdgeInsets.only(bottom: 10),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.hextechGold.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppTheme.hextechGold.withValues(alpha: 0.50),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Text(
-                                          s.name,
-                                          style: AppTypography.display(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white,
+                                        const Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 18,
+                                          color: AppTheme.hextechGold,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Los campeones restantes ya no son tan efectivos en este Draft',
+                                            style: AppTypography.display(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppTheme.hextechGold,
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          s.reason,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.body(fontSize: 11.5, color: Colors.white70),
+                                      ],
+                                    ),
+                                    if (effectiveAll.isNotEmpty && _suggestionOffset > 0) ...[
+                                      const SizedBox(height: 8),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: _resetSuggestionsToTop,
+                                          icon: const Icon(
+                                            Icons.restart_alt_rounded,
+                                            size: 16,
+                                            color: AppTheme.hextechCyan,
+                                          ),
+                                          label: Text(
+                                            'Volver a ver las mejores opciones',
+                                            style: AppTypography.display(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppTheme.hextechCyan,
+                                            ),
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            minimumSize: Size.zero,
+                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                            ...visibleSuggestions.map((s) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: InkWell(
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _selectedCandidate = s.name);
+                                    _analyzeDraft(scrollToResults: false);
+                                  },
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(11),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.cardDark.withValues(alpha: 0.85),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.1),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        ChampionAvatar(
+                                          championName: s.name,
+                                          size: 44,
+                                          borderColor: _colorForPct(s.compatibilityPct),
+                                          borderWidth: 1.6,
+                                        ),
+                                        const SizedBox(width: 11),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                s.name,
+                                                style: AppTypography.display(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                s.reason,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTypography.body(fontSize: 11.5, color: Colors.white70),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Column(
+                                          children: [
+                                            Image.asset(
+                                              WrIconService.instance.tierAssetPath(s.tier),
+                                              width: 28,
+                                              height: 28,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${s.compatibilityPct}%',
+                                              style: AppTypography.display(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: _colorForPct(s.compatibilityPct),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Column(
-                                    children: [
-                                      Image.asset(
-                                        WrIconService.instance.tierAssetPath(s.tier),
-                                        width: 28,
-                                        height: 28,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${s.compatibilityPct}%',
-                                        style: AppTypography.display(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                          color: _colorForPct(s.compatibilityPct),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                                ),
+                              );
+                            }),
+                          ],
                         );
-                      }),
-                    ],
+                      },
+                    ),
                   ],
                 ],
               ),

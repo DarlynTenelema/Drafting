@@ -87,16 +87,10 @@ class _IndexScreenState extends State<IndexScreen>
   final Set<int> _visitedTabs = {2};
   final bool _isHighPriorityGameRunning = false;
 
-  /// Herramientas locales (Consultas/Asistente Flotante, Laboratorio, Trivia ilimitada):
-  /// disponibles durante el mes gratuito de bienvenida (`trial`) y con suscripción paga (`active`).
+  /// Herramientas de Drafting Pass (Consultas/Asistente Flotante, Laboratorio, Chat Coach Aureon, Trivia ilimitada):
+  /// disponibles durante las pruebas gratuitas (`trial`: 7 días o hasta el 31) y con suscripción paga (`active`).
   bool get _hasPassAccess =>
       _user.hasActivePass || _user.isSubscribed || _user.hasDonatedIosLaunch;
-
-  /// Chat Coach Aureon: exclusivo para suscriptores PRO por pago (NO incluido en el mes gratuito).
-  bool get _hasPaidProAccess =>
-      _user.hasPaidPass ||
-      (_user.hasActivePass && _user.passStatus == 'active') ||
-      _user.hasDonatedIosLaunch;
 
   @override
   void initState() {
@@ -460,7 +454,7 @@ class _IndexScreenState extends State<IndexScreen>
     if (!AppConfig.enableCoachChat) return;
     _pendingCoachChampion = champCtx;
     await _onTabSelected(3);
-    if (!mounted || !_hasPaidProAccess) return;
+    if (!mounted || !_hasPassAccess) return;
     // Si CoachChatScreen ya estaba montado, abrir la nueva conversación de inmediato;
     // si se montó por primera vez en este frame, lo recogerá vía initialChampionContext.
     final state = _coachChatKey.currentState;
@@ -747,11 +741,11 @@ class _IndexScreenState extends State<IndexScreen>
                 2,
                 _buildHomeContent,
               ),
-              // 3: Aureon (Chat Coach IA - Exclusivo PRO por pago, no trial)
+              // 3: Aureon (Chat Coach IA - incluido en prueba gratuita y Drafting Pass PRO)
               if (AppConfig.enableCoachChat)
                 _buildPrioritizedTab(
                   3,
-                  () => _hasPaidProAccess
+                  () => _hasPassAccess
                       ? CoachChatScreen(
                           key: _coachChatKey,
                           userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
@@ -762,14 +756,13 @@ class _IndexScreenState extends State<IndexScreen>
                       : ProFeatureLockView(
                           icon: Icons.auto_awesome_rounded,
                           accentColor: AppTheme.hextechPurple,
-                          badgeText: 'EXCLUSIVO PRO DE PAGO',
+                          badgeText: 'DRAFTING PASS PRO',
                           title: 'Chat Coach Aureon',
-                          description: _hasPassAccess
-                              ? 'Estás disfrutando tu prueba gratuita (Consultas, Laboratorio y Trivia ilimitada). El Chat Coach Aureon con análisis visual IA es exclusivo para usuarios PRO de pago.'
-                              : 'Activa Drafting Pass PRO para chatear con Aureon, analizar tus capturas de perfil/partidas con IA y desbloquear todas las herramientas.',
+                          description:
+                              'Tu prueba gratuita finalizó. Activa Drafting Pass PRO para seguir chateando con Aureon y desbloquear todas las herramientas.',
                           highlights: const [
-                            'Análisis visual con IA de tus estadísticas y partidas',
-                            'Memoria personalizada de tu estilo de juego y campeones',
+                            'Coach IA experto en Wild Rift para matchups, builds y macro',
+                            'Chats dedicados desde el Libro de conocimientos',
                             'Incluye Consultas, Laboratorio 5v5, Trivia ilimitada y Aro PRO',
                           ],
                           ctaLabel: 'Activar PRO desde \$0.99',

@@ -172,6 +172,7 @@ class ManualDraftResult {
   final List<String> allies;
   final List<String> enemies;
   final List<ManualPickRecommendation> top3;
+  final List<ManualPickRecommendation> allRanked;
   final ManualPickRecommendation? otpEvaluation;
   final bool needAntiHeal;
   final bool needAntiShield;
@@ -184,6 +185,7 @@ class ManualDraftResult {
     required this.allies,
     required this.enemies,
     required this.top3,
+    this.allRanked = const [],
     required this.otpEvaluation,
     required this.needAntiHeal,
     required this.needAntiShield,
@@ -257,6 +259,9 @@ class WrMathEngineService {
   final Map<String, String> _lookup = {};
   List<List<double>> _wCnt = [];
   List<List<double>> _wSyn = [];
+  final Map<String, double> _baseCnt = {};
+  final Map<String, double> _baseRevCnt = {};
+  final Map<String, double> _baseSyn = {};
   final Map<String, Set<String>> _hardCounters = {};
   final Map<String, Set<String>> _duos = {};
   final Map<String, String> _situationalItems = {
@@ -584,6 +589,7 @@ class WrMathEngineService {
         }
       });
 
+      _recomputeBaselines();
       return _champions.isNotEmpty;
     } catch (e) {
       debugPrint('[WrMathEngineService] Fallback desde V4: $e');
@@ -932,6 +938,7 @@ class WrMathEngineService {
         );
         _lookup[_norm(name)] = name;
       });
+      _recomputeBaselines();
       return true;
     } catch (_) {
       return false;
@@ -1112,50 +1119,71 @@ class WrMathEngineService {
     );
   }
 
-  /// Normalización justa combinando norma L2 y suma total de stats para que campeones
-  /// "todoterreno" (Galio, Alistar, Poppy, Shen, Lissandra con suma 23-26) no aplasten por volumen
-  /// a especialistas de daño, poke o enchanters (suma 16-20).
-  double _vecNormScale(List<int> v) {
-    double sumSq = 0.0;
-    int sum = 0;
-    for (final x in v) {
-      sumSq += x * x;
-      sum += x;
+  double _bilinearDotNum(List<num> v1, List<List<double>> mat, List<num> v2) {
+    if (mat.isEmpty) return 0.0;
+    double total = 0.0;
+    final n = v1.length < mat.length ? v1.length : mat.length;
+    for (int i = 0; i < n; i++) {
+      final vi = v1[i].toDouble();
+      if (vi == 0.0) continue;
+      final row = mat[i];
+      double s = 0.0;
+      for (int j = 0; j < n && j < row.length && j < v2.length; j++) {
+        final vj = v2[j].toDouble();
+        if (vj != 0.0 && row[j] != 0.0) {
+          s += row[j] * vj;
+        }
+      }
+      total += vi * s;
     }
-    if (sumSq <= 0.0 || sum <= 0) return 1.0;
-    final l2Factor = math.sqrt(sumSq) / 7.2;
-    final sumFactor = sum / 18.5;
-    return ((l2Factor * 0.5 + sumFactor * 0.5)).clamp(0.72, 1.75);
+    return total;
   }
 
-  double _normalizedBilinearDot(List<int> v1, List<List<double>> mat, List<int> v2) {
-    final raw = _bilinearDot(v1, mat, v2);
-    if (raw == 0.0) return 0.0;
-    return raw / _vecNormScale(v1);
+  /// Precalcula la puntuación bilineal esperada de cada campeón contra el vector promedio
+  /// del juego. Restar esta línea base (baseline subtraction) evita que campeones "todoterreno"
+  /// monopolicen los resultados cuando el draft rival no exige realmente sus fortalezas.
+  void _recomputeBaselines() {
+    _baseCnt.clear();
+    _baseRevCnt.clear();
+    _baseSyn.clear();
+    if (_champions.isEmpty || _wCnt.isEmpty || _wSyn.isEmpty) return;
+
+    final avgVec = List<double>.filled(16, 0.0);
+    for (final c in _champions.values) {
+      for (int i = 0; i < 16 && i < c.vec.length; i++) {
+        avgVec[i] += c.vec[i];
+      }
+    }
+    final invN = 1.0 / _champions.length;
+    for (int i = 0; i < 16; i++) {
+      avgVec[i] *= invN;
+    }
+
+    _champions.forEach((name, c) {
+      _baseCnt[name] = _bilinearDotNum(c.vec, _wCnt, avgVec);
+      _baseRevCnt[name] = _bilinearDotNum(avgVec, _wCnt, c.vec);
+      _baseSyn[name] = _bilinearDotNum(c.vec, _wSyn, avgVec);
+    });
   }
 
-  /// Clasifica el sub-arquetipo táctico real (usando `archetype` V4 + vector) para ofrecer
-  /// 3 estilos genuinamente distintos en las alternativas de cualquier línea.
+  /// Clasifica el sub-arquetipo táctico real (usando `archetype` V4 + tags mecánicos)
+  /// para ofrecer 3 estilos genuinamente distintos en las alternativas de cualquier línea.
   String _tacticalArchetypeOf(WrChampionData c) {
     final a = c.archetype;
     if (a.isNotEmpty) {
-      if (a == 'warden' || a == 'tank') return 'warden_tank';
-      if (a == 'vanguard') return 'vanguard_engage';
-      if (a == 'enchanter') return 'enchanter';
-      if (a == 'catcher') return 'catcher_pick';
-      if (a == 'assassin') return 'assassin';
-      if (a == 'burst_mage' || a == 'artillery_mage') return 'burst_poke_mage';
-      if (a == 'battle_mage') return 'battle_mage';
       if (a == 'marksman') {
-        if (c.vec[WrChampionData.antiTank] >= 3 || c.vec[WrChampionData.lateScaling] >= 3) {
-          return 'marksman_hypercarry';
+        if (c.tags.contains('artillery_poke') || c.vec[WrChampionData.pokeRange] >= 3) {
+          return 'marksman_poke';
         }
-        if (c.vec[WrChampionData.pokeRange] >= 3) return 'marksman_poke';
-        return 'marksman_mobile';
+        if (c.tags.contains('anti_carry_dive') || c.tags.contains('lane_bully')) {
+          return 'marksman_aggro';
+        }
+        if (c.tags.contains('aoe_teamfight') || c.tags.contains('wombo_combo')) {
+          return 'marksman_aoe';
+        }
+        return 'marksman_hypercarry';
       }
-      if (a == 'juggernaut') return 'juggernaut';
-      if (a == 'skirmisher') return 'skirmisher';
-      if (a == 'fighter') return 'bruiser_fighter';
+      return a;
     }
     final adVal = c.vec[WrChampionData.ad];
     final apVal = c.vec[WrChampionData.ap];
@@ -1167,23 +1195,22 @@ class WrMathEngineService {
     final healVal = c.vec[WrChampionData.sustainHeal];
 
     if (tankVal >= 3 && (peelVal >= 2 || c.vec[WrChampionData.antiDashZone] >= 2)) {
-      return 'warden_tank';
+      return 'warden';
     }
-    if (tankVal >= 3) return 'vanguard_engage';
+    if (tankVal >= 3) return 'vanguard';
     if (shieldVal >= 3 || healVal >= 3) return 'enchanter';
-    if (apVal >= 2 && adVal <= 1) return pokeVal >= 3 ? 'burst_poke_mage' : 'battle_mage';
+    if (apVal >= 2 && adVal <= 1) return pokeVal >= 3 ? 'artillery_mage' : 'battle_mage';
     if (burstVal >= 3 && c.vec[WrChampionData.mobility] >= 2) return 'assassin';
-    if (pokeVal >= 3 && adVal >= 2) return 'marksman';
-    return 'bruiser_fighter';
+    if (pokeVal >= 3 && adVal >= 2) return 'marksman_poke';
+    return 'fighter';
   }
 
-  /// Analiza un Draft Manual 5v5 con los 6 pilares de coaching profesional:
-  /// 1) Identidad de composición y triángulo pro (Engage > Poke > Peel > Engage)
-  /// 2) Curva de poder (Early / Mid / Late)
-  /// 3) Checklist de piezas faltantes (Engage, Peel, Anti-Tank, CC anti-reset, AD/AP)
-  /// 4) Sinergia 2v2 real por pareja de línea (Bot: ADC↔Supp, Río: Mid↔Jg) + Rival directo 1v1
-  /// 5) Control de objetivos y asedio de torres (`objective_profile`)
-  /// 6) Normalización justa + diversidad estricta de 3 arquetipos
+  /// Analiza un Draft Manual 5v5 con motor táctico contextual V3:
+  /// 1) Deltas bilineales centrados por línea base (elimina monopolio de vectores genéricos)
+  /// 2) Interacciones mecánicas basadas en habilidades reales (`tags` V4 de los 144 campeones)
+  /// 3) Rival directo de línea 1v1 + pareja de línea 2v2 (Bot / Mid-Jg)
+  /// 4) Checklist estructural (AD/AP, Engage, Anti-Tank, Frontline, Curva de poder, Objetivos)
+  /// 5) Selección por 3 slots tácticos distintos (Counter integral, Sinergia/Pieza faltante, Estilo alternativo)
   ManualDraftResult analyzeManualDraft({
     required String role,
     required List<String> allies,
@@ -1218,52 +1245,57 @@ class WrMathEngineService {
     String partnerLabel = '';
     if (normRole == 'Dragon') {
       lanePartner = resolveChampion(alliesByLane['Support'] ?? '');
-      partnerWeight = 1.85;
+      partnerWeight = 1.65;
       partnerLabel = 'dúo de línea Bot';
     } else if (normRole == 'Support') {
       lanePartner = resolveChampion(alliesByLane['Dragon'] ?? '');
-      partnerWeight = 1.85;
+      partnerWeight = 1.65;
       partnerLabel = 'dúo de línea Bot';
     } else if (normRole == 'Mid') {
       lanePartner = resolveChampion(alliesByLane['Jungle'] ?? '');
-      partnerWeight = 1.5;
+      partnerWeight = 1.4;
       partnerLabel = '2v2 Mid-Jungla';
     } else if (normRole == 'Jungle') {
       lanePartner = resolveChampion(alliesByLane['Mid'] ?? '');
-      partnerWeight = 1.5;
+      partnerWeight = 1.4;
       partnerLabel = '2v2 Jungla-Mid';
     }
 
-    // === PILAR 1 & 2 & 3: Perfil estructural del equipo ENEMIGO ===
+    // === Perfil estructural y de habilidades del equipo ENEMIGO ===
+    final eTagCount = <String, int>{};
     int healScore = 0;
     int shieldScore = 0;
     int enemyTanks = 0;
     int enemyEngageDive = 0;
     int enemyPoke = 0;
     int enemyLate = 0;
-    int enemyResetsOrDive = 0;
+    int enemySquishy = 0;
+    int enemyMobile = 0;
     for (final e in cleanEnemies) {
       final ec = _champions[e];
       if (ec == null) continue;
+      for (final t in ec.tags) {
+        eTagCount[t] = (eTagCount[t] ?? 0) + 1;
+      }
       if (ec.vec[WrChampionData.sustainHeal] >= 3 || ec.tags.contains('heavy_heal')) healScore++;
       if (ec.vec[WrChampionData.shieldHeavy] >= 3 || ec.tags.contains('heavy_shield')) shieldScore++;
       if (ec.vec[WrChampionData.tank] >= 2) enemyTanks++;
-      if (ec.vec[WrChampionData.engage] >= 2 || (ec.vec[WrChampionData.mobility] >= 3 && ec.vec[WrChampionData.burst] >= 2)) {
+      if (ec.vec[WrChampionData.engage] >= 2 ||
+          (ec.vec[WrChampionData.mobility] >= 3 && ec.vec[WrChampionData.burst] >= 2)) {
         enemyEngageDive++;
       }
-      if (ec.vec[WrChampionData.pokeRange] >= 3) enemyPoke++;
+      if (ec.vec[WrChampionData.pokeRange] >= 3 || ec.tags.contains('artillery_poke')) enemyPoke++;
       if (ec.powerCurve[2] >= 3 || ec.vec[WrChampionData.lateScaling] >= 3) enemyLate++;
-      if (ec.tags.contains('reset_teamfight') || (ec.vec[WrChampionData.mobility] >= 3 && ec.vec[WrChampionData.burst] >= 3)) {
-        enemyResetsOrDive++;
-      }
+      if (ec.vec[WrChampionData.tank] == 0 && ec.rangeType == 'ranged') enemySquishy++;
+      if (ec.vec[WrChampionData.mobility] >= 3 || ec.tags.contains('dash_mobility')) enemyMobile++;
     }
     final needAntiHeal = healScore >= 1;
     final needAntiShield = shieldScore >= 2;
-    final enemyIsPokeComp = enemyPoke >= 2 && enemyEngageDive <= 1;
-    final enemyIsDiveComp = enemyEngageDive >= 2;
     final enemyIsLateComp = enemyLate >= 2;
+    final rivalData = cleanRival != null ? _champions[cleanRival] : null;
 
-    // === PILAR 1, 2, 3 & 5: Perfil estructural del equipo ALIADO ===
+    // === Perfil estructural y de habilidades del equipo ALIADO ===
+    final aTagCount = <String, int>{};
     int allyAd = 0;
     int allyAp = 0;
     int allyTanks = 0;
@@ -1278,6 +1310,9 @@ class WrMathEngineService {
     for (final a in cleanAllies) {
       final ac = _champions[a];
       if (ac == null) continue;
+      for (final t in ac.tags) {
+        aTagCount[t] = (aTagCount[t] ?? 0) + 1;
+      }
       if (ac.vec[WrChampionData.ad] >= 2) allyAd++;
       if (ac.vec[WrChampionData.ap] >= 2) allyAp++;
       if (ac.vec[WrChampionData.tank] >= 2) allyTanks++;
@@ -1287,63 +1322,64 @@ class WrMathEngineService {
       if (ac.powerCurve[2] >= 3 || ac.vec[WrChampionData.lateScaling] >= 3) allyLate++;
       allyObjDps += ac.dragonBaronDps;
       allyTurretShred += ac.turretShred;
-      if (ac.vec[WrChampionData.lateScaling] >= 3 && ac.vec[WrChampionData.mobility] <= 1 && ac.vec[WrChampionData.tank] == 0) {
+      if (ac.vec[WrChampionData.lateScaling] >= 3 &&
+          ac.vec[WrChampionData.mobility] <= 1 &&
+          ac.vec[WrChampionData.tank] == 0) {
         hasImmobileHyperCarry = true;
       }
     }
 
+    int eTag(String k) => eTagCount[k] ?? 0;
+    int aTag(String k) => aTagCount[k] ?? 0;
+
     final needsEngage = cleanAllies.length >= 2 && allyEngage == 0;
     final needsAntiTank = enemyTanks >= 2 && allyAntiTank == 0;
     final needsEarlyStability = allyWeakEarly >= 2 || allyLate >= 3;
-    final needsPeelForCarry = hasImmobileHyperCarry && enemyIsDiveComp;
-    final needsObjectiveDps = cleanAllies.length >= 3 && allyObjDps <= 5;
-    final needsTurretPressure = cleanAllies.length >= 3 && allyTurretShred <= 5;
+    final needsObjectiveDps = cleanAllies.length >= 3 && allyObjDps <= 6;
+    final needsTurretPressure = cleanAllies.length >= 3 && allyTurretShred <= 6;
 
-    ManualPickRecommendation evaluateCandidate(String name, {bool boostPool = true}) {
+    ({
+      ManualPickRecommendation rec,
+      double synergyPriority,
+      String archetype,
+    }) evaluateCandidateRich(String name, {bool boostPool = true}) {
       final c = _champions[name]!;
-      double score = 0.0;
+      double cntScore = 0.0;
+      double synScore = 0.0;
+      double needScore = 0.0;
       final reasons = <String>[];
       final comboAllies = <String>[];
+      final tagNorm = math.sqrt(math.max(3.0, c.tags.length.toDouble()) / 4.0);
 
-      // 1. Counters vs enemigos (con tope anti-monopolio + peso extra al rival directo de línea)
+      // 1. Counters contextuales (baseline-subtracted para eliminar monopolio de vectores altos)
       double hardCounterAccum = 0.0;
       for (final e in cleanEnemies) {
         final ec = _champions[e];
         if (ec == null) continue;
         final isDirectRival = cleanRival != null && e == cleanRival;
-        final laneWeight = isDirectRival ? 1.7 : 1.0;
+        final laneWeight = isDirectRival ? 1.65 : 1.0;
 
-        final hc = _hardCounters[name]?.contains(e) == true;
-        if (hc) {
+        if (_hardCounters[name]?.contains(e) == true) {
           if (isDirectRival) {
-            score += 4.2;
+            cntScore += 2.0;
             reasons.insert(0, 'Counter directo en línea contra $e');
           } else {
-            hardCounterAccum += 2.4;
+            hardCounterAccum += 0.85;
             reasons.add('Contrarresta muy bien a $e');
           }
         }
-        final revHc = _hardCounters[e]?.contains(name) == true;
-        if (revHc) {
-          score -= isDirectRival ? 5.5 : 3.4;
+        if (_hardCounters[e]?.contains(name) == true) {
+          cntScore -= isDirectRival ? 3.0 : 1.6;
         }
 
-        // Rival de rango/poke fuera de posición (ej. Caitlyn o Vayne en Top)
-        if (isDirectRival && (ec.vec[WrChampionData.pokeRange] >= 3 || (ec.rangeType == 'ranged' && normRole == 'Baron'))) {
-          if (c.vec[WrChampionData.mobility] >= 2 && (c.vec[WrChampionData.burst] >= 2 || c.vec[WrChampionData.engage] >= 2)) {
-            score += 2.8;
-            reasons.add('Cierra distancia rápido y castiga el rango de $e');
-          } else if (c.vec[WrChampionData.mobility] == 0 && c.vec[WrChampionData.pokeRange] == 0) {
-            score -= 2.4;
-          }
-        }
-
-        score += _normalizedBilinearDot(c.vec, _wCnt, ec.vec) * 0.40 * laneWeight;
-        score -= _normalizedBilinearDot(ec.vec, _wCnt, c.vec) * 0.28 * laneWeight;
+        final deltaCnt = _bilinearDot(c.vec, _wCnt, ec.vec) - 0.90 * (_baseCnt[name] ?? 0.0);
+        final deltaRev = _bilinearDot(ec.vec, _wCnt, c.vec) - 0.90 * (_baseRevCnt[name] ?? 0.0);
+        cntScore += deltaCnt * 0.48 * laneWeight;
+        cntScore -= deltaRev * 0.28 * laneWeight;
       }
-      score += hardCounterAccum.clamp(0.0, 4.4);
+      cntScore += hardCounterAccum.clamp(0.0, 1.5);
 
-      // 2. Sinergias / Combos con aliados (con peso 2v2 para pareja de línea Bot / Mid-Jg)
+      // 2. Sinergias contextuales con aliados (baseline-subtracted + peso 2v2 pareja de línea)
       for (final a in cleanAllies) {
         final ac = _champions[a];
         if (ac == null) continue;
@@ -1351,86 +1387,243 @@ class WrMathEngineService {
         final synMult = isPartner ? partnerWeight : 1.0;
         final isDuo = (_duos[name]?.contains(a) == true) || (_duos[a]?.contains(name) == true);
         if (isDuo) {
-          score += isPartner ? 5.0 : 3.6;
+          synScore += isPartner ? 2.2 : 1.2;
           comboAllies.add(a);
           reasons.insert(0, isPartner ? 'Dúo top con $a ($partnerLabel)' : 'Gran combo con $a');
         } else {
-          final syn = _normalizedBilinearDot(c.vec, _wSyn, ac.vec);
-          score += syn * 0.30 * synMult;
-          if (syn >= 2.2) comboAllies.add(a);
+          final deltaSyn = _bilinearDot(c.vec, _wSyn, ac.vec) - 0.90 * (_baseSyn[name] ?? 0.0);
+          synScore += deltaSyn * 0.42 * synMult;
+          if (deltaSyn >= 0.85) comboAllies.add(a);
         }
       }
 
-      // 3. Triángulo Pro de Composiciones (Engage > Poke > Peel/Disengage > Engage)
-      if (enemyIsPokeComp && c.vec[WrChampionData.engage] >= 2) {
-        score += 2.4;
-        reasons.add('Rompe la composición de desgaste (poke) enemiga iniciando peleas');
-      } else if (enemyIsDiveComp && (c.vec[WrChampionData.peel] >= 2 || c.vec[WrChampionData.antiDashZone] >= 2)) {
-        score += 1.9;
-        if (needsPeelForCarry) {
-          score += 1.6;
-          reasons.add('Protege a tu hiper-carry frente al dive enemigo');
+      // 3. Interacciones tácticas basadas en HABILIDADES reales vs composición enemiga
+      double tCnt = 0.0;
+      if ((eTag('stealth_invis') + eTag('reset_teamfight') + eTag('anti_carry_dive')) >= 2) {
+        if (c.tags.contains('pick_catch')) {
+          tCnt += 1.4;
+          reasons.add('Atrapa y castiga asesinos o resets rivales antes de que escalen la pelea');
+        }
+        if (c.tags.contains('protect_enchanter')) {
+          tCnt += 1.3;
+          reasons.add('Protege a tus carries frente al dive y sigilo enemigo');
+        }
+        if (c.tags.contains('zone_control')) {
+          tCnt += 1.0;
+        }
+        if (c.tags.contains('anti_dash_zone') && enemyMobile >= 2) {
+          tCnt += 1.5;
+          reasons.add('Corta los desplazamientos de un equipo rival muy móvil');
+        }
+      }
+      if ((eTag('artillery_poke') + eTag('zone_control')) >= 2 || (enemyPoke >= 2 && enemyEngageDive <= 1)) {
+        if (c.tags.contains('anti_carry_dive')) {
+          tCnt += 1.7;
+          reasons.add('Salta sobre la retaguardia y rompe su composición de desgaste (poke)');
+        }
+        if (c.tags.contains('global_presence')) {
+          tCnt += 1.2;
+          reasons.add('Flanquea con presencia global para castigar su poke');
+        }
+        if (c.tags.contains('frontline_disruptor')) {
+          tCnt += 1.1;
+        }
+        if (c.tags.contains('heavy_heal')) {
+          tCnt += 1.5;
+          reasons.add('Anula el desgaste enemigo manteniendo a tu equipo con vida');
+        }
+      }
+      if (enemyTanks >= 2 || eTag('frontline_disruptor') >= 2) {
+        if (c.tags.contains('true_damage_shred')) {
+          tCnt += 2.0;
+          reasons.add('Aporta daño verdadero / porcentual para derretir tanques enemigos');
+        }
+        if (c.tags.contains('anti_tank')) {
+          tCnt += 1.7;
+          reasons.add('Destruye la línea frontal resistente del equipo rival');
+        }
+        if (c.tags.contains('split_push_threat')) {
+          tCnt += 1.2;
+          reasons.add('Presiona líneas laterales para dividir a la frontline enemiga');
+        }
+      }
+      if (enemySquishy >= 3) {
+        if (c.tags.contains('anti_carry_dive')) {
+          tCnt += 1.8;
+          reasons.add('Explota la fragilidad enemiga eliminando carries en segundos');
+        }
+        if (c.tags.contains('stealth_invis')) {
+          tCnt += 1.6;
+          reasons.add('El sigilo castiga duramente a composiciones frágiles sin frontline');
+        }
+        if (c.tags.contains('artillery_poke')) {
+          tCnt += 1.2;
+          reasons.add('Desgasta a larga distancia a múltiples objetivos frágiles');
+        }
+        if (c.tags.contains('aoe_teamfight')) {
+          tCnt += 1.1;
+        }
+      }
+      if (eTag('heavy_shield') >= 2) {
+        if (c.tags.contains('shield_breaker')) {
+          tCnt += 2.5;
+          reasons.insert(0, 'Rompe escudos con su kit contra una composición llena de barreras');
+        }
+        if (c.tags.contains('artillery_poke')) {
+          tCnt += 1.0;
+        }
+      }
+      if (eTag('heavy_heal') >= 2 && c.tags.contains('anti_heal_built_in')) {
+        tCnt += 2.1;
+        reasons.insert(0, 'Aplica heridas graves con sus habilidades contra curación masiva');
+      }
+      if (eTag('split_push_threat') >= 1) {
+        if (c.tags.contains('global_presence')) {
+          tCnt += 1.2;
+          reasons.add('Responde rápido al split-push rival con presencia global');
+        }
+        if (c.tags.contains('duelist_1v1') && (normRole == 'Baron' || normRole == 'Jungle')) {
+          tCnt += 1.6;
+          reasons.add('Gana el 1v1 lateral frente a split-pushers enemigos');
         }
       }
 
-      // 4. Curva de Poder (Early / Mid / Late)
-      if (needsEarlyStability) {
-        if (c.powerCurve[0] >= 3) {
-          score += 2.2;
-          reasons.add('Da presión temprana mientras tu equipo escala al late');
-        } else if (c.powerCurve[0] <= 1) {
-          score -= 1.8;
+      // Mecánicas específicas contra el rival directo de línea
+      if (rivalData != null) {
+        if (rivalData.powerCurve[0] <= 1 || rivalData.tags.contains('hypercarry')) {
+          if (c.tags.contains('lane_bully')) {
+            tCnt += 1.8;
+            reasons.insert(0, 'Domina la fase de líneas y castiga el inicio débil de $cleanRival');
+          }
+          if (c.tags.contains('roam_skirmisher')) {
+            tCnt += 1.3;
+          }
         }
-      } else if (enemyIsLateComp && (c.powerCurve[0] >= 3 || c.powerCurve[1] >= 3)) {
-        score += 1.6;
-        reasons.add('Acelera el ritmo antes de que el rival escale');
+        if (rivalData.rangeType == 'ranged' && normRole == 'Baron') {
+          if (c.tags.contains('anti_carry_dive') || c.tags.contains('dash_mobility')) {
+            tCnt += 1.9;
+            reasons.insert(0, 'Cierra distancia rápido y castiga el rango de $cleanRival en Top');
+          } else if (c.vec[WrChampionData.mobility] == 0 && c.vec[WrChampionData.pokeRange] == 0) {
+            tCnt -= 1.6;
+          }
+        }
+        if (rivalData.rangeType == 'melee' && rivalData.vec[WrChampionData.mobility] <= 1) {
+          if (c.tags.contains('artillery_poke') || c.tags.contains('zone_control')) {
+            tCnt += 1.4;
+            reasons.add('Controla distancia y desgasta a $cleanRival sin dejarlo acercarse');
+          }
+        }
+        if (rivalData.tags.contains('lane_bully') && c.tags.contains('hypercarry') && c.powerCurve[0] <= 1) {
+          tCnt -= 1.2;
+        }
       }
+      cntScore += tCnt / tagNorm;
 
-      // 5. Checklist de Piezas Faltantes (AD/AP, Engage, Anti-Tank, CC anti-reset, Frontline)
+      // 4. Sinergias por habilidades reales con la composición ALIADA
+      double tSyn = 0.0;
+      if ((aTag('wombo_combo') + aTag('knockup') + aTag('aoe_teamfight')) >= 2) {
+        if (c.tags.contains('wombo_combo')) {
+          tSyn += 1.7;
+          reasons.add('Multiplica el wombo-combo en peleas grupales con tus aliados');
+        }
+        if (c.tags.contains('aoe_teamfight')) {
+          tSyn += 1.2;
+        }
+      }
+      if (aTag('hypercarry') >= 1 || hasImmobileHyperCarry) {
+        if (c.tags.contains('protect_enchanter')) {
+          tSyn += 1.7;
+          reasons.add('Potencia y protege a tu hiper-carry en peleas largas');
+        }
+        if (c.tags.contains('frontline_disruptor')) {
+          tSyn += 1.2;
+        }
+      }
+      if ((aTag('pick_catch') + aTag('roam_skirmisher')) >= 2) {
+        if (c.tags.contains('global_presence')) {
+          tSyn += 1.5;
+          reasons.add('Acompaña rotaciones y emboscadas rápidas en todo el mapa');
+        }
+        if (c.tags.contains('anti_carry_dive')) {
+          tSyn += 1.3;
+        }
+        if (c.tags.contains('pick_catch')) {
+          tSyn += 1.1;
+        }
+      }
+      if ((aTag('artillery_poke') + aTag('turret_siege')) >= 2) {
+        if (c.tags.contains('turret_siege')) {
+          tSyn += 1.6;
+          reasons.add('Encaja en composición de asedio para derribar torres rápido');
+        }
+        if (c.tags.contains('artillery_poke')) {
+          tSyn += 1.3;
+        }
+        if (c.tags.contains('zone_control')) {
+          tSyn += 1.1;
+        }
+      }
+      if (aTag('split_push_threat') >= 1) {
+        if (c.tags.contains('zone_control') || c.tags.contains('global_presence')) {
+          tSyn += 1.1;
+          reasons.add('Sostiene el mapa mientras tu aliado presiona líneas laterales');
+        }
+      }
+      synScore += tSyn / tagNorm;
+
+      // 5. Checklist de piezas faltantes del equipo (AD/AP, Engage, Anti-Tank, Curva, Objetivos)
       if (allyAd >= 2 && allyAp == 0 && c.vec[WrChampionData.ap] >= 2) {
-        score += allyAd >= 3 ? 3.8 : 2.6;
+        needScore += allyAd >= 3 ? 2.8 : 1.8;
         reasons.add('Aporta daño mágico clave para evitar que el rival acumule armadura');
       } else if (allyAp >= 2 && allyAd == 0 && c.vec[WrChampionData.ad] >= 2) {
-        score += allyAp >= 3 ? 3.8 : 2.6;
+        needScore += allyAp >= 3 ? 2.8 : 1.8;
         reasons.add('Equilibra el daño físico del equipo');
       }
-      if (needsEngage && c.vec[WrChampionData.engage] >= 2 && normRole != 'Dragon') {
-        score += 2.1;
+      if (needsEngage && (c.vec[WrChampionData.engage] >= 2 || c.tags.contains('wombo_combo')) && normRole != 'Dragon') {
+        needScore += 1.6;
         reasons.add('Aporta la iniciación que le falta a tu composición');
       }
-      if (needsAntiTank && c.vec[WrChampionData.antiTank] >= 2) {
-        score += 2.6;
+      if (needsAntiTank && (c.vec[WrChampionData.antiTank] >= 2 || c.tags.contains('true_damage_shred'))) {
+        needScore += 1.8;
         reasons.add('Derrite la línea frontal de tanques enemigos');
       }
-      if (enemyResetsOrDive >= 2 && c.vec[WrChampionData.cc] >= 3) {
-        score += 1.5;
-        reasons.add('Control duro para frenar resets y asesinos rivales');
+      if (needsEarlyStability) {
+        if (c.powerCurve[0] >= 3 || c.tags.contains('lane_bully')) {
+          needScore += 1.5;
+          reasons.add('Da presión temprana mientras tu equipo escala al late');
+        } else if (c.powerCurve[0] <= 1) {
+          needScore -= 1.1;
+        }
+      } else if (enemyIsLateComp && (c.powerCurve[0] >= 3 || c.tags.contains('roam_skirmisher'))) {
+        needScore += 1.2;
+        reasons.add('Acelera el ritmo antes de que el rival escale');
       }
-      if (allyTanks == 0 && c.vec[WrChampionData.tank] >= 2 && (normRole == 'Baron' || normRole == 'Support' || normRole == 'Jungle')) {
-        score += 1.2;
+      if (allyTanks == 0 &&
+          (c.vec[WrChampionData.tank] >= 2 || c.tags.contains('frontline_disruptor')) &&
+          (normRole == 'Baron' || normRole == 'Support' || normRole == 'Jungle')) {
+        needScore += 1.3;
         reasons.add('Da aguante (frontline) que necesita tu equipo');
       }
-
-      // 6. Control de Objetivos y Asedio de Torres (`objective_profile` V4)
-      if (needsObjectiveDps && c.dragonBaronDps >= 3) {
-        score += 1.6;
+      if (needsObjectiveDps && (c.dragonBaronDps >= 3 || c.tags.contains('objective_control'))) {
+        needScore += 1.4;
         reasons.add('Acelera Dragones y Barón Nashor para tu equipo');
       }
-      if (needsTurretPressure && c.turretShred >= 3) {
-        score += 1.3;
+      if (needsTurretPressure &&
+          (c.turretShred >= 3 || c.tags.contains('turret_siege') || c.tags.contains('split_push_threat'))) {
+        needScore += 1.3;
         reasons.add('Aporta presión de torres y cierre de partida');
       }
-
-      // 7. Blind pick seguro si hay pocos enemigos visibles
       if (cleanEnemies.length <= 1 && c.vec[WrChampionData.blindSafe] >= 3) {
-        score += 1.6;
+        needScore += 1.4;
         reasons.add('Seguro para elegir primero sin ver el draft rival');
       }
 
-      // 8. Bono por estar en el Pool del usuario
+      double totalScore = cntScore + synScore + needScore;
+
+      // Bono por estar en el Pool del usuario
       final inPool = cleanPool.contains(name);
       if (boostPool && inPool) {
-        score += 2.8;
+        totalScore += 2.2;
         reasons.insert(0, 'Está en tu pool de campeones');
       }
 
@@ -1453,14 +1646,18 @@ class WrMathEngineService {
         }
       }
 
-      return ManualPickRecommendation(
-        name: name,
-        score: score,
-        runes: roleOption.runes,
-        items: adaptedItems,
-        reasons: reasons.take(3).toList(),
-        comboAllies: comboAllies.take(3).toList(),
-        isFromPool: inPool,
+      return (
+        rec: ManualPickRecommendation(
+          name: name,
+          score: totalScore,
+          runes: roleOption.runes,
+          items: adaptedItems,
+          reasons: reasons.take(3).toList(),
+          comboAllies: comboAllies.take(3).toList(),
+          isFromPool: inPool,
+        ),
+        synergyPriority: synScore + needScore + 0.35 * cntScore,
+        archetype: _tacticalArchetypeOf(c),
       );
     }
 
@@ -1469,33 +1666,73 @@ class WrMathEngineService {
         .where((name) => _champions.containsKey(name) && !excluded.contains(name))
         .toList();
 
-    final evaluated = laneCandidates.map((n) => evaluateCandidate(n)).toList();
-    evaluated.sort((a, b) => b.score.compareTo(a.score));
+    final evaluated = laneCandidates.map((n) => evaluateCandidateRich(n)).toList();
+    evaluated.sort((a, b) => b.rec.score.compareTo(a.rec.score));
 
-    // Diversidad táctica estricta: 3 estilos distintos (máx. 1 por sub-arquetipo) para
-    // evitar repetir siempre los mismos 2 picks en Mid, Soporte, Top, Jungla o ADC.
+    // Selección por 3 Slots Tácticos Distintos:
+    // Slot 1: Mejor respuesta global / Counter al draft rival
+    // Slot 2: Mejor sinergia con aliados / Pieza faltante (arquetipo distinto)
+    // Slot 3: Alternativa táctica de tercer arquetipo distinto
     final top3 = <ManualPickRecommendation>[];
+    final usedNames = <String>{};
     final usedArchetypes = <String>{};
-    for (final rec in evaluated) {
-      if (top3.length >= 3) break;
-      final champ = _champions[rec.name];
-      final arch = champ != null ? _tacticalArchetypeOf(champ) : 'other';
-      if (usedArchetypes.contains(arch)) continue;
-      top3.add(rec);
-      usedArchetypes.add(arch);
-    }
-    if (top3.length < 3) {
-      for (final rec in evaluated) {
-        if (top3.length >= 3) break;
-        if (top3.any((e) => e.name == rec.name)) continue;
-        top3.add(rec);
+
+    if (evaluated.isNotEmpty) {
+      final pick1 = evaluated.first;
+      top3.add(pick1.rec);
+      usedNames.add(pick1.rec.name);
+      usedArchetypes.add(pick1.archetype);
+
+      final bySynergy = List.of(evaluated)
+        ..sort((a, b) => b.synergyPriority.compareTo(a.synergyPriority));
+
+      ({ManualPickRecommendation rec, double synergyPriority, String archetype})? pick2;
+      for (final e in bySynergy) {
+        if (!usedNames.contains(e.rec.name) && !usedArchetypes.contains(e.archetype)) {
+          pick2 = e;
+          break;
+        }
+      }
+      if (pick2 == null) {
+        for (final e in bySynergy) {
+          if (!usedNames.contains(e.rec.name)) {
+            pick2 = e;
+            break;
+          }
+        }
+      }
+      if (pick2 != null) {
+        top3.add(pick2.rec);
+        usedNames.add(pick2.rec.name);
+        usedArchetypes.add(pick2.archetype);
+      }
+
+      ({ManualPickRecommendation rec, double synergyPriority, String archetype})? pick3;
+      for (final e in evaluated) {
+        if (!usedNames.contains(e.rec.name) && !usedArchetypes.contains(e.archetype)) {
+          pick3 = e;
+          break;
+        }
+      }
+      if (pick3 == null) {
+        for (final e in evaluated) {
+          if (!usedNames.contains(e.rec.name)) {
+            pick3 = e;
+            break;
+          }
+        }
+      }
+      if (pick3 != null) {
+        top3.add(pick3.rec);
+        usedNames.add(pick3.rec.name);
+        usedArchetypes.add(pick3.archetype);
       }
     }
 
     // Evaluar OTP específicamente si el usuario tiene uno configurado
     ManualPickRecommendation? otpEval;
     if (cleanOtp != null && _champions.containsKey(cleanOtp) && !cleanEnemies.contains(cleanOtp)) {
-      otpEval = evaluateCandidate(cleanOtp, boostPool: false);
+      otpEval = evaluateCandidateRich(cleanOtp, boostPool: false).rec;
     }
 
     // Ventaja estimada (45% a 65% para que sea realista)
@@ -1516,6 +1753,7 @@ class WrMathEngineService {
       allies: cleanAllies,
       enemies: cleanEnemies,
       top3: top3,
+      allRanked: evaluated.map((e) => e.rec).toList(),
       otpEvaluation: otpEval,
       needAntiHeal: needAntiHeal,
       needAntiShield: needAntiShield,
@@ -1693,27 +1931,45 @@ class WrMathEngineService {
     // Más sugerencias: otros campeones con mayor sinergia/utilidad aparte del elegido
     final altRes = analyzeManualDraft(
       role: normRole,
-      allies: [...cleanAllies, candName], // excluir candName de las alternativas
+      allies: cleanAllies,
       enemies: cleanEnemies,
       laneRival: resolvedRival,
       alliesByLane: alliesByLane,
+      bans: [candName],
     );
+
+    DraftLabSuggestion toLabSuggestion(ManualPickRecommendation p) {
+      final pRatio = ((p.score - (-8.0)) / refSpan).clamp(0.0, 1.0);
+      final pct = (pRatio * 88 + 10).round().clamp(18, 99);
+      return DraftLabSuggestion(
+        name: p.name,
+        compatibilityPct: pct,
+        tier: tierForPct(pct),
+        reason: p.reasons.isNotEmpty
+            ? p.reasons.first
+            : 'Gran sinergia y utilidad para tu composición.',
+      );
+    }
+
     final suggestions = altRes.top3
         .where((p) => p.name != candName)
-        .take(4)
-        .map((p) {
-          final pRatio = ((p.score - (-8.0)) / refSpan).clamp(0.0, 1.0);
-          final pct = (pRatio * 88 + 10).round().clamp(18, 99);
-          return DraftLabSuggestion(
-            name: p.name,
-            compatibilityPct: pct,
-            tier: tierForPct(pct),
-            reason: p.reasons.isNotEmpty
-                ? p.reasons.first
-                : 'Gran sinergia y utilidad para tu composición.',
-          );
-        })
-        .toList();
+        .take(3)
+        .map(toLabSuggestion)
+        .toList()
+      ..sort((a, b) => b.compatibilityPct.compareTo(a.compatibilityPct));
+
+    // Lista completa ordenada por mayor efectividad para "Volver a consultar Draft"
+    // Empieza por el Top 3 diverso y continúa con el resto en orden descendente de efectividad.
+    final seenNames = suggestions.map((s) => s.name).toSet();
+    final remainingRanked = altRes.allRanked
+        .where((p) => p.name != candName && !seenNames.contains(p.name))
+        .map(toLabSuggestion)
+        .toList()
+      ..sort((a, b) => b.compatibilityPct.compareTo(a.compatibilityPct));
+    final allRankedSuggestions = <DraftLabSuggestion>[
+      ...suggestions,
+      ...remainingRanked,
+    ];
 
     return DraftLabEvaluation(
       champion: candName,
@@ -1726,6 +1982,7 @@ class WrMathEngineService {
       runes: candEval?.runes ?? candData.runes,
       items: candEval?.items ?? candData.items,
       suggestions: suggestions,
+      allRankedSuggestions: allRankedSuggestions,
     );
   }
 }
@@ -1755,6 +2012,7 @@ class DraftLabEvaluation {
   final String runes;
   final List<String> items;
   final List<DraftLabSuggestion> suggestions;
+  final List<DraftLabSuggestion> allRankedSuggestions;
 
   const DraftLabEvaluation({
     required this.champion,
@@ -1767,5 +2025,6 @@ class DraftLabEvaluation {
     required this.runes,
     required this.items,
     required this.suggestions,
+    this.allRankedSuggestions = const [],
   });
 }

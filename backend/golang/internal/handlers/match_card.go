@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"backend/internal/middleware"
 	"backend/internal/models"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -156,18 +158,21 @@ func AnalyzeMatchCard(w http.ResponseWriter, r *http.Request) {
 	// Incremento atómico de cuota diaria
 	now := time.Now().UTC()
 	newUsage := models.MatchAnalysisUsage{
-		UserID:    user.ID,
-		UsageDate: today,
-		UsedCount: 1,
-		UpdatedAt: now,
+		BaseUUIDModel: models.BaseUUIDModel{ID: uuid.New()},
+		UserID:        user.ID,
+		UsageDate:     today,
+		UsedCount:     1,
+		UpdatedAt:     now,
 	}
-	_ = database.DB.Clauses(clause.OnConflict{
+	if err := database.DB.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "user_id"}, {Name: "usage_date"}},
 		DoUpdates: clause.Assignments(map[string]interface{}{
 			"used_count": gorm.Expr("match_analysis_usages.used_count + 1"),
 			"updated_at": now,
 		}),
-	}).Create(&newUsage).Error
+	}).Create(&newUsage).Error; err != nil {
+		log.Printf("⚠️ [match-card] Error actualizando cuota (user=%s date=%s): %v", user.ID, today, err)
+	}
 
 	// Registrar consumo en ApiUsage para visibilidad de métricas
 	_ = database.DB.Create(&models.ApiUsage{

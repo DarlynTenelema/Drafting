@@ -19,8 +19,43 @@ import (
 const (
 	coachSlotCooldown         = 30 * 24 * time.Hour
 	coachMaxSlots             = 5
-	coachMonthlySpendLimitUSD = 1.50
+	coachTrialSpendLimitUSD   = 0.10  // Prueba gratuita (7 días o hasta el 31)
+	coachPass3DSpendLimitUSD  = 0.15  // Plan 3 días ($0.99): 15% Google + 15% IA = 70% margen
+	coachMonthlySpendLimitUSD = 0.75  // Plan mensual ($4.99): 15% Google + 15% IA = 70% margen
+	coachAnnualMonthlyLimitUSD = 0.625 // Plan anual ($49.99): 15% = $7.50/año -> $0.625/mes = 70% margen
 )
+
+// coachSpendLimitForUser devuelve el tope de gasto en USD permitido para el usuario
+// según su plan vigente y si corresponde a prueba gratuita (trial).
+func coachSpendLimitForUser(user *models.User, now time.Time) (float64, bool) {
+	if user == nil {
+		return coachTrialSpendLimitUSD, true
+	}
+	if !user.HasPaidPass(now) {
+		return coachTrialSpendLimitUSD, true
+	}
+	plan := strings.ToLower(strings.TrimSpace(user.PassPlan))
+	if plan == "" || plan == models.PlanPassNone || plan == models.PlanPassTrial {
+		plan = strings.ToLower(strings.TrimSpace(user.SubscriptionPlan))
+	}
+	switch plan {
+	case models.PlanPass3Days:
+		return coachPass3DSpendLimitUSD, false
+	case models.PlanPassAnnual:
+		return coachAnnualMonthlyLimitUSD, false
+	case models.PlanPassMonthly:
+		return coachMonthlySpendLimitUSD, false
+	default:
+		return coachMonthlySpendLimitUSD, false
+	}
+}
+
+func coachLimitReachedMessage(isTrial bool) string {
+	if isTrial {
+		return "Te has quedado sin tokens de la prueba gratuita. Usa el plan PRO para más."
+	}
+	return "Has alcanzado tu límite de mensajes con Aureon para este periodo. Se renovará automáticamente."
+}
 
 var validCoachSlots = map[string]string{
 	"slot_1": "Captura libre 1",
@@ -121,10 +156,12 @@ func GetCoachProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "User context missing", http.StatusInternalServerError)
 		return
 	}
-	if !user.HasPaidPass(time.Now().UTC()) {
-		http.Error(w, "Aureon Chat Coach requiere una suscripción paga de Drafting Pass PRO.", http.StatusForbidden)
+	now := time.Now().UTC()
+	if !user.HasActivePass(now) {
+		http.Error(w, "Aureon Chat Coach requiere Drafting Pass activo.", http.StatusForbidden)
 		return
 	}
+	spendLimitUSD, _ := coachSpendLimitForUser(user, now)
 
 	var profile models.CoachPlayerProfile
 	err := database.DB.Where("user_id = ?", user.ID).First(&profile).Error
@@ -136,7 +173,7 @@ func GetCoachProfile(w http.ResponseWriter, r *http.Request) {
 				LocalAiMemory:    "",
 				SlotsLockedUntil: map[string]string{},
 				MonthlySpendUSD:  0,
-				MonthlyLimitUSD:  coachMonthlySpendLimitUSD,
+				MonthlyLimitUSD:  spendLimitUSD,
 			})
 			return
 		}
@@ -144,7 +181,6 @@ func GetCoachProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := time.Now().UTC()
 	syncMonthlySpendPeriod(&profile, now)
 	tsMap := parseSlotTimestamps(profile.SlotTimestampsJSON)
 
@@ -154,7 +190,7 @@ func GetCoachProfile(w http.ResponseWriter, r *http.Request) {
 		LocalAiMemory:    profile.LocalAiMemory,
 		SlotsLockedUntil: buildLockedUntilMap(tsMap, now),
 		MonthlySpendUSD:  profile.MonthlySpendUSD,
-		MonthlyLimitUSD:  coachMonthlySpendLimitUSD,
+		MonthlyLimitUSD:  spendLimitUSD,
 		UpdatedAt:        profile.UpdatedAt.UTC().Format(time.RFC3339),
 	})
 }
@@ -177,12 +213,13 @@ func AnalyzeCoachProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "User context missing", http.StatusInternalServerError)
 		return
 	}
-	if !user.HasPaidPass(time.Now().UTC()) {
-		http.Error(w, "Aureon Chat Coach requiere una suscripción paga de Drafting Pass PRO.", http.StatusForbidden)
+	now := time.Now().UTC()
+	if !user.HasActivePass(now) {
+		http.Error(w, "Aureon Chat Coach requiere Drafting Pass activo.", http.StatusForbidden)
 		return
 	}
+	spendLimitUSD, isTrial := coachSpendLimitForUser(user, now)
 
-	now := time.Now().UTC()
 	var profile models.CoachPlayerProfile
 	isNew := false
 	if err := database.DB.Where("user_id = ?", user.ID).First(&profile).Error; err != nil {
@@ -196,8 +233,8 @@ func AnalyzeCoachProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	syncMonthlySpendPeriod(&profile, now)
-	if profile.MonthlySpendUSD >= coachMonthlySpendLimitUSD {
-		http.Error(w, "Has alcanzado el límite mensual de uso de Aureon ($1.50/mes). Se renueva el próximo mes.", http.StatusTooManyRequests)
+	if profile.MonthlySpendUSD >= spendLimitUSD {
+		http.Error(w, coachLimitReachedMessage(isTrial), http.StatusTooManyRequests)
 		return
 	}
 
@@ -283,13 +320,13 @@ func AnalyzeCoachProfile(w http.ResponseWriter, r *http.Request) {
 		LocalAiMemory:    profile.LocalAiMemory,
 		SlotsLockedUntil: buildLockedUntilMap(tsMap, now),
 		MonthlySpendUSD:  profile.MonthlySpendUSD,
-		MonthlyLimitUSD:  coachMonthlySpendLimitUSD,
+		MonthlyLimitUSD:  spendLimitUSD,
 		UpdatedAt:        profile.UpdatedAt.UTC().Format(time.RFC3339),
 	})
 }
 
 // CoachChat atiende los mensajes conversacionales de Aureon Coach usando Gemini 2.5 Flash estándar
-// con tope estricto de $1.50 USD por usuario al mes.
+// con tope de costo dinámico según plan (trial, 3 días, mensual, anual).
 func CoachChat(w http.ResponseWriter, r *http.Request) {
 	var req CoachChatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -306,12 +343,13 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "User context missing", http.StatusInternalServerError)
 		return
 	}
-	if !user.HasPaidPass(time.Now().UTC()) {
-		http.Error(w, "Aureon Chat Coach requiere una suscripción paga de Drafting Pass PRO.", http.StatusForbidden)
+	now := time.Now().UTC()
+	if !user.HasActivePass(now) {
+		http.Error(w, "Aureon Chat Coach requiere Drafting Pass activo.", http.StatusForbidden)
 		return
 	}
+	spendLimitUSD, isTrial := coachSpendLimitForUser(user, now)
 
-	now := time.Now().UTC()
 	var profile models.CoachPlayerProfile
 	isNew := false
 	if err := database.DB.Where("user_id = ?", user.ID).First(&profile).Error; err != nil {
@@ -327,14 +365,16 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 
 	syncMonthlySpendPeriod(&profile, now)
 
-	if profile.MonthlySpendUSD >= coachMonthlySpendLimitUSD {
+	if profile.MonthlySpendUSD >= spendLimitUSD {
+		errCode := "monthly_limit_reached"
+		if isTrial {
+			errCode = "trial_limit_reached"
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusTooManyRequests)
 		json.NewEncoder(w).Encode(map[string]any{
-			"error":             "monthly_limit_reached",
-			"message":           "Has alcanzado tu límite mensual de mensajes con Aureon. Se renovará automáticamente el próximo mes.",
-			"monthly_spend_usd": profile.MonthlySpendUSD,
-			"monthly_limit_usd": coachMonthlySpendLimitUSD,
+			"error":   errCode,
+			"message": coachLimitReachedMessage(isTrial),
 		})
 		return
 	}
@@ -384,7 +424,7 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 
 	recordDraftApiUsage(user, chatRes.TokensUsed)
 
-	remaining := coachMonthlySpendLimitUSD - profile.MonthlySpendUSD
+	remaining := spendLimitUSD - profile.MonthlySpendUSD
 	if remaining < 0 {
 		remaining = 0
 	}
@@ -393,7 +433,7 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(CoachChatResponse{
 		Text:            chatRes.Text,
 		MonthlySpendUSD: profile.MonthlySpendUSD,
-		MonthlyLimitUSD: coachMonthlySpendLimitUSD,
+		MonthlyLimitUSD: spendLimitUSD,
 		RemainingUSD:    remaining,
 	})
 }

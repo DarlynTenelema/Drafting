@@ -584,4 +584,32 @@ func runLegacySchemaMigrations(db *gorm.DB) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_user_engagement_last_seen ON user_engagement_stats(last_seen_at DESC)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_user_engagement_streak ON user_engagement_stats(current_streak_days DESC, max_streak_days DESC)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_user_engagement_churn_risk ON user_engagement_stats(churn_risk, last_seen_at DESC)`)
+
+	// Analizador de Partidas (cuota diaria) y Reto Diario (votos y rachas)
+	db.Exec(`CREATE TABLE IF NOT EXISTS match_analysis_usages (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		user_id uuid NOT NULL,
+		usage_date varchar(10) NOT NULL,
+		used_count integer NOT NULL DEFAULT 0,
+		updated_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_match_usage_user_date ON match_analysis_usages(user_id, usage_date)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS daily_draft_votes (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		challenge_date varchar(10) NOT NULL,
+		user_id uuid NOT NULL,
+		selected_option varchar(80) NOT NULL,
+		is_correct boolean NOT NULL DEFAULT false,
+		created_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
+	db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_vote_date_user ON daily_draft_votes(challenge_date, user_id)`)
+
+	db.Exec(`CREATE TABLE IF NOT EXISTS daily_draft_streaks (
+		user_id uuid PRIMARY KEY,
+		current_streak integer NOT NULL DEFAULT 0,
+		best_streak integer NOT NULL DEFAULT 0,
+		last_completed_date varchar(10) NOT NULL DEFAULT '',
+		updated_at timestamp with time zone NOT NULL DEFAULT NOW()
+	)`)
 }

@@ -98,8 +98,8 @@ class _StoreScreenState extends State<StoreScreen>
                 ? '¡Pase de ${result.passDaysAdded > 0 ? result.passDaysAdded : 3} días activado!'
                 : '¡Bienvenido a Drafting Pass!',
             subtitle: isThreeDayPass
-                ? 'Tu acceso PRO por ${result.passDaysAdded > 0 ? result.passDaysAdded : 3} días está activo (pago único, sin renovación automática). Disfruta Chat Coach Aureon, Laboratorio 5v5, Consultas, Videos offline, Trivia ilimitada y el aro azul PRO.'
-                : 'Tu plan PRO está activo. Ya disfrutas Chat Coach Aureon, Laboratorio 5v5, Asistente de Consultas, Videos 100% offline (100/día), Trivia ilimitado sin espera, tus redes en Impulsa tu Canal y el aro azul PRO.',
+                ? 'Tu acceso PRO por ${result.passDaysAdded > 0 ? result.passDaysAdded : 3} días está activo (pago único, sin renovación automática). Disfruta Chat Coach Aureon, Asistente Flotante con IA Local V4, Laboratorio de Draft 5v5, Trivia ilimitada y tu insignia PRO.'
+                : 'Tu plan PRO está activo. Ya disfrutas Chat Coach Aureon con conexión al Libro de conocimientos, Asistente Flotante con IA Local V4, Laboratorio de Draft 5v5, Trivia ilimitada sin espera y tu insignia PRO.',
           );
         } else if (result.message != null && result.message!.isNotEmpty) {
           AppSnackBar.showSuccess(context, result.message!);
@@ -420,7 +420,7 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Cancela cuando quieras. Libro de conocimiento y Game siempre gratis; Drafting Pass desbloquea el ecosistema completo.',
+                    'Libro de conocimiento y minijuegos siempre gratis. Elige el Pase Express de 3 días sin suscripción o el Drafting Pass completo.',
                     textAlign: TextAlign.center,
                     style: AppTypography.body(
                       fontSize: 13,
@@ -430,7 +430,33 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                   const SizedBox(height: 20),
 
-                  // Toggle Mensual / Anual (Ahorra 16%) estilo Google One
+                  // 1. PRIMERO: Pase Express 3 Días ($0.99 pago único, sin renovación automática)
+                  _buildThreeDayPassCard(threeDayPrice),
+
+                  const SizedBox(height: 24),
+
+                  // Separador visual hacia la suscripción mensual/anual
+                  Row(
+                    children: [
+                      const Expanded(child: Divider(color: Colors.white12)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'O ELIGE EL PLAN COMPLETO',
+                          style: AppTypography.display(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                            color: Colors.white54,
+                          ),
+                        ),
+                      ),
+                      const Expanded(child: Divider(color: Colors.white12)),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  // 2. SEGUNDO: Toggle Mensual / Anual (Ahorra 16%) + Tarjeta Drafting Pass
                   Center(
                     child: Container(
                       padding: const EdgeInsets.all(4),
@@ -457,13 +483,20 @@ class _StoreScreenState extends State<StoreScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // Tarjeta protagonista estilo Google One
+                  // Tarjeta Drafting Pass (Mensual / Anual)
                   Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
-                      color: AppTheme.surface,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppTheme.hextechCyan.withValues(alpha: 0.1),
+                          AppTheme.surface,
+                        ],
+                      ),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
                         color: AppTheme.hextechCyan.withValues(alpha: 0.75),
@@ -490,7 +523,7 @@ class _StoreScreenState extends State<StoreScreen>
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                'RECOMENDADO',
+                                'MEJOR VALOR',
                                 style: AppTypography.display(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -523,7 +556,7 @@ class _StoreScreenState extends State<StoreScreen>
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  'PRIMER MES',
+                                  'OFERTA PRIMER MES',
                                   style: AppTypography.display(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
@@ -535,7 +568,7 @@ class _StoreScreenState extends State<StoreScreen>
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Drafting Pass',
+                          'Drafting Pass PRO',
                           style: AppTypography.display(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -581,9 +614,9 @@ class _StoreScreenState extends State<StoreScreen>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'por 1 mes, después $monthlyRegularPrice al mes',
+                            'por 1 mes, después $monthlyRegularPrice al mes · Cancela cuando quieras',
                             style: AppTypography.body(
-                              fontSize: 12.5,
+                              fontSize: 12.2,
                               color: Colors.white70,
                             ),
                           ),
@@ -610,10 +643,18 @@ class _StoreScreenState extends State<StoreScreen>
                               ),
                             ],
                           ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Cancela cuando quieras desde Google Play',
+                            style: AppTypography.body(
+                              fontSize: 12.2,
+                              color: Colors.white60,
+                            ),
+                          ),
                         ],
                         const SizedBox(height: 18),
 
-                        // Botón principal de suscripción estilo Google One
+                        // Botón principal de suscripción
                         SizedBox(
                           width: double.infinity,
                           height: 50,
@@ -656,13 +697,27 @@ class _StoreScreenState extends State<StoreScreen>
                         const SizedBox(height: 16),
 
                         const HextechSectionHeader(
-                          icon: Icons.bolt_rounded,
-                          iconColor: AppTheme.hextechCyan,
-                          title: 'Sistema de Consultas & Asistente Flotante',
+                          icon: Icons.auto_awesome_rounded,
+                          iconColor: AppTheme.hextechPurple,
+                          title: 'Chat Coach Aureon',
                         ),
                         const SizedBox(height: 10),
                         const HextechCheckRow(
-                          text: 'Asistente de Draft en tiempo real para Wild Rift y escáner LoL PC (incluido en la prueba gratuita)',
+                          text: 'Coach IA experto en Wild Rift para resolver dudas de campeones, matchups, builds, runas y macro',
+                        ),
+                        const HextechCheckRow(
+                          text: 'Envía cualquier campeón con su build desde el Libro de conocimientos para abrir un chat dedicado + historial guardado y voz local',
+                        ),
+
+                        const SizedBox(height: 14),
+                        const HextechSectionHeader(
+                          icon: Icons.bolt_rounded,
+                          iconColor: AppTheme.hextechCyan,
+                          title: 'Asistente Flotante de Draft (IA Local V4)',
+                        ),
+                        const SizedBox(height: 10),
+                        const HextechCheckRow(
+                          text: 'Consultas ilimitadas en tiempo real durante tu selección de campeones en Wild Rift con voz local y recomendaciones adaptadas al parche',
                         ),
 
                         const SizedBox(height: 14),
@@ -673,107 +728,44 @@ class _StoreScreenState extends State<StoreScreen>
                         ),
                         const SizedBox(height: 10),
                         const HextechCheckRow(
-                          text: 'Evalúa sinergias, counters y compatibilidad matemática de cualquier composición',
-                        ),
-
-                        const SizedBox(height: 14),
-                        const HextechSectionHeader(
-                          icon: Icons.auto_awesome_rounded,
-                          iconColor: AppTheme.hextechPurple,
-                          title: 'Chat Coach Aureon (Exclusivo PRO de pago)',
-                        ),
-                        const SizedBox(height: 10),
-                        const HextechCheckRow(
-                          text: 'Analiza tus partidas, capturas de perfil y decisiones junto a Aureon IA',
-                        ),
-
-                        const SizedBox(height: 14),
-                        const HextechSectionHeader(
-                          icon: Icons.offline_pin_rounded,
-                          iconColor: AppTheme.hextechEmerald,
-                          title: 'Videos 100% offline (100/día durante 30 días)',
-                        ),
-                        const SizedBox(height: 10),
-                        const HextechCheckRow(
-                          text: 'Guarda hasta 100 videos recientes al día para ver Reels sin conexión',
-                        ),
-                        const HextechCheckRow(
-                          text: 'Rotación automática inteligente que protege el espacio de tu teléfono',
+                          text: 'Arma composiciones completas de aliados y enemigos, mide la compatibilidad matemática de tu pick y obtén Build Adaptativa V4 (ítems, botas Nv. 3, runas y hechizos)',
                         ),
 
                         const SizedBox(height: 14),
                         const HextechSectionHeader(
                           icon: Icons.all_inclusive_rounded,
                           iconColor: AppColors.hextechOrangeLight,
-                          title: 'Juega en Trivia sin tiempo de espera',
+                          title: 'Trivia ilimitada sin espera',
                         ),
                         const SizedBox(height: 10),
                         const HextechCheckRow(
-                          text: 'Uso ilimitado en todas las modalidades de Trivia sin perder vidas ni esperar 24 horas',
-                        ),
-
-                        const SizedBox(height: 14),
-                        const HextechSectionHeader(
-                          icon: Icons.rocket_launch_rounded,
-                          iconColor: AppTheme.hextechPink,
-                          title: 'Muestra tus redes sociales a la comunidad de Wild Rift',
-                        ),
-                        const SizedBox(height: 10),
-                        const HextechCheckRow(
-                          text: 'Conecta tus enlaces de Twitch, TikTok, Facebook, Kick y YouTube desde "Impulsa tu Canal"',
+                          text: 'Juega todas las rondas que quieras en Trivia de Wild Rift sin perder vidas ni esperar 24 horas',
                         ),
 
                         const SizedBox(height: 14),
                         const HextechSectionHeader(
                           icon: Icons.verified_user_rounded,
                           iconColor: AppColors.hextechCyanAlt,
-                          title: 'Insignia Pro de Drafting Pass',
+                          title: 'Insignia y Aro PRO de Drafting',
                         ),
                         const SizedBox(height: 10),
                         const HextechCheckRow(
-                          text: 'Círculo azul brillante alrededor de tu avatar en tu perfil, Reels y comentarios',
-                        ),
-
-                        const SizedBox(height: 14),
-                        const HextechSectionHeader(
-                          icon: Icons.forum_rounded,
-                          iconColor: AppTheme.hextechCyan,
-                          title: 'Acceso al muro social',
-                        ),
-                        const SizedBox(height: 10),
-                        const HextechCheckRow(
-                          text: 'Publica, interactúa y comparte estrategias con toda la comunidad',
-                        ),
-
-                        const SizedBox(height: 14),
-                        const HextechSectionHeader(
-                          icon: Icons.emoji_events_rounded,
-                          iconColor: AppTheme.hextechGold,
-                          title: 'Entradas a todos los torneos organizados',
-                        ),
-                        const SizedBox(height: 10),
-                        const HextechCheckRow(
-                          text: 'Participa en todos los torneos oficiales que organicemos en Drafting',
+                          text: 'Aro azul brillante en tu perfil dentro de la app y acceso prioritario a eventos y novedades oficiales',
                         ),
 
                         const SizedBox(height: 14),
                         const HextechSectionHeader(
                           icon: Icons.construction_rounded,
-                          iconColor: AppTheme.accent,
-                          title: 'Acceso a todas nuestras futuras herramientas',
+                          iconColor: AppTheme.hextechGold,
+                          title: 'Todas las futuras herramientas incluidas',
                         ),
                         const SizedBox(height: 10),
                         const HextechCheckRow(
-                          text: 'Acceso automático a cada nueva herramienta que sigamos desarrollando para ti',
+                          text: 'Acceso automático a cada nueva mejora y actualización que sigamos lanzando en Drafting',
                         ),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 18),
-
-                  // Tarjeta de producto único: Pase 3 Días ($0.99 sin renovación automática)
-                  _buildThreeDayPassCard(threeDayPrice),
 
                   const SizedBox(height: 18),
                   Text(
@@ -842,21 +834,28 @@ class _StoreScreenState extends State<StoreScreen>
 
   Widget _buildThreeDayPassCard(String threeDayPrice) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppTheme.hextechGold.withValues(alpha: 0.14),
+            AppTheme.hextechGold.withValues(alpha: 0.18),
             AppTheme.surface,
           ],
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: AppTheme.hextechGold.withValues(alpha: 0.65),
-          width: 1.5,
+          color: AppTheme.hextechGold.withValues(alpha: 0.78),
+          width: 1.8,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.hextechGold.withValues(alpha: 0.14),
+            blurRadius: 24,
+            spreadRadius: 1,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -867,7 +866,7 @@ class _StoreScreenState extends State<StoreScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppTheme.hextechGold.withValues(alpha: 0.18),
+                  color: AppTheme.hextechGold.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -880,10 +879,20 @@ class _StoreScreenState extends State<StoreScreen>
                   ),
                 ),
               ),
-              const Icon(
-                Icons.flash_on_rounded,
-                color: AppTheme.hextechGold,
-                size: 20,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.hextechEmerald.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'IDEAL PARA PROBAR',
+                  style: AppTypography.display(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.hextechEmerald,
+                  ),
+                ),
               ),
             ],
           ),
@@ -891,7 +900,7 @@ class _StoreScreenState extends State<StoreScreen>
           Text(
             'Pase Express 3 Días',
             style: AppTypography.display(
-              fontSize: 19,
+              fontSize: 21,
               fontWeight: FontWeight.w800,
               color: Colors.white,
             ),
@@ -904,48 +913,56 @@ class _StoreScreenState extends State<StoreScreen>
               Text(
                 threeDayPrice,
                 style: AppTypography.display(
-                  fontSize: 30,
+                  fontSize: 34,
                   fontWeight: FontWeight.w900,
                   color: AppTheme.hextechGold,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Text(
-                'por 3 días (pago único)',
+                'por 3 días completos',
                 style: AppTypography.body(
                   fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
                   color: Colors.white70,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
-            'Prueba todo Drafting Pass PRO (incluyendo Chat Coach Aureon, Consultas, Laboratorio 5v5, Trivia ilimitada y Aro PRO) durante 3 días completos. Sin cobros automáticos.',
+            'Sin renovación ni cobros automáticos. Desbloquea todo PRO al instante:',
             style: AppTypography.body(
-              fontSize: 12.5,
-              color: Colors.white70,
-              height: 1.4,
+              fontSize: 12.2,
+              color: Colors.white60,
+              height: 1.35,
             ),
+          ),
+          const SizedBox(height: 14),
+          const HextechCheckRow(
+            text: 'Chat Coach Aureon (incluye chats dedicados desde el Libro de conocimientos e historial guardado)',
+          ),
+          const HextechCheckRow(
+            text: 'Asistente Flotante de Draft con IA Local V4 y recomendaciones por parche',
+          ),
+          const HextechCheckRow(
+            text: 'Laboratorio de Draft 5v5 con análisis completo y Build Adaptativa V4',
+          ),
+          const HextechCheckRow(
+            text: 'Trivia ilimitada sin espera de 24 horas + Insignia y Aro PRO',
           ),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            height: 46,
-            child: ElevatedButton(
+            height: 48,
+            child: ElevatedButton.icon(
               onPressed: (!AppConfig.enablePaymentPlans || _isPurchasing)
                   ? null
                   : _buyThreeDayPass,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.hextechGold,
-                foregroundColor: Colors.black,
-                disabledBackgroundColor: Colors.white12,
-                disabledForegroundColor: Colors.white38,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: _isPurchasing
+              icon: _isPurchasing
+                  ? const SizedBox.shrink()
+                  : const Icon(Icons.flash_on_rounded, size: 19),
+              label: _isPurchasing
                   ? const SizedBox(
                       width: 20,
                       height: 20,
@@ -960,9 +977,18 @@ class _StoreScreenState extends State<StoreScreen>
                           : 'Activar 3 días por $threeDayPrice',
                       style: AppTypography.display(
                         fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
+                        fontSize: 15,
                       ),
                     ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.hextechGold,
+                foregroundColor: Colors.black,
+                disabledBackgroundColor: Colors.white12,
+                disabledForegroundColor: Colors.white38,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
             ),
           ),
         ],

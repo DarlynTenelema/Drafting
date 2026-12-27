@@ -18,7 +18,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -49,8 +49,12 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
+        "duelist_1v1",
+        "frontline_disruptor",
         "hard_cc",
-        "heavy_heal"
+        "heavy_heal",
+        "lane_bully"
       ],
       "power_curve": [
         2,
@@ -64,8 +68,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
+          "duelist_1v1",
+          "frontline_disruptor",
+          "hard_cc",
           "heavy_heal",
-          "hard_cc"
+          "lane_bully"
         ],
         "combo_summary": ""
       },
@@ -164,7 +172,10 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "dash_mobility",
+        "pick_catch",
+        "roam_skirmisher",
+        "true_damage_shred"
       ],
       "power_curve": [
         2,
@@ -178,7 +189,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "dash_mobility",
+          "pick_catch",
+          "roam_skirmisher",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -239,9 +253,9 @@
         "Baron",
         "Mid"
       ],
-      "archetype": "burst_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "manaless",
       "scales_with": [
         "ap",
@@ -269,7 +283,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "duelist_1v1",
+        "roam_skirmisher",
+        "stealth_invis"
       ],
       "power_curve": [
         2,
@@ -283,7 +301,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
+          "roam_skirmisher",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -355,9 +377,9 @@
       "roles": [
         "Mid"
       ],
-      "archetype": "fighter",
+      "archetype": "marksman",
       "damage_profile": "ad",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ad",
@@ -386,7 +408,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "lane_bully",
+        "reset_teamfight",
+        "roam_skirmisher",
+        "stealth_invis"
+      ],
       "power_curve": [
         3,
         2,
@@ -398,7 +425,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "lane_bully",
+          "reset_teamfight",
+          "roam_skirmisher",
+          "stealth_invis"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -491,7 +523,10 @@
         0
       ],
       "tags": [
-        "knockup"
+        "frontline_disruptor",
+        "knockup",
+        "protect_enchanter",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -504,7 +539,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "frontline_disruptor",
+          "knockup",
+          "protect_enchanter",
+          "wombo_combo"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -556,7 +596,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -587,8 +627,11 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
-        "heavy_shield"
+        "duelist_1v1",
+        "heavy_shield",
+        "split_push_threat"
       ],
       "power_curve": [
         2,
@@ -602,8 +645,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
           "heavy_shield",
-          "dash_mobility"
+          "split_push_threat"
         ],
         "combo_summary": ""
       },
@@ -706,7 +752,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "hard_cc",
+        "objective_control",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -720,7 +770,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "hard_cc",
+          "objective_control",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -803,7 +857,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "anti_carry_dive",
+        "aoe_teamfight",
+        "hard_cc",
+        "pick_catch",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -817,7 +875,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "anti_carry_dive",
+          "aoe_teamfight",
+          "hard_cc",
+          "pick_catch",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -907,7 +969,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "artillery_poke",
+        "global_presence",
+        "pick_catch",
+        "zone_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -919,7 +986,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "artillery_poke",
+          "global_presence",
+          "pick_catch",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -1010,7 +1082,10 @@
         0
       ],
       "tags": [
-        "hypercarry"
+        "aoe_teamfight",
+        "global_presence",
+        "hypercarry",
+        "zone_control"
       ],
       "power_curve": [
         1,
@@ -1023,7 +1098,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "global_presence",
+          "hypercarry",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -1111,11 +1191,15 @@
         1,
         0,
         0,
-        2
+        0
       ],
       "tags": [
+        "aoe_teamfight",
         "dash_mobility",
-        "hard_cc"
+        "hard_cc",
+        "roam_skirmisher",
+        "stealth_invis",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -1129,8 +1213,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
+          "dash_mobility",
           "hard_cc",
-          "dash_mobility"
+          "roam_skirmisher",
+          "stealth_invis",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -1208,7 +1296,7 @@
       ],
       "archetype": "catcher",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -1238,7 +1326,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "pick_catch",
+        "protect_enchanter",
+        "roam_skirmisher",
+        "zone_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -1250,7 +1343,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "pick_catch",
+          "protect_enchanter",
+          "roam_skirmisher",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -1305,7 +1403,7 @@
       "roles": [
         "Support"
       ],
-      "archetype": "tank",
+      "archetype": "catcher",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "mana",
@@ -1336,11 +1434,14 @@
         1,
         0,
         0,
-        2
+        0
       ],
       "tags": [
         "hard_cc",
-        "knockup"
+        "knockup",
+        "pick_catch",
+        "roam_skirmisher",
+        "shield_breaker"
       ],
       "power_curve": [
         2,
@@ -1354,7 +1455,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "hard_cc",
+          "knockup",
+          "pick_catch",
+          "roam_skirmisher",
+          "shield_breaker"
         ],
         "combo_summary": ""
       },
@@ -1439,7 +1544,10 @@
         0
       ],
       "tags": [
-        "anti_tank"
+        "anti_tank",
+        "aoe_teamfight",
+        "lane_bully",
+        "zone_control"
       ],
       "power_curve": [
         3,
@@ -1452,7 +1560,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "lane_bully",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -1562,9 +1675,12 @@
       ],
       "tags": [
         "anti_ad",
+        "frontline_disruptor",
         "hard_cc",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "protect_enchanter",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -1578,8 +1694,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_ad",
+          "frontline_disruptor",
+          "hard_cc",
           "heavy_shield",
-          "hard_cc"
+          "knockup",
+          "protect_enchanter",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -1661,7 +1782,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "artillery_poke",
+        "lane_bully",
+        "turret_siege",
+        "zone_control"
+      ],
       "power_curve": [
         3,
         2,
@@ -1673,7 +1799,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "artillery_poke",
+          "lane_bully",
+          "turret_siege",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -1733,7 +1864,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -1764,9 +1895,14 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "anti_tank",
         "dash_mobility",
-        "heavy_shield"
+        "duelist_1v1",
+        "heavy_shield",
+        "pick_catch",
+        "split_push_threat",
+        "true_damage_shred"
       ],
       "power_curve": [
         1,
@@ -1780,8 +1916,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "anti_tank",
+          "dash_mobility",
+          "duelist_1v1",
           "heavy_shield",
-          "dash_mobility"
+          "pick_catch",
+          "split_push_threat",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -1883,11 +2025,15 @@
         1,
         0,
         0,
-        2
+        0
       ],
       "tags": [
+        "frontline_disruptor",
         "hard_cc",
-        "knockup"
+        "knockup",
+        "objective_control",
+        "true_damage_shred",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -1901,7 +2047,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "frontline_disruptor",
+          "hard_cc",
+          "knockup",
+          "objective_control",
+          "true_damage_shred",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -2004,7 +2155,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "artillery_poke",
+        "true_damage_shred",
+        "turret_siege"
+      ],
       "power_curve": [
         2,
         3,
@@ -2016,7 +2172,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "artillery_poke",
+          "true_damage_shred",
+          "turret_siege"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -2096,7 +2257,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -2129,7 +2290,11 @@
       ],
       "tags": [
         "anti_tank",
-        "heavy_heal"
+        "duelist_1v1",
+        "heavy_heal",
+        "lane_bully",
+        "reset_teamfight",
+        "true_damage_shred"
       ],
       "power_curve": [
         3,
@@ -2143,7 +2308,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "anti_tank",
+          "duelist_1v1",
+          "heavy_heal",
+          "lane_bully",
+          "reset_teamfight",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -2212,9 +2382,9 @@
         "Jungle",
         "Mid"
       ],
-      "archetype": "battle_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -2243,8 +2413,12 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
+        "aoe_teamfight",
         "dash_mobility",
-        "knockup"
+        "knockup",
+        "turret_siege",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -2258,7 +2432,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "aoe_teamfight",
+          "dash_mobility",
+          "knockup",
+          "turret_siege",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -2332,7 +2511,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "tank",
+      "archetype": "juggernaut",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "manaless",
@@ -2365,7 +2544,10 @@
       "tags": [
         "anti_ap",
         "anti_cc",
-        "heavy_heal"
+        "frontline_disruptor",
+        "heavy_heal",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -2379,7 +2561,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "anti_ap",
+          "anti_cc",
+          "frontline_disruptor",
+          "heavy_heal",
+          "split_push_threat",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -2477,7 +2664,11 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "duelist_1v1",
+        "global_presence",
+        "lane_bully"
+      ],
       "power_curve": [
         3,
         2,
@@ -2489,7 +2680,11 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "duelist_1v1",
+          "global_presence",
+          "lane_bully"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -2549,9 +2744,9 @@
         "Jungle",
         "Mid"
       ],
-      "archetype": "burst_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -2580,8 +2775,12 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
-        "hard_cc"
+        "hard_cc",
+        "roam_skirmisher",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -2595,8 +2794,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "dash_mobility",
           "hard_cc",
-          "dash_mobility"
+          "roam_skirmisher",
+          "split_push_threat",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -2664,9 +2867,9 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "burst_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -2694,7 +2897,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "anti_carry_dive",
+        "objective_control",
+        "pick_catch",
+        "stealth_invis"
+      ],
       "power_curve": [
         2,
         3,
@@ -2706,7 +2914,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_carry_dive",
+          "objective_control",
+          "pick_catch",
+          "stealth_invis"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -2792,7 +3005,9 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "artillery_poke",
+        "dash_mobility",
+        "global_presence"
       ],
       "power_curve": [
         2,
@@ -2806,7 +3021,9 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "artillery_poke",
+          "dash_mobility",
+          "global_presence"
         ],
         "combo_summary": ""
       },
@@ -2896,7 +3113,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "objective_control",
+        "wombo_combo",
+        "zone_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -2908,7 +3130,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "objective_control",
+          "wombo_combo",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -2959,7 +3186,7 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -2993,7 +3220,11 @@
         "anti_cc",
         "anti_tank",
         "dash_mobility",
-        "heavy_heal"
+        "duelist_1v1",
+        "heavy_heal",
+        "split_push_threat",
+        "true_damage_shred",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -3007,8 +3238,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_cc",
+          "anti_tank",
+          "dash_mobility",
+          "duelist_1v1",
           "heavy_heal",
-          "dash_mobility"
+          "split_push_threat",
+          "true_damage_shred",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -3065,9 +3302,9 @@
         "Jungle",
         "Mid"
       ],
-      "archetype": "burst_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -3096,7 +3333,10 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "pick_catch",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -3110,7 +3350,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "pick_catch",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -3209,14 +3452,18 @@
         2,
         0,
         0,
-        3
+        2
       ],
       "tags": [
         "anti_ap",
         "anti_dash",
         "anti_dash_zone",
+        "frontline_disruptor",
+        "global_presence",
         "hard_cc",
-        "knockup"
+        "knockup",
+        "roam_skirmisher",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -3230,8 +3477,15 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_ap",
+          "anti_dash",
+          "anti_dash_zone",
+          "frontline_disruptor",
+          "global_presence",
           "hard_cc",
-          "anti_dash_zone"
+          "knockup",
+          "roam_skirmisher",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -3303,7 +3557,7 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -3320,22 +3574,26 @@
         2,
         0,
         2,
+        1,
+        1,
+        1,
+        0,
+        3,
         3,
         1,
-        1,
-        0,
-        3,
-        3,
-        1,
         0,
         1,
         1,
         0,
         0,
-        2
+        0
       ],
       "tags": [
-        "hard_cc"
+        "frontline_disruptor",
+        "hard_cc",
+        "lane_bully",
+        "split_push_threat",
+        "true_damage_shred"
       ],
       "power_curve": [
         2,
@@ -3349,7 +3607,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "frontline_disruptor",
+          "hard_cc",
+          "lane_bully",
+          "split_push_threat",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -3436,7 +3698,11 @@
         0
       ],
       "tags": [
-        "knockup"
+        "frontline_disruptor",
+        "knockup",
+        "lane_bully",
+        "split_push_threat",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -3449,7 +3715,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "frontline_disruptor",
+          "knockup",
+          "lane_bully",
+          "split_push_threat",
+          "wombo_combo"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -3505,9 +3777,9 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "battle_mage",
+      "archetype": "vanguard",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -3536,7 +3808,11 @@
         0
       ],
       "tags": [
-        "knockup"
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "knockup",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -3549,7 +3825,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "knockup",
+          "pick_catch",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -3647,7 +3929,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "duelist_1v1",
+        "lane_bully",
+        "objective_control",
+        "roam_skirmisher"
+      ],
       "power_curve": [
         2,
         3,
@@ -3659,7 +3946,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "duelist_1v1",
+          "lane_bully",
+          "objective_control",
+          "roam_skirmisher"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -3711,9 +4003,9 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "battle_mage",
+      "archetype": "skirmisher",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -3744,8 +4036,12 @@
       "tags": [
         "anti_tank",
         "dash_mobility",
+        "duelist_1v1",
         "heavy_heal",
-        "hypercarry"
+        "hypercarry",
+        "split_push_threat",
+        "true_damage_shred",
+        "turret_siege"
       ],
       "power_curve": [
         1,
@@ -3759,7 +4055,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_tank",
+          "dash_mobility",
+          "duelist_1v1",
+          "heavy_heal",
+          "hypercarry",
+          "split_push_threat",
+          "true_damage_shred",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -3858,7 +4161,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "aoe_teamfight",
+        "dash_mobility",
+        "frontline_disruptor",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -3872,7 +4179,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "aoe_teamfight",
+          "dash_mobility",
+          "frontline_disruptor",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -3954,7 +4265,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "lane_bully",
+        "objective_control",
+        "turret_siege",
+        "zone_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -3966,7 +4282,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "lane_bully",
+          "objective_control",
+          "turret_siege",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -4057,7 +4378,11 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "artillery_poke",
+        "zone_control"
+      ],
       "power_curve": [
         1,
         2,
@@ -4069,7 +4394,11 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "artillery_poke",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -4145,7 +4474,7 @@
         "Baron",
         "Mid"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -4176,8 +4505,12 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
-        "heavy_heal"
+        "duelist_1v1",
+        "heavy_heal",
+        "reset_teamfight",
+        "split_push_threat"
       ],
       "power_curve": [
         2,
@@ -4191,8 +4524,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
           "heavy_heal",
-          "dash_mobility"
+          "reset_teamfight",
+          "split_push_threat"
         ],
         "combo_summary": ""
       },
@@ -4270,7 +4607,7 @@
       ],
       "archetype": "enchanter",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -4302,7 +4639,10 @@
       ],
       "tags": [
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "protect_enchanter",
+        "roam_skirmisher",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -4316,7 +4656,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "heavy_shield",
+          "knockup",
+          "protect_enchanter",
+          "roam_skirmisher",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -4401,9 +4745,13 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
+        "frontline_disruptor",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "roam_skirmisher",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -4417,8 +4765,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "dash_mobility",
+          "frontline_disruptor",
           "heavy_shield",
-          "dash_mobility"
+          "knockup",
+          "roam_skirmisher",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -4487,9 +4840,9 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "battle_mage",
+      "archetype": "skirmisher",
       "damage_profile": "hybrid",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ad",
@@ -4521,7 +4874,11 @@
         0
       ],
       "tags": [
-        "anti_ad"
+        "anti_ad",
+        "anti_carry_dive",
+        "duelist_1v1",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         1,
@@ -4534,7 +4891,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_ad",
+          "anti_carry_dive",
+          "duelist_1v1",
+          "split_push_threat",
+          "turret_siege"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -4633,7 +4996,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "artillery_poke",
+        "lane_bully",
+        "split_push_threat",
+        "turret_siege"
+      ],
       "power_curve": [
         3,
         3,
@@ -4645,7 +5013,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "artillery_poke",
+          "lane_bully",
+          "split_push_threat",
+          "turret_siege"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -4751,7 +5124,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "artillery_poke",
+        "hard_cc",
+        "objective_control",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -4765,7 +5142,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "artillery_poke",
+          "hard_cc",
+          "objective_control",
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -4856,7 +5237,11 @@
         0
       ],
       "tags": [
-        "hypercarry"
+        "aoe_teamfight",
+        "global_presence",
+        "hypercarry",
+        "reset_teamfight",
+        "turret_siege"
       ],
       "power_curve": [
         1,
@@ -4870,7 +5255,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hypercarry"
+          "aoe_teamfight",
+          "global_presence",
+          "hypercarry",
+          "reset_teamfight",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -4963,7 +5352,11 @@
         0
       ],
       "tags": [
-        "anti_cc"
+        "anti_cc",
+        "anti_tank",
+        "duelist_1v1",
+        "frontline_disruptor",
+        "protect_enchanter"
       ],
       "power_curve": [
         2,
@@ -4976,7 +5369,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_cc",
+          "anti_tank",
+          "duelist_1v1",
+          "frontline_disruptor",
+          "protect_enchanter"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -5067,8 +5466,12 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
+        "anti_tank",
         "dash_mobility",
-        "hypercarry"
+        "duelist_1v1",
+        "hypercarry",
+        "stealth_invis"
       ],
       "power_curve": [
         1,
@@ -5082,8 +5485,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "anti_tank",
           "dash_mobility",
-          "hypercarry"
+          "duelist_1v1",
+          "hypercarry",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -5174,7 +5581,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "dash_mobility",
+        "duelist_1v1",
+        "lane_bully",
+        "objective_control",
+        "wombo_combo"
       ],
       "power_curve": [
         3,
@@ -5188,7 +5599,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "dash_mobility",
+          "duelist_1v1",
+          "lane_bully",
+          "objective_control",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -5282,8 +5697,12 @@
         0
       ],
       "tags": [
+        "artillery_poke",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "lane_bully",
+        "protect_enchanter",
+        "roam_skirmisher"
       ],
       "power_curve": [
         3,
@@ -5297,8 +5716,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "artillery_poke",
+          "hard_cc",
           "heavy_shield",
-          "hard_cc"
+          "lane_bully",
+          "protect_enchanter",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -5374,9 +5797,9 @@
       "roles": [
         "Mid"
       ],
-      "archetype": "burst_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -5402,13 +5825,15 @@
         3,
         0,
         0,
-        2
+        0
       ],
       "tags": [
         "anti_ap",
+        "anti_carry_dive",
         "dash_mobility",
         "hard_cc",
-        "hypercarry"
+        "hypercarry",
+        "roam_skirmisher"
       ],
       "power_curve": [
         1,
@@ -5422,8 +5847,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_ap",
+          "anti_carry_dive",
+          "dash_mobility",
           "hard_cc",
-          "dash_mobility"
+          "hypercarry",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -5479,9 +5908,9 @@
       "roles": [
         "Mid"
       ],
-      "archetype": "battle_mage",
+      "archetype": "assassin",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "manaless",
       "scales_with": [
         "ap",
@@ -5509,7 +5938,12 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "anti_heal_built_in",
+        "aoe_teamfight",
+        "dash_mobility",
+        "reset_teamfight",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -5523,7 +5957,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "anti_heal_built_in",
+          "aoe_teamfight",
+          "dash_mobility",
+          "reset_teamfight",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -5584,7 +6023,7 @@
         "Baron",
         "Mid"
       ],
-      "archetype": "battle_mage",
+      "archetype": "skirmisher",
       "damage_profile": "hybrid",
       "range_type": "ranged",
       "resource": "mana",
@@ -5618,7 +6057,10 @@
         0
       ],
       "tags": [
-        "hypercarry"
+        "aoe_teamfight",
+        "hypercarry",
+        "protect_enchanter",
+        "split_push_threat"
       ],
       "power_curve": [
         1,
@@ -5631,7 +6073,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "hypercarry",
+          "protect_enchanter",
+          "split_push_threat"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -5738,9 +6185,12 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "anti_tank",
         "dash_mobility",
-        "heavy_heal"
+        "frontline_disruptor",
+        "heavy_heal",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -5754,8 +6204,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "anti_tank",
+          "dash_mobility",
+          "frontline_disruptor",
           "heavy_heal",
-          "dash_mobility"
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -5838,7 +6292,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "aoe_teamfight",
+        "hard_cc",
+        "lane_bully",
+        "wombo_combo",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -5852,7 +6310,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "aoe_teamfight",
+          "hard_cc",
+          "lane_bully",
+          "wombo_combo",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -5961,7 +6423,12 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "duelist_1v1",
+        "objective_control",
+        "reset_teamfight",
+        "stealth_invis"
       ],
       "power_curve": [
         2,
@@ -5975,7 +6442,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
+          "objective_control",
+          "reset_teamfight",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -6027,9 +6499,9 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "marksman",
       "damage_profile": "ad",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ad",
@@ -6059,7 +6531,12 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_tank",
+        "dash_mobility",
+        "duelist_1v1",
+        "hypercarry",
+        "objective_control",
+        "protect_enchanter"
       ],
       "power_curve": [
         1,
@@ -6073,7 +6550,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_tank",
+          "dash_mobility",
+          "duelist_1v1",
+          "hypercarry",
+          "objective_control",
+          "protect_enchanter"
         ],
         "combo_summary": ""
       },
@@ -6162,6 +6644,8 @@
       ],
       "tags": [
         "anti_tank",
+        "aoe_teamfight",
+        "artillery_poke",
         "hypercarry"
       ],
       "power_curve": [
@@ -6176,6 +6660,9 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "artillery_poke",
           "hypercarry"
         ],
         "combo_summary": ""
@@ -6269,8 +6756,13 @@
       ],
       "tags": [
         "dash_mobility",
+        "duelist_1v1",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "lane_bully",
+        "objective_control",
+        "pick_catch",
+        "roam_skirmisher"
       ],
       "power_curve": [
         3,
@@ -6284,8 +6776,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "dash_mobility",
+          "duelist_1v1",
           "heavy_shield",
-          "dash_mobility"
+          "knockup",
+          "lane_bully",
+          "objective_control",
+          "pick_catch",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -6371,7 +6869,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "frontline_disruptor",
+        "hard_cc",
+        "pick_catch",
+        "roam_skirmisher",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -6385,7 +6887,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "frontline_disruptor",
+          "hard_cc",
+          "pick_catch",
+          "roam_skirmisher",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -6437,9 +6943,9 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "battle_mage",
+      "archetype": "skirmisher",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -6469,7 +6975,10 @@
       ],
       "tags": [
         "anti_tank",
-        "dash_mobility"
+        "aoe_teamfight",
+        "dash_mobility",
+        "roam_skirmisher",
+        "true_damage_shred"
       ],
       "power_curve": [
         2,
@@ -6483,7 +6992,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_tank",
+          "aoe_teamfight",
+          "dash_mobility",
+          "roam_skirmisher",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -6563,12 +7076,15 @@
         1,
         0,
         0,
-        3
+        2
       ],
       "tags": [
         "anti_dash",
         "anti_dash_zone",
-        "hard_cc"
+        "aoe_teamfight",
+        "hard_cc",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -6582,8 +7098,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_dash",
+          "anti_dash_zone",
+          "aoe_teamfight",
           "hard_cc",
-          "anti_dash_zone"
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -6674,7 +7194,10 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "duelist_1v1",
+        "lane_bully"
       ],
       "power_curve": [
         3,
@@ -6688,7 +7211,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
+          "lane_bully"
         ],
         "combo_summary": ""
       },
@@ -6750,7 +7276,7 @@
       ],
       "archetype": "enchanter",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -6781,7 +7307,9 @@
         0
       ],
       "tags": [
-        "heavy_shield"
+        "anti_carry_dive",
+        "heavy_shield",
+        "protect_enchanter"
       ],
       "power_curve": [
         3,
@@ -6795,7 +7323,9 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "anti_carry_dive",
+          "heavy_shield",
+          "protect_enchanter"
         ],
         "combo_summary": ""
       },
@@ -6852,7 +7382,7 @@
         "Mid",
         "Support"
       ],
-      "archetype": "enchanter",
+      "archetype": "artillery_mage",
       "damage_profile": "ap",
       "range_type": "ranged",
       "resource": "mana",
@@ -6885,8 +7415,12 @@
         0
       ],
       "tags": [
+        "artillery_poke",
+        "global_presence",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         3,
@@ -6900,8 +7434,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "artillery_poke",
+          "global_presence",
+          "hard_cc",
           "heavy_shield",
-          "hard_cc"
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -6978,7 +7516,7 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -7009,7 +7547,11 @@
         0
       ],
       "tags": [
-        "hypercarry"
+        "duelist_1v1",
+        "hypercarry",
+        "objective_control",
+        "reset_teamfight",
+        "true_damage_shred"
       ],
       "power_curve": [
         1,
@@ -7022,7 +7564,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "duelist_1v1",
+          "hypercarry",
+          "objective_control",
+          "reset_teamfight",
+          "true_damage_shred"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -7107,7 +7655,10 @@
       ],
       "tags": [
         "anti_ad",
-        "knockup"
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "knockup",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -7120,7 +7671,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_ad",
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "knockup",
+          "wombo_combo"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -7189,7 +7746,7 @@
         "Jungle",
         "Support"
       ],
-      "archetype": "tank",
+      "archetype": "vanguard",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "mana",
@@ -7220,13 +7777,17 @@
         1,
         3,
         0,
-        3
+        2
       ],
       "tags": [
         "anti_dash",
         "anti_dash_zone",
+        "aoe_teamfight",
+        "frontline_disruptor",
         "hard_cc",
-        "heavy_heal"
+        "heavy_heal",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -7240,9 +7801,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal",
+          "anti_dash",
+          "anti_dash_zone",
+          "aoe_teamfight",
+          "frontline_disruptor",
           "hard_cc",
-          "anti_dash_zone"
+          "heavy_heal",
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -7353,7 +7919,11 @@
         0
       ],
       "tags": [
-        "heavy_shield"
+        "artillery_poke",
+        "heavy_shield",
+        "pick_catch",
+        "protect_enchanter",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -7366,7 +7936,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "artillery_poke",
+          "heavy_shield",
+          "pick_catch",
+          "protect_enchanter",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -7460,7 +8036,8 @@
       "tags": [
         "anti_cc",
         "heavy_heal",
-        "heavy_shield"
+        "heavy_shield",
+        "protect_enchanter"
       ],
       "power_curve": [
         2,
@@ -7474,8 +8051,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_cc",
           "heavy_heal",
-          "heavy_shield"
+          "heavy_shield",
+          "protect_enchanter"
         ],
         "combo_summary": ""
       },
@@ -7562,7 +8141,11 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "lane_bully",
+        "wombo_combo"
+      ],
       "power_curve": [
         2,
         3,
@@ -7574,7 +8157,11 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "lane_bully",
+          "wombo_combo"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -7633,9 +8220,9 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "battle_mage",
+      "archetype": "juggernaut",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "manaless",
       "scales_with": [
         "ap",
@@ -7664,7 +8251,10 @@
       ],
       "tags": [
         "anti_tank",
-        "heavy_shield"
+        "duelist_1v1",
+        "frontline_disruptor",
+        "heavy_shield",
+        "lane_bully"
       ],
       "power_curve": [
         2,
@@ -7678,7 +8268,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "anti_tank",
+          "duelist_1v1",
+          "frontline_disruptor",
+          "heavy_shield",
+          "lane_bully"
         ],
         "combo_summary": ""
       },
@@ -7736,7 +8330,7 @@
         "Mid",
         "Support"
       ],
-      "archetype": "enchanter",
+      "archetype": "catcher",
       "damage_profile": "ap",
       "range_type": "ranged",
       "resource": "mana",
@@ -7771,7 +8365,11 @@
       "tags": [
         "anti_cc",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "objective_control",
+        "pick_catch",
+        "protect_enchanter",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -7785,8 +8383,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_cc",
+          "hard_cc",
           "heavy_shield",
-          "hard_cc"
+          "objective_control",
+          "pick_catch",
+          "protect_enchanter",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -7876,7 +8479,7 @@
       ],
       "archetype": "enchanter",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -7908,7 +8511,10 @@
       ],
       "tags": [
         "heavy_heal",
-        "knockup"
+        "knockup",
+        "lane_bully",
+        "protect_enchanter",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -7922,7 +8528,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "heavy_heal",
+          "knockup",
+          "lane_bully",
+          "protect_enchanter",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -7974,7 +8584,7 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -8005,7 +8615,11 @@
         0
       ],
       "tags": [
-        "heavy_heal"
+        "duelist_1v1",
+        "heavy_heal",
+        "hypercarry",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         1,
@@ -8019,7 +8633,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "duelist_1v1",
+          "heavy_heal",
+          "hypercarry",
+          "split_push_threat",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -8077,7 +8695,7 @@
         "Jungle",
         "Support"
       ],
-      "archetype": "tank",
+      "archetype": "vanguard",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "mana",
@@ -8108,12 +8726,16 @@
         1,
         0,
         3,
-        2
+        0
       ],
       "tags": [
+        "frontline_disruptor",
         "hard_cc",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "pick_catch",
+        "roam_skirmisher",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -8127,8 +8749,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "frontline_disruptor",
+          "hard_cc",
           "heavy_shield",
-          "hard_cc"
+          "knockup",
+          "pick_catch",
+          "roam_skirmisher",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -8240,7 +8867,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "artillery_poke",
+        "dash_mobility",
+        "lane_bully",
+        "objective_control",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -8254,7 +8885,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "artillery_poke",
+          "dash_mobility",
+          "lane_bully",
+          "objective_control",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -8322,7 +8957,7 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -8353,8 +8988,11 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
+        "duelist_1v1",
         "heavy_heal",
-        "hypercarry"
+        "hypercarry",
+        "wombo_combo"
       ],
       "power_curve": [
         1,
@@ -8368,7 +9006,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "aoe_teamfight",
+          "duelist_1v1",
+          "heavy_heal",
+          "hypercarry",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -8420,7 +9062,7 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "assassin",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -8452,8 +9094,12 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
+        "duelist_1v1",
+        "global_presence",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "pick_catch"
       ],
       "power_curve": [
         2,
@@ -8467,7 +9113,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "anti_carry_dive",
+          "duelist_1v1",
+          "global_presence",
+          "hard_cc",
+          "heavy_shield",
+          "pick_catch"
         ],
         "combo_summary": ""
       },
@@ -8550,7 +9201,10 @@
         0
       ],
       "tags": [
-        "anti_tank"
+        "anti_tank",
+        "aoe_teamfight",
+        "artillery_poke",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -8563,7 +9217,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "artillery_poke",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -8657,7 +9316,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "objective_control",
+        "roam_skirmisher"
+      ],
       "power_curve": [
         2,
         3,
@@ -8669,7 +9333,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "objective_control",
+          "roam_skirmisher"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -8721,7 +9390,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -8753,7 +9422,11 @@
       ],
       "tags": [
         "anti_cc",
-        "heavy_heal"
+        "duelist_1v1",
+        "frontline_disruptor",
+        "heavy_heal",
+        "lane_bully",
+        "true_damage_shred"
       ],
       "power_curve": [
         3,
@@ -8767,7 +9440,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "anti_cc",
+          "duelist_1v1",
+          "frontline_disruptor",
+          "heavy_heal",
+          "lane_bully",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -8866,8 +9544,12 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "protect_enchanter",
+        "wombo_combo",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -8881,7 +9563,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "aoe_teamfight",
+          "heavy_shield",
+          "knockup",
+          "protect_enchanter",
+          "wombo_combo",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -8944,7 +9631,7 @@
       ],
       "archetype": "vanguard",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "armor",
@@ -8973,7 +9660,11 @@
         0
       ],
       "tags": [
-        "knockup"
+        "anti_tank",
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "knockup",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -8986,7 +9677,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "knockup",
+          "wombo_combo"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -9086,8 +9783,12 @@
         0
       ],
       "tags": [
+        "global_presence",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "lane_bully",
+        "pick_catch",
+        "roam_skirmisher"
       ],
       "power_curve": [
         3,
@@ -9101,7 +9802,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "global_presence",
+          "hard_cc",
+          "heavy_shield",
+          "lane_bully",
+          "pick_catch",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -9208,8 +9914,10 @@
         "anti_dash",
         "anti_dash_zone",
         "dash_mobility",
+        "frontline_disruptor",
         "hard_cc",
-        "knockup"
+        "knockup",
+        "protect_enchanter"
       ],
       "power_curve": [
         2,
@@ -9223,9 +9931,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc",
+          "anti_ad",
+          "anti_dash",
+          "anti_dash_zone",
           "dash_mobility",
-          "anti_dash_zone"
+          "frontline_disruptor",
+          "hard_cc",
+          "knockup",
+          "protect_enchanter"
         ],
         "combo_summary": ""
       },
@@ -9327,7 +10040,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "dash_mobility",
+        "pick_catch",
+        "reset_teamfight",
+        "roam_skirmisher",
+        "stealth_invis"
       ],
       "power_curve": [
         3,
@@ -9341,7 +10058,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "dash_mobility",
+          "pick_catch",
+          "reset_teamfight",
+          "roam_skirmisher",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -9397,7 +10118,7 @@
       "roles": [
         "Support"
       ],
-      "archetype": "enchanter",
+      "archetype": "vanguard",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "mana",
@@ -9430,10 +10151,14 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "dash_mobility",
         "hard_cc",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "protect_enchanter",
+        "roam_skirmisher",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -9447,9 +10172,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield",
+          "aoe_teamfight",
+          "dash_mobility",
           "hard_cc",
-          "dash_mobility"
+          "heavy_shield",
+          "knockup",
+          "protect_enchanter",
+          "roam_skirmisher",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -9532,7 +10262,10 @@
       ],
       "tags": [
         "anti_ad",
-        "hard_cc"
+        "frontline_disruptor",
+        "hard_cc",
+        "pick_catch",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -9546,7 +10279,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "anti_ad",
+          "frontline_disruptor",
+          "hard_cc",
+          "pick_catch",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -9632,9 +10369,13 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
         "early_gank",
-        "knockup"
+        "knockup",
+        "lane_bully",
+        "pick_catch",
+        "roam_skirmisher"
       ],
       "power_curve": [
         3,
@@ -9648,7 +10389,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "early_gank",
+          "knockup",
+          "lane_bully",
+          "pick_catch",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -9750,8 +10497,12 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
+        "frontline_disruptor",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "shield_breaker",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -9765,7 +10516,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "heavy_shield",
+          "knockup",
+          "shield_breaker",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -9849,9 +10605,13 @@
       ],
       "tags": [
         "dash_mobility",
+        "duelist_1v1",
+        "frontline_disruptor",
         "hard_cc",
         "heavy_heal",
-        "heavy_shield"
+        "heavy_shield",
+        "lane_bully",
+        "shield_breaker"
       ],
       "power_curve": [
         3,
@@ -9865,8 +10625,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "dash_mobility",
+          "duelist_1v1",
+          "frontline_disruptor",
           "hard_cc",
-          "dash_mobility"
+          "heavy_heal",
+          "heavy_shield",
+          "lane_bully",
+          "shield_breaker"
         ],
         "combo_summary": ""
       },
@@ -9954,7 +10720,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "duelist_1v1",
+        "roam_skirmisher",
+        "stealth_invis"
       ],
       "power_curve": [
         2,
@@ -9968,7 +10738,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
+          "roam_skirmisher",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -10021,7 +10795,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "assassin",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -10053,9 +10827,13 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "dash_mobility",
+        "duelist_1v1",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "roam_skirmisher",
+        "split_push_threat"
       ],
       "power_curve": [
         2,
@@ -10069,9 +10847,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield",
+          "aoe_teamfight",
+          "dash_mobility",
+          "duelist_1v1",
           "hard_cc",
-          "dash_mobility"
+          "heavy_shield",
+          "roam_skirmisher",
+          "split_push_threat"
         ],
         "combo_summary": ""
       },
@@ -10142,7 +10924,7 @@
       ],
       "archetype": "battle_mage",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "manaless",
       "scales_with": [
         "ap",
@@ -10169,7 +10951,13 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "anti_tank",
+        "aoe_teamfight",
+        "lane_bully",
+        "wombo_combo",
+        "zone_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -10181,7 +10969,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "lane_bully",
+          "wombo_combo",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -10287,7 +11081,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "global_presence",
+        "hypercarry",
+        "split_push_threat"
+      ],
       "power_curve": [
         1,
         2,
@@ -10299,7 +11098,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "global_presence",
+          "hypercarry",
+          "split_push_threat"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -10405,8 +11209,11 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "dash_mobility",
-        "heavy_heal"
+        "heavy_heal",
+        "reset_teamfight",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -10420,8 +11227,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
+          "dash_mobility",
           "heavy_heal",
-          "dash_mobility"
+          "reset_teamfight",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -10516,9 +11326,12 @@
         0
       ],
       "tags": [
+        "artillery_poke",
+        "global_presence",
         "heavy_heal",
         "heavy_shield",
-        "hypercarry"
+        "hypercarry",
+        "protect_enchanter"
       ],
       "power_curve": [
         1,
@@ -10532,8 +11345,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "artillery_poke",
+          "global_presence",
           "heavy_heal",
-          "hypercarry"
+          "heavy_shield",
+          "hypercarry",
+          "protect_enchanter"
         ],
         "combo_summary": ""
       },
@@ -10643,9 +11460,13 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
+        "artillery_poke",
         "hard_cc",
         "heavy_heal",
-        "heavy_shield"
+        "heavy_shield",
+        "protect_enchanter",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -10659,9 +11480,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
+          "artillery_poke",
+          "hard_cc",
           "heavy_heal",
           "heavy_shield",
-          "hard_cc"
+          "protect_enchanter",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -10737,7 +11562,7 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -10769,8 +11594,12 @@
       ],
       "tags": [
         "anti_tank",
+        "frontline_disruptor",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "lane_bully",
+        "true_damage_shred",
+        "wombo_combo"
       ],
       "power_curve": [
         3,
@@ -10784,7 +11613,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "anti_tank",
+          "frontline_disruptor",
+          "heavy_shield",
+          "knockup",
+          "lane_bully",
+          "true_damage_shred",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -10869,12 +11704,16 @@
         1,
         0,
         3,
-        2
+        0
       ],
       "tags": [
         "anti_ad",
+        "frontline_disruptor",
+        "global_presence",
         "hard_cc",
-        "heavy_shield"
+        "heavy_shield",
+        "protect_enchanter",
+        "split_push_threat"
       ],
       "power_curve": [
         2,
@@ -10888,8 +11727,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_ad",
+          "frontline_disruptor",
+          "global_presence",
+          "hard_cc",
           "heavy_shield",
-          "hard_cc"
+          "protect_enchanter",
+          "split_push_threat"
         ],
         "combo_summary": ""
       },
@@ -10957,9 +11801,9 @@
       "roles": [
         "Jungle"
       ],
-      "archetype": "battle_mage",
+      "archetype": "juggernaut",
       "damage_profile": "hybrid",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "manaless",
       "scales_with": [
         "ad",
@@ -10989,7 +11833,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "anti_tank",
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "objective_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -11001,7 +11850,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "objective_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -11052,9 +11906,9 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "battle_mage",
+      "archetype": "tank",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -11080,12 +11934,16 @@
         1,
         0,
         0,
-        3
+        2
       ],
       "tags": [
         "anti_dash",
         "anti_dash_zone",
-        "hard_cc"
+        "anti_heal_built_in",
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "hard_cc",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -11099,8 +11957,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_dash",
+          "anti_dash_zone",
+          "anti_heal_built_in",
+          "aoe_teamfight",
+          "frontline_disruptor",
           "hard_cc",
-          "anti_dash_zone"
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -11158,7 +12021,7 @@
       ],
       "archetype": "vanguard",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "armor",
@@ -11187,8 +12050,12 @@
         0
       ],
       "tags": [
+        "frontline_disruptor",
+        "global_presence",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -11202,7 +12069,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "frontline_disruptor",
+          "global_presence",
+          "heavy_shield",
+          "knockup",
+          "split_push_threat",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -11290,7 +12162,11 @@
       ],
       "tags": [
         "anti_cc",
-        "heavy_shield"
+        "aoe_teamfight",
+        "heavy_shield",
+        "hypercarry",
+        "turret_siege",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -11303,7 +12179,14 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_cc",
+          "aoe_teamfight",
+          "heavy_shield",
+          "hypercarry",
+          "turret_siege",
+          "wombo_combo"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -11363,7 +12246,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "tank",
+      "archetype": "vanguard",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "mana",
@@ -11393,7 +12276,12 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "objective_control",
+        "pick_catch"
+      ],
       "power_curve": [
         2,
         2,
@@ -11405,7 +12293,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "objective_control",
+          "pick_catch"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -11507,7 +12400,10 @@
         0
       ],
       "tags": [
-        "hypercarry"
+        "aoe_teamfight",
+        "artillery_poke",
+        "hypercarry",
+        "true_damage_shred"
       ],
       "power_curve": [
         1,
@@ -11521,7 +12417,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hypercarry"
+          "aoe_teamfight",
+          "artillery_poke",
+          "hypercarry",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -11583,7 +12482,7 @@
       ],
       "archetype": "enchanter",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -11614,9 +12513,12 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "hard_cc",
         "heavy_heal",
-        "heavy_shield"
+        "heavy_shield",
+        "protect_enchanter",
+        "wombo_combo"
       ],
       "power_curve": [
         1,
@@ -11630,9 +12532,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
+          "hard_cc",
           "heavy_heal",
           "heavy_shield",
-          "hard_cc"
+          "protect_enchanter",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -11690,7 +12595,7 @@
       ],
       "archetype": "enchanter",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -11721,8 +12626,11 @@
         2
       ],
       "tags": [
+        "global_presence",
         "hard_cc",
-        "heavy_heal"
+        "heavy_heal",
+        "protect_enchanter",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -11736,8 +12644,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "global_presence",
+          "hard_cc",
           "heavy_heal",
-          "hard_cc"
+          "protect_enchanter",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -11795,9 +12706,9 @@
         "Mid",
         "Support"
       ],
-      "archetype": "enchanter",
+      "archetype": "battle_mage",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -11828,7 +12739,11 @@
         0
       ],
       "tags": [
-        "heavy_heal"
+        "aoe_teamfight",
+        "frontline_disruptor",
+        "heavy_heal",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -11842,7 +12757,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "aoe_teamfight",
+          "frontline_disruptor",
+          "heavy_heal",
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -11932,9 +12851,9 @@
         "Jungle",
         "Mid"
       ],
-      "archetype": "battle_mage",
+      "archetype": "skirmisher",
       "damage_profile": "ap",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -11963,7 +12882,10 @@
         0
       ],
       "tags": [
-        "heavy_heal"
+        "anti_carry_dive",
+        "duelist_1v1",
+        "heavy_heal",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -11977,7 +12899,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "anti_carry_dive",
+          "duelist_1v1",
+          "heavy_heal",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -12096,7 +13021,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "artillery_poke",
+        "hard_cc",
+        "lane_bully",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         3,
@@ -12110,7 +13039,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "artillery_poke",
+          "hard_cc",
+          "lane_bully",
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -12205,7 +13138,10 @@
         "anti_dash",
         "anti_dash_zone",
         "dash_mobility",
-        "hard_cc"
+        "global_presence",
+        "hard_cc",
+        "roam_skirmisher",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -12219,9 +13155,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc",
+          "anti_dash",
+          "anti_dash_zone",
           "dash_mobility",
-          "anti_dash_zone"
+          "global_presence",
+          "hard_cc",
+          "roam_skirmisher",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -12326,7 +13266,10 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "roam_skirmisher",
+        "stealth_invis"
       ],
       "power_curve": [
         3,
@@ -12340,7 +13283,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "roam_skirmisher",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -12440,7 +13386,11 @@
         0
       ],
       "tags": [
-        "anti_ad"
+        "anti_ad",
+        "artillery_poke",
+        "lane_bully",
+        "stealth_invis",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -12453,7 +13403,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_ad",
+          "artillery_poke",
+          "lane_bully",
+          "stealth_invis",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -12528,7 +13484,7 @@
       "roles": [
         "Support"
       ],
-      "archetype": "warden",
+      "archetype": "catcher",
       "damage_profile": "ap",
       "range_type": "melee",
       "resource": "mana",
@@ -12563,7 +13519,11 @@
       ],
       "tags": [
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "pick_catch",
+        "protect_enchanter",
+        "roam_skirmisher",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -12577,7 +13537,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "heavy_shield",
+          "knockup",
+          "pick_catch",
+          "protect_enchanter",
+          "roam_skirmisher",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -12660,8 +13625,11 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
-        "hypercarry"
+        "hypercarry",
+        "reset_teamfight",
+        "turret_siege"
       ],
       "power_curve": [
         3,
@@ -12675,8 +13643,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
           "dash_mobility",
-          "hypercarry"
+          "hypercarry",
+          "reset_teamfight",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -12737,7 +13708,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -12768,7 +13739,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "duelist_1v1",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -12782,7 +13757,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
+          "split_push_threat",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -12882,7 +13861,12 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "global_presence",
+        "hard_cc",
+        "pick_catch",
+        "roam_skirmisher",
+        "split_push_threat",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -12896,7 +13880,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "global_presence",
+          "hard_cc",
+          "pick_catch",
+          "roam_skirmisher",
+          "split_push_threat",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -12991,7 +13980,10 @@
         0
       ],
       "tags": [
-        "hypercarry"
+        "aoe_teamfight",
+        "hypercarry",
+        "stealth_invis",
+        "true_damage_shred"
       ],
       "power_curve": [
         1,
@@ -13005,7 +13997,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hypercarry"
+          "aoe_teamfight",
+          "hypercarry",
+          "stealth_invis",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -13065,7 +14060,7 @@
       "roles": [
         "Baron"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "ranged",
       "resource": "mana",
@@ -13097,7 +14092,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "anti_tank",
+        "duelist_1v1",
+        "frontline_disruptor",
+        "hard_cc",
+        "lane_bully"
       ],
       "power_curve": [
         2,
@@ -13111,7 +14110,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "anti_tank",
+          "duelist_1v1",
+          "frontline_disruptor",
+          "hard_cc",
+          "lane_bully"
         ],
         "combo_summary": ""
       },
@@ -13202,8 +14205,12 @@
         0
       ],
       "tags": [
+        "anti_heal_built_in",
         "anti_tank",
-        "hard_cc"
+        "artillery_poke",
+        "hard_cc",
+        "objective_control",
+        "pick_catch"
       ],
       "power_curve": [
         2,
@@ -13217,7 +14224,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "anti_heal_built_in",
+          "anti_tank",
+          "artillery_poke",
+          "hard_cc",
+          "objective_control",
+          "pick_catch"
         ],
         "combo_summary": ""
       },
@@ -13310,7 +14322,10 @@
       "tags": [
         "anti_tank",
         "dash_mobility",
-        "hypercarry"
+        "duelist_1v1",
+        "hypercarry",
+        "stealth_invis",
+        "true_damage_shred"
       ],
       "power_curve": [
         1,
@@ -13324,8 +14339,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_tank",
           "dash_mobility",
-          "hypercarry"
+          "duelist_1v1",
+          "hypercarry",
+          "stealth_invis",
+          "true_damage_shred"
         ],
         "combo_summary": ""
       },
@@ -13418,8 +14437,11 @@
         2
       ],
       "tags": [
+        "aoe_teamfight",
         "hard_cc",
-        "hypercarry"
+        "hypercarry",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         1,
@@ -13433,7 +14455,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "aoe_teamfight",
+          "hard_cc",
+          "hypercarry",
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -13543,7 +14569,10 @@
         0
       ],
       "tags": [
-        "anti_tank"
+        "anti_tank",
+        "aoe_teamfight",
+        "artillery_poke",
+        "true_damage_shred"
       ],
       "power_curve": [
         2,
@@ -13556,7 +14585,12 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "anti_tank",
+          "aoe_teamfight",
+          "artillery_poke",
+          "true_damage_shred"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -13664,7 +14698,10 @@
       "tags": [
         "anti_dash",
         "anti_dash_zone",
-        "hard_cc"
+        "aoe_teamfight",
+        "hard_cc",
+        "reset_teamfight",
+        "roam_skirmisher"
       ],
       "power_curve": [
         2,
@@ -13678,8 +14715,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_dash",
+          "anti_dash_zone",
+          "aoe_teamfight",
           "hard_cc",
-          "anti_dash_zone"
+          "reset_teamfight",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -13770,9 +14811,13 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
         "dash_mobility",
+        "frontline_disruptor",
         "heavy_shield",
-        "knockup"
+        "knockup",
+        "objective_control",
+        "pick_catch"
       ],
       "power_curve": [
         2,
@@ -13786,8 +14831,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "dash_mobility",
+          "frontline_disruptor",
           "heavy_shield",
-          "dash_mobility"
+          "knockup",
+          "objective_control",
+          "pick_catch"
         ],
         "combo_summary": ""
       },
@@ -13840,7 +14890,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -13871,7 +14921,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "dash_mobility",
+        "duelist_1v1",
+        "objective_control",
+        "reset_teamfight",
+        "stealth_invis"
       ],
       "power_curve": [
         2,
@@ -13885,7 +14939,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "dash_mobility",
+          "duelist_1v1",
+          "objective_control",
+          "reset_teamfight",
+          "stealth_invis"
         ],
         "combo_summary": ""
       },
@@ -13984,8 +15042,11 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
+        "artillery_poke",
         "heavy_shield",
-        "hypercarry"
+        "hypercarry",
+        "zone_control"
       ],
       "power_curve": [
         1,
@@ -13999,7 +15060,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield"
+          "aoe_teamfight",
+          "artillery_poke",
+          "heavy_shield",
+          "hypercarry",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -14090,6 +15155,8 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
+        "aoe_teamfight",
         "heavy_heal",
         "hypercarry"
       ],
@@ -14105,7 +15172,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_heal"
+          "anti_carry_dive",
+          "aoe_teamfight",
+          "heavy_heal",
+          "hypercarry"
         ],
         "combo_summary": ""
       },
@@ -14182,7 +15252,7 @@
         "Baron",
         "Jungle"
       ],
-      "archetype": "fighter",
+      "archetype": "juggernaut",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "mana",
@@ -14213,8 +15283,12 @@
         0
       ],
       "tags": [
+        "duelist_1v1",
+        "frontline_disruptor",
         "hard_cc",
-        "heavy_heal"
+        "heavy_heal",
+        "lane_bully",
+        "turret_siege"
       ],
       "power_curve": [
         2,
@@ -14228,8 +15302,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "duelist_1v1",
+          "frontline_disruptor",
+          "hard_cc",
           "heavy_heal",
-          "hard_cc"
+          "lane_bully",
+          "turret_siege"
         ],
         "combo_summary": ""
       },
@@ -14329,8 +15407,12 @@
         0
       ],
       "tags": [
+        "duelist_1v1",
         "hard_cc",
-        "heavy_heal"
+        "heavy_heal",
+        "objective_control",
+        "pick_catch",
+        "roam_skirmisher"
       ],
       "power_curve": [
         3,
@@ -14344,8 +15426,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "duelist_1v1",
+          "hard_cc",
           "heavy_heal",
-          "hard_cc"
+          "objective_control",
+          "pick_catch",
+          "roam_skirmisher"
         ],
         "combo_summary": ""
       },
@@ -14445,9 +15531,13 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "dash_mobility",
+        "frontline_disruptor",
         "hard_cc",
-        "knockup"
+        "knockup",
+        "stealth_invis",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -14461,8 +15551,13 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
+          "dash_mobility",
+          "frontline_disruptor",
           "hard_cc",
-          "dash_mobility"
+          "knockup",
+          "stealth_invis",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -14561,7 +15656,11 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "aoe_teamfight",
+        "hard_cc",
+        "hypercarry",
+        "objective_control",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -14575,7 +15674,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "aoe_teamfight",
+          "hard_cc",
+          "hypercarry",
+          "objective_control",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -14667,7 +15770,11 @@
         0
       ],
       "tags": [
-        "knockup"
+        "duelist_1v1",
+        "frontline_disruptor",
+        "knockup",
+        "lane_bully",
+        "roam_skirmisher"
       ],
       "power_curve": [
         3,
@@ -14680,7 +15787,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "duelist_1v1",
+          "frontline_disruptor",
+          "knockup",
+          "lane_bully",
+          "roam_skirmisher"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -14732,7 +15845,7 @@
         "Baron",
         "Mid"
       ],
-      "archetype": "fighter",
+      "archetype": "skirmisher",
       "damage_profile": "ad",
       "range_type": "melee",
       "resource": "manaless",
@@ -14760,13 +15873,17 @@
         1,
         0,
         3,
-        2
+        0
       ],
       "tags": [
         "dash_mobility",
+        "duelist_1v1",
         "hard_cc",
         "heavy_shield",
-        "knockup"
+        "hypercarry",
+        "knockup",
+        "split_push_threat",
+        "wombo_combo"
       ],
       "power_curve": [
         2,
@@ -14780,9 +15897,14 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield",
+          "dash_mobility",
+          "duelist_1v1",
           "hard_cc",
-          "dash_mobility"
+          "heavy_shield",
+          "hypercarry",
+          "knockup",
+          "split_push_threat",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -14860,9 +15982,9 @@
         "Jungle",
         "Mid"
       ],
-      "archetype": "burst_mage",
+      "archetype": "assassin",
       "damage_profile": "hybrid",
-      "range_type": "ranged",
+      "range_type": "melee",
       "resource": "manaless",
       "scales_with": [
         "ad",
@@ -14894,10 +16016,15 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
+        "aoe_teamfight",
         "dash_mobility",
+        "duelist_1v1",
         "hard_cc",
         "heavy_shield",
-        "knockup"
+        "hypercarry",
+        "knockup",
+        "wombo_combo"
       ],
       "power_curve": [
         1,
@@ -14911,9 +16038,15 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "heavy_shield",
+          "anti_carry_dive",
+          "aoe_teamfight",
+          "dash_mobility",
+          "duelist_1v1",
           "hard_cc",
-          "dash_mobility"
+          "heavy_shield",
+          "hypercarry",
+          "knockup",
+          "wombo_combo"
         ],
         "combo_summary": ""
       },
@@ -15028,6 +16161,8 @@
         0
       ],
       "tags": [
+        "anti_carry_dive",
+        "aoe_teamfight",
         "hypercarry"
       ],
       "power_curve": [
@@ -15042,6 +16177,8 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "anti_carry_dive",
+          "aoe_teamfight",
           "hypercarry"
         ],
         "combo_summary": ""
@@ -15104,7 +16241,7 @@
       ],
       "archetype": "enchanter",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -15136,7 +16273,9 @@
       ],
       "tags": [
         "heavy_heal",
-        "heavy_shield"
+        "heavy_shield",
+        "hypercarry",
+        "protect_enchanter"
       ],
       "power_curve": [
         2,
@@ -15151,7 +16290,9 @@
         "r": "",
         "key_mechanics": [
           "heavy_heal",
-          "heavy_shield"
+          "heavy_shield",
+          "hypercarry",
+          "protect_enchanter"
         ],
         "combo_summary": ""
       },
@@ -15240,7 +16381,11 @@
         0
       ],
       "tags": [
-        "dash_mobility"
+        "anti_carry_dive",
+        "dash_mobility",
+        "duelist_1v1",
+        "roam_skirmisher",
+        "split_push_threat"
       ],
       "power_curve": [
         2,
@@ -15254,7 +16399,11 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "dash_mobility"
+          "anti_carry_dive",
+          "dash_mobility",
+          "duelist_1v1",
+          "roam_skirmisher",
+          "split_push_threat"
         ],
         "combo_summary": ""
       },
@@ -15353,6 +16502,7 @@
         0
       ],
       "tags": [
+        "aoe_teamfight",
         "dash_mobility",
         "hypercarry"
       ],
@@ -15368,6 +16518,7 @@
         "e": "",
         "r": "",
         "key_mechanics": [
+          "aoe_teamfight",
           "dash_mobility",
           "hypercarry"
         ],
@@ -15459,7 +16610,13 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "aoe_teamfight",
+        "artillery_poke",
+        "global_presence",
+        "turret_siege",
+        "zone_control"
+      ],
       "power_curve": [
         2,
         3,
@@ -15471,7 +16628,13 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "aoe_teamfight",
+          "artillery_poke",
+          "global_presence",
+          "turret_siege",
+          "zone_control"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -15532,7 +16695,7 @@
       ],
       "archetype": "catcher",
       "damage_profile": "ap",
-      "range_type": "melee",
+      "range_type": "ranged",
       "resource": "mana",
       "scales_with": [
         "ap",
@@ -15563,7 +16726,10 @@
         0
       ],
       "tags": [
-        "hard_cc"
+        "aoe_teamfight",
+        "hard_cc",
+        "protect_enchanter",
+        "zone_control"
       ],
       "power_curve": [
         2,
@@ -15577,7 +16743,10 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "aoe_teamfight",
+          "hard_cc",
+          "protect_enchanter",
+          "zone_control"
         ],
         "combo_summary": ""
       },
@@ -15663,7 +16832,11 @@
         0,
         0
       ],
-      "tags": [],
+      "tags": [
+        "artillery_poke",
+        "pick_catch",
+        "roam_skirmisher"
+      ],
       "power_curve": [
         3,
         3,
@@ -15675,7 +16848,11 @@
         "w": "",
         "e": "",
         "r": "",
-        "key_mechanics": [],
+        "key_mechanics": [
+          "artillery_poke",
+          "pick_catch",
+          "roam_skirmisher"
+        ],
         "combo_summary": ""
       },
       "objective_profile": {
@@ -15760,11 +16937,15 @@
         1,
         0,
         0,
-        2
+        0
       ],
       "tags": [
+        "aoe_teamfight",
         "hard_cc",
-        "knockup"
+        "knockup",
+        "lane_bully",
+        "pick_catch",
+        "zone_control"
       ],
       "power_curve": [
         3,
@@ -15778,7 +16959,12 @@
         "e": "",
         "r": "",
         "key_mechanics": [
-          "hard_cc"
+          "aoe_teamfight",
+          "hard_cc",
+          "knockup",
+          "lane_bully",
+          "pick_catch",
+          "zone_control"
         ],
         "combo_summary": ""
       },
