@@ -5,6 +5,7 @@ import '../core/services/native_service.dart';
 import '../core/services/v4_knowledge_sync_service.dart';
 import '../core/services/wr_icon_service.dart';
 import '../core/services/wr_math_engine_service.dart';
+import '../features/coach/coach_champion_context.dart';
 import '../shared/utils/app_snackbar.dart';
 import '../shared/widgets/champion_avatar.dart';
 import '../theme/app_theme.dart';
@@ -13,10 +14,12 @@ import '../theme/app_theme.dart';
 /// 100% offline, instantánea (< 1 ms) y sin anuncios invasivos.
 class BuildsScreen extends StatefulWidget {
   final String? initialRole;
+  final ValueChanged<CoachChampionContext>? onSendToCoach;
 
   const BuildsScreen({
     super.key,
     this.initialRole,
+    this.onSendToCoach,
   });
 
   @override
@@ -117,6 +120,12 @@ class _BuildsScreenState extends State<BuildsScreen> {
           Navigator.of(ctx).pop();
           _openChampionDetail(otherName);
         },
+        onSendToCoach: widget.onSendToCoach != null
+            ? (champCtx) {
+                Navigator.of(ctx).pop();
+                widget.onSendToCoach!(champCtx);
+              }
+            : null,
       ),
     );
   }
@@ -592,10 +601,12 @@ class _PowerCurveCard extends StatelessWidget {
 class _ChampionBuildSheet extends StatefulWidget {
   final WrChampionProfile initialProfile;
   final ValueChanged<String> onSelectChampion;
+  final ValueChanged<CoachChampionContext>? onSendToCoach;
 
   const _ChampionBuildSheet({
     required this.initialProfile,
     required this.onSelectChampion,
+    this.onSendToCoach,
   });
 
   @override
@@ -704,6 +715,59 @@ class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
     AppSnackBar.showSuccess(context, 'Build y Runas de ${c.name} ($roleLabel) copiadas');
   }
 
+  void _sendToCoach() {
+    final callback = widget.onSendToCoach;
+    if (callback == null) return;
+    HapticFeedback.mediumImpact();
+    final c = _profile.data;
+    final opt = _activeOption;
+    final roleDisplay = WrMathEngineService.laneDisplayName(_profile.selectedRole);
+
+    String? threatLabel;
+    if (_selectedThreat.isNotEmpty) {
+      for (final entry in _v4ThreatScenarios) {
+        if (entry.key == _selectedThreat) {
+          threatLabel = entry.value;
+          break;
+        }
+      }
+    }
+
+    final v4 = _v4BookAnalysis;
+    final v4Boots = (v4?['bootsTier3'] ?? '').toString().trim();
+    final v4Spells = (v4?['spells'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final v4RuneSwaps = (v4?['runeSwaps'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final v4Items = ((v4?['items'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((m) => (m['name'] ?? '').toString().trim())
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    final champCtx = CoachChampionContext(
+      championName: c.name,
+      role: _profile.selectedRole,
+      roleDisplay: roleDisplay,
+      buildLabel: opt.label,
+      damageType: c.damageTypeLabel,
+      powerCurve: List<int>.from(c.powerCurve),
+      strengths: List<String>.from(c.plainStrengths),
+      runes: opt.runes,
+      items: List<String>.from(opt.items),
+      antiHealItem: _profile.antiHealItem,
+      antiShieldItem: _profile.antiShieldItem,
+      bestCombos: List<String>.from(_profile.bestCombos),
+      strongAgainst: List<String>.from(_profile.strongAgainst),
+      weakAgainst: List<String>.from(_profile.weakAgainst),
+      v4ThreatLabel: threatLabel,
+      v4Boots: v4Boots.isNotEmpty ? v4Boots : null,
+      v4Spells: v4Spells,
+      v4Items: v4Items,
+      v4RuneSwaps: v4RuneSwaps,
+    );
+
+    callback(champCtx);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = _profile.data;
@@ -791,6 +855,28 @@ class _ChampionBuildSheetState extends State<_ChampionBuildSheet> {
                             ],
                           ),
                         ),
+                        if (widget.onSendToCoach != null)
+                          Tooltip(
+                            message: 'Consultar con Aureon (Chat Coach)',
+                            child: InkWell(
+                              onTap: _sendToCoach,
+                              borderRadius: BorderRadius.circular(11),
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [AppTheme.hextechPurple, AppTheme.hextechCyan],
+                                  ),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: const Icon(
+                                  Icons.auto_awesome,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Copiar build y runas',
                           onPressed: () => _copyBuild(context),

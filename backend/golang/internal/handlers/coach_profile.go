@@ -53,6 +53,7 @@ type CoachChatRequest struct {
 	Message           string                 `json:"message"`
 	History           []gemini.CoachChatTurn `json:"history,omitempty"`
 	ScreenshotContext string                 `json:"screenshot_context,omitempty"`
+	ChampionContext   string                 `json:"champion_context,omitempty"`
 	Language          string                 `json:"language,omitempty"`
 }
 
@@ -361,6 +362,7 @@ func CoachChat(w http.ResponseWriter, r *http.Request) {
 		"",
 		lang,
 		firstTurnPatchContext,
+		req.ChampionContext,
 	)
 	if err != nil {
 		log.Printf("CoachChat Error: %v", err)

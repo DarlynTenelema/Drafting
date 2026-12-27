@@ -30,6 +30,7 @@ class ManualDraftScreen extends StatefulWidget {
 }
 
 class _ManualDraftScreenState extends State<ManualDraftScreen> {
+  final ScrollController _scrollCtrl = ScrollController();
   bool _loading = true;
   late String _selectedRole;
   final Map<String, String> _enemiesByLane = {};
@@ -39,6 +40,9 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
   Map<String, dynamic>? _v4Analysis;
   bool _v4AiLoading = false;
   int _v4RequestSeq = 0;
+  bool _hasPendingChanges = false;
+  int _analyzedEnemiesCount = 0;
+  int _analyzedAlliesCount = 0;
 
   static const List<String> _orderedLanes = WrMathEngineService.orderedLanes;
 
@@ -87,14 +91,18 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
 
   void _onOtaUpdated() {
     if (mounted) {
-      _recompute();
-      setState(() {});
+      if (_evaluation != null && !_hasPendingChanges) {
+        _analyzeDraft(scrollToResults: false);
+      } else {
+        setState(() {});
+      }
     }
   }
 
   @override
   void dispose() {
     WrMathEngineService.instance.otaRevision.removeListener(_onOtaUpdated);
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -105,33 +113,58 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
     ]);
     if (mounted) {
       setState(() => _loading = false);
-      _recompute();
     }
   }
 
-  void _recompute() {
-    if (_loading) return;
-    if (_selectedCandidate.trim().isEmpty) {
-      setState(() {
-        _evaluation = null;
-        _v4Analysis = null;
-        _v4AiLoading = false;
-      });
-      return;
-    }
+  bool get _canAnalyzeDraft =>
+      !_loading &&
+      _selectedCandidate.trim().isNotEmpty &&
+      (_enemiesList.isNotEmpty || _alliesList.isNotEmpty);
+
+  void _markDraftModified() {
+    _v4RequestSeq++;
+    _hasPendingChanges = true;
+    _evaluation = null;
+    _v4Analysis = null;
+    _v4AiLoading = false;
+  }
+
+  void _analyzeDraft({bool scrollToResults = true}) {
+    if (!_canAnalyzeDraft) return;
+    HapticFeedback.mediumImpact();
+    final enemiesSnapshot = _enemiesList;
+    final alliesSnapshot = _alliesList;
     final eval = WrMathEngineService.instance.evaluateChampionInLab(
       role: _selectedRole,
-      allies: _alliesList,
-      enemies: _enemiesList,
+      allies: alliesSnapshot,
+      enemies: enemiesSnapshot,
       candidateChampion: _selectedCandidate,
       laneRival: _enemyLaneRival,
       alliesByLane: Map<String, String>.from(_alliesByLane),
     );
     setState(() {
       _evaluation = eval;
+      _v4Analysis = null;
       _v4AiLoading = false;
+      _hasPendingChanges = false;
+      _analyzedEnemiesCount = enemiesSnapshot.length;
+      _analyzedAlliesCount = alliesSnapshot.length;
     });
     _fetchV4Analysis(includeAi: false);
+    if (scrollToResults) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollCtrl.hasClients) {
+          _scrollCtrl.animateTo(
+            (_scrollCtrl.position.maxScrollExtent * 0.55).clamp(
+              0.0,
+              _scrollCtrl.position.maxScrollExtent,
+            ),
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    }
   }
 
   Future<void> _fetchV4Analysis({required bool includeAi}) async {
@@ -202,8 +235,8 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
         setState(() {
           _removeDuplicateEverywhere(champ);
           _enemiesByLane[lane] = champ;
+          _markDraftModified();
         });
-        _recompute();
       },
     );
   }
@@ -222,8 +255,8 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
         setState(() {
           _removeDuplicateEverywhere(champ);
           _alliesByLane[lane] = champ;
+          _markDraftModified();
         });
-        _recompute();
       },
     );
   }
@@ -237,8 +270,8 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
         setState(() {
           _removeDuplicateEverywhere(champ);
           _selectedCandidate = champ;
+          _markDraftModified();
         });
-        _recompute();
       },
     );
   }
@@ -253,6 +286,9 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
       _evaluation = null;
       _v4Analysis = null;
       _v4AiLoading = false;
+      _hasPendingChanges = false;
+      _analyzedEnemiesCount = 0;
+      _analyzedAlliesCount = 0;
     });
   }
 
@@ -277,6 +313,7 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                 child: CircularProgressIndicator(color: AppTheme.hextechCyan),
               )
             : ListView(
+                controller: _scrollCtrl,
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
                 children: [
                   // Header
@@ -350,9 +387,9 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                               setState(() {
                                 _selectedRole = lane;
                                 _alliesByLane.remove(lane);
+                                _markDraftModified();
                               });
                               widget.onRoleChanged?.call(lane);
-                              _recompute();
                             },
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
@@ -403,8 +440,10 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                     onTapSlot: (lane) {
                       if ((_enemiesByLane[lane] ?? '').isNotEmpty) {
                         HapticFeedback.selectionClick();
-                        setState(() => _enemiesByLane.remove(lane));
-                        _recompute();
+                        setState(() {
+                          _enemiesByLane.remove(lane);
+                          _markDraftModified();
+                        });
                       } else {
                         _pickEnemyForLane(lane);
                       }
@@ -435,8 +474,10 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                         _pickCandidate();
                       } else if ((_alliesByLane[lane] ?? '').isNotEmpty) {
                         HapticFeedback.selectionClick();
-                        setState(() => _alliesByLane.remove(lane));
-                        _recompute();
+                        setState(() {
+                          _alliesByLane.remove(lane);
+                          _markDraftModified();
+                        });
                       } else {
                         _pickAllyForLane(lane);
                       }
@@ -517,6 +558,59 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                     ),
                   ),
 
+                  const SizedBox(height: 16),
+
+                  // Botón de análisis manual con ícono de búsqueda
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: _canAnalyzeDraft ? () => _analyzeDraft() : null,
+                        icon: const Icon(Icons.search_rounded, size: 20),
+                        label: Text(
+                          _evaluation == null
+                              ? 'Analizar Draft'
+                              : 'Volver a Analizar Draft',
+                          style: AppTypography.display(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: _canAnalyzeDraft ? Colors.black : Colors.white38,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.hextechCyan,
+                          disabledBackgroundColor: Colors.white.withValues(alpha: 0.08),
+                          foregroundColor: Colors.black,
+                          disabledForegroundColor: Colors.white38,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: _canAnalyzeDraft
+                                  ? AppTheme.hextechCyan
+                                  : Colors.white.withValues(alpha: 0.12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _canAnalyzeDraft
+                            ? 'Listo para analizar: ${_enemiesList.length} ${_enemiesList.length == 1 ? 'enemigo' : 'enemigos'} · ${_alliesList.length} ${_alliesList.length == 1 ? 'aliado' : 'aliados'} + $_selectedCandidate'
+                            : (_selectedCandidate.isEmpty
+                                ? 'Agrega los campeones que desees y elige tu campeón para analizar.'
+                                : 'Agrega al menos 1 enemigo o aliado antes de presionar buscar.'),
+                        textAlign: TextAlign.center,
+                        style: AppTypography.body(
+                          fontSize: 11.5,
+                          color: _canAnalyzeDraft
+                              ? AppTheme.hextechCyan.withValues(alpha: 0.85)
+                              : Colors.white54,
+                        ),
+                      ),
+                    ],
+                  ),
+
                   // === RESULTADO DE COMPATIBILIDAD ===
                   if (eval != null) ...[
                     const SizedBox(height: 20),
@@ -558,7 +652,7 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Compatibilidad en ${WrMathEngineService.laneDisplayName(eval.role)}',
+                                      'Compatibilidad en ${WrMathEngineService.laneDisplayName(eval.role)} · $_analyzedEnemiesCount enem. / $_analyzedAlliesCount aliad.',
                                       style: AppTypography.body(fontSize: 11.5, color: Colors.white60),
                                     ),
                                   ],
@@ -650,7 +744,7 @@ class _ManualDraftScreenState extends State<ManualDraftScreen> {
                             onTap: () {
                               HapticFeedback.selectionClick();
                               setState(() => _selectedCandidate = s.name);
-                              _recompute();
+                              _analyzeDraft(scrollToResults: false);
                             },
                             borderRadius: BorderRadius.circular(14),
                             child: Container(

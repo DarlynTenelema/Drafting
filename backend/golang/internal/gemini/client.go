@@ -1772,6 +1772,18 @@ func CoachChatReply(
 		}
 	}
 
+	// Si la conversación fue creada desde el Libro de conocimientos para un campeón específico,
+	// inyectamos su ficha completa (rol, runas, objetos, etapas y matchups) en cada turno.
+	if len(mcpPatchContext) > 1 {
+		if champCtx := strings.TrimSpace(mcpPatchContext[1]); champCtx != "" {
+			champCtx = utils.TruncateRunes(champCtx, 1100)
+			sysBuilder.WriteString("\n=== CONVERSACIÓN DEDICADA A UN CAMPEÓN ===\n")
+			sysBuilder.WriteString("El usuario envió esta ficha exacta desde el Libro de conocimientos de Drafting. Basa tus respuestas en este campeón, sus runas, objetos, sinergias y matchups, y responde a cualquier duda que tenga sobre cómo jugarlo o adaptarlo:\n")
+			sysBuilder.WriteString(champCtx)
+			sysBuilder.WriteString("\n")
+		}
+	}
+
 	// Mantener solo los últimos 4 turnos (2 intercambios) truncados para acotar el costo de input
 	const maxHistoryTurns = 4
 	const maxTurnChars = 320

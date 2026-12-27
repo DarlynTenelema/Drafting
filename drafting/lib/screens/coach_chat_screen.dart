@@ -8,9 +8,13 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/constants/storage_keys.dart';
 import '../core/services/api_client.dart';
 import '../core/services/language_service.dart';
 import '../core/services/native_service.dart';
+import '../core/services/wr_icon_service.dart';
+import '../features/coach/coach_champion_context.dart';
+import '../shared/widgets/champion_avatar.dart';
 import '../theme/app_theme.dart';
 import '../shared/utils/app_snackbar.dart';
 import 'coach_profile_screen.dart';
@@ -19,28 +23,36 @@ part '../features/coach/coach_models.dart';
 
 class CoachChatScreen extends StatefulWidget {
   final String userName;
+  final CoachChampionContext? initialChampionContext;
 
   const CoachChatScreen({
     super.key,
     this.userName = 'Invocador',
+    this.initialChampionContext,
   });
 
   @override
-  State<CoachChatScreen> createState() => _CoachChatScreenState();
+  State<CoachChatScreen> createState() => CoachChatScreenState();
 }
 
-class _CoachChatScreenState extends State<CoachChatScreen> {
-  static const String _historyPrefsKey = 'aureon_coach_chat_history_v2';
-  static const String _autoSpeakPrefsKey = 'aureon_auto_speak_v1';
+class CoachChatScreenState extends State<CoachChatScreen> {
   static const int _maxAttachments = 5;
+  static const int _maxSavedConversations = 40;
   // Modo solo texto activo temporalmente: oculta botones de "Entrenar" y envío de fotos.
   final bool _enableMediaAndTraining = false;
 
+  final GlobalKey<ScaffoldState> _chatScaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _inputCtrl = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
   final ScrollController _scrollCtrl = ScrollController();
   final ImagePicker _picker = ImagePicker();
   final List<_CoachMessage> _messages = [];
+  final List<_CoachConversation> _conversations = [];
+
+  String? _activeConversationId;
+  CoachChampionContext? _activeChampionContext;
+  bool _historyLoaded = false;
+  CoachChampionContext? _queuedChampionContext;
 
   Timer? _typewriterTimer;
   StreamSubscription<Map<dynamic, dynamic>>? _ttsEventSub;
@@ -60,16 +72,28 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
   @override
   void initState() {
     super.initState();
+    _queuedChampionContext = widget.initialChampionContext;
+    WrIconService.instance.ensureLoaded();
     _loadSavedHistory();
     _loadPlayerProfileMemory();
     _loadVoicePrefs();
     _listenTtsEvents();
   }
 
+  /// Abre una nueva conversación dedicada al campeón enviado desde el Libro de conocimientos,
+  /// preservando todas las conversaciones previas en el menú lateral.
+  Future<void> startChampionConversation(CoachChampionContext ctx) async {
+    if (!_historyLoaded) {
+      _queuedChampionContext = ctx;
+      return;
+    }
+    await _createAndSelectChampionConversation(ctx);
+  }
+
   Future<void> _loadVoicePrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final auto = prefs.getBool(_autoSpeakPrefsKey) ?? false;
+      final auto = prefs.getBool(StorageKeys.coachAutoSpeakV1) ?? false;
       if (mounted) setState(() => _autoSpeak = auto);
     } catch (_) {}
   }
@@ -83,7 +107,7 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_autoSpeakPrefsKey, next);
+      await prefs.setBool(StorageKeys.coachAutoSpeakV1, next);
     } catch (_) {}
     if (!mounted) return;
     AppSnackBar.showCustom(
@@ -230,52 +254,248 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     }
   }
 
-  Future<void> _loadSavedHistory() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_historyPrefsKey);
-      if (raw == null || raw.isEmpty) return;
-      final list = jsonDecode(raw);
-      if (list is List && mounted) {
-        setState(() {
-          _messages.clear();
-          for (final item in list) {
-            if (item is Map<String, dynamic>) {
-              _messages.add(_CoachMessage.fromJson(item));
-            }
-          }
-        });
-        _scrollToBottom();
+  String _buildAutoTitle(List<_CoachMessage> msgs, CoachChampionContext? champCtx) {
+    if (champCtx != null && champCtx.championName.trim().isNotEmpty) {
+      return champCtx.conversationTitle;
+    }
+    for (final m in msgs) {
+      if (m.isUser && m.text.trim().isNotEmpty) {
+        final clean = m.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+        return clean.length > 42 ? '${clean.substring(0, 42)}…' : clean;
       }
-    } catch (_) {}
+    }
+    return _tr('Conversación con Aureon', 'Chat with Aureon', 'Conversa com Aureon', 'Discussion avec Aureon');
   }
 
-  Future<void> _saveHistory() async {
+  Future<void> _persistConversationsList() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final toSave = _messages
-          .where((m) => !m.isStreaming && m.text.trim().isNotEmpty)
-          .toList();
-      final trimmed = toSave.length > 30 ? toSave.sublist(toSave.length - 30) : toSave;
+      _conversations.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      if (_conversations.length > _maxSavedConversations) {
+        _conversations.removeRange(_maxSavedConversations, _conversations.length);
+      }
       await prefs.setString(
-        _historyPrefsKey,
-        jsonEncode(trimmed.map((m) => m.toJson()).toList()),
+        StorageKeys.coachConversationsV3,
+        jsonEncode(_conversations.map((c) => c.toJson()).toList()),
       );
     } catch (_) {}
   }
 
-  Future<void> _clearConversation() async {
+  Future<void> _loadSavedHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawV3 = prefs.getString(StorageKeys.coachConversationsV3);
+      final loaded = <_CoachConversation>[];
+
+      if (rawV3 != null && rawV3.isNotEmpty) {
+        final list = jsonDecode(rawV3);
+        if (list is List) {
+          for (final item in list) {
+            if (item is Map<String, dynamic>) {
+              loaded.add(_CoachConversation.fromJson(item));
+            }
+          }
+        }
+      } else {
+        // Migración automática desde el historial único v2 para no perder chats previos
+        final legacyRaw = prefs.getString(StorageKeys.coachLegacyHistoryV2);
+        if (legacyRaw != null && legacyRaw.isNotEmpty) {
+          final legacyList = jsonDecode(legacyRaw);
+          if (legacyList is List) {
+            final legacyMsgs = <_CoachMessage>[];
+            for (final item in legacyList) {
+              if (item is Map<String, dynamic>) {
+                legacyMsgs.add(_CoachMessage.fromJson(item));
+              }
+            }
+            if (legacyMsgs.isNotEmpty) {
+              final now = DateTime.now();
+              loaded.add(_CoachConversation(
+                id: 'migrated_${now.millisecondsSinceEpoch}',
+                title: _buildAutoTitle(legacyMsgs, null),
+                createdAt: now,
+                updatedAt: now,
+                messages: legacyMsgs,
+              ));
+            }
+          }
+        }
+      }
+
+      loaded.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+      if (!mounted) return;
+      setState(() {
+        _conversations
+          ..clear()
+          ..addAll(loaded);
+        _historyLoaded = true;
+      });
+
+      if (loaded.isNotEmpty && (rawV3 == null || rawV3.isEmpty)) {
+        await _persistConversationsList();
+      }
+
+      final pendingChamp = _queuedChampionContext;
+      _queuedChampionContext = null;
+      if (pendingChamp != null) {
+        await _createAndSelectChampionConversation(pendingChamp);
+      } else if (_conversations.isNotEmpty) {
+        final latest = _conversations.first;
+        setState(() {
+          _activeConversationId = latest.id;
+          _activeChampionContext = latest.championContext;
+          _messages
+            ..clear()
+            ..addAll(latest.messages);
+        });
+        _scrollToBottom();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _historyLoaded = true);
+      }
+    }
+  }
+
+  Future<void> _saveHistory() async {
+    final savable = _messages
+        .where((m) => !m.isStreaming && m.text.trim().isNotEmpty)
+        .toList();
+    if (savable.isEmpty && _activeChampionContext == null) return;
+
+    final now = DateTime.now();
+    final convId = _activeConversationId ?? 'chat_${now.millisecondsSinceEpoch}';
+    _activeConversationId = convId;
+
+    final idx = _conversations.indexWhere((c) => c.id == convId);
+    if (idx >= 0) {
+      final existing = _conversations[idx];
+      existing.messages
+        ..clear()
+        ..addAll(savable);
+      existing.updatedAt = now;
+      if (!existing.isChampionChat &&
+          (existing.title.trim().isEmpty || existing.title == 'Conversación con Aureon')) {
+        existing.title = _buildAutoTitle(savable, existing.championContext);
+      }
+    } else {
+      _conversations.insert(
+        0,
+        _CoachConversation(
+          id: convId,
+          title: _buildAutoTitle(savable, _activeChampionContext),
+          createdAt: now,
+          updatedAt: now,
+          messages: List<_CoachMessage>.from(savable),
+          championContext: _activeChampionContext,
+        ),
+      );
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+    await _persistConversationsList();
+  }
+
+  Future<void> _createAndSelectChampionConversation(CoachChampionContext ctx) async {
     HapticFeedback.lightImpact();
+    _typewriterTimer?.cancel();
     await _stopSpeaking();
+    await _saveHistory();
+
+    final now = DateTime.now();
+    final newConv = _CoachConversation(
+      id: 'champ_${now.millisecondsSinceEpoch}',
+      title: ctx.conversationTitle,
+      createdAt: now,
+      updatedAt: now,
+      messages: [],
+      championContext: ctx,
+    );
+
+    if (!mounted) return;
     setState(() {
+      _isSending = false;
+      _activeRequestId = null;
+      _pendingAttachments.clear();
+      _lastAnalyzedScreenshotJson = null;
+      _conversations.insert(0, newConv);
+      _activeConversationId = newConv.id;
+      _activeChampionContext = ctx;
+      _messages.clear();
+    });
+    await _persistConversationsList();
+  }
+
+  /// Abre una conversación nueva en blanco SIN borrar la conversación anterior
+  /// (que queda guardada en el menú lateral).
+  Future<void> _startNewConversation() async {
+    HapticFeedback.lightImpact();
+    _typewriterTimer?.cancel();
+    await _stopSpeaking();
+    await _saveHistory();
+    if (!mounted) return;
+    setState(() {
+      _isSending = false;
+      _activeRequestId = null;
+      _activeConversationId = null;
+      _activeChampionContext = null;
       _messages.clear();
       _pendingAttachments.clear();
       _lastAnalyzedScreenshotJson = null;
     });
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_historyPrefsKey);
-    } catch (_) {}
+  }
+
+  Future<void> _selectConversation(_CoachConversation conv) async {
+    HapticFeedback.selectionClick();
+    _typewriterTimer?.cancel();
+    await _stopSpeaking();
+    if (_activeConversationId != conv.id) {
+      await _saveHistory();
+    }
+    if (!mounted) return;
+    setState(() {
+      _isSending = false;
+      _activeRequestId = null;
+      _pendingAttachments.clear();
+      _lastAnalyzedScreenshotJson = null;
+      _activeConversationId = conv.id;
+      _activeChampionContext = conv.championContext;
+      _messages
+        ..clear()
+        ..addAll(conv.messages);
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _deleteConversation(_CoachConversation conv) async {
+    HapticFeedback.lightImpact();
+    final wasActive = _activeConversationId == conv.id;
+    if (wasActive) {
+      _typewriterTimer?.cancel();
+      await _stopSpeaking();
+    }
+    if (!mounted) return;
+    setState(() {
+      _conversations.removeWhere((c) => c.id == conv.id);
+      if (wasActive) {
+        if (_conversations.isNotEmpty) {
+          final next = _conversations.first;
+          _activeConversationId = next.id;
+          _activeChampionContext = next.championContext;
+          _messages
+            ..clear()
+            ..addAll(next.messages);
+        } else {
+          _activeConversationId = null;
+          _activeChampionContext = null;
+          _messages.clear();
+        }
+      }
+    });
+    await _persistConversationsList();
   }
 
   void _animateSmoothReveal(String msgId, String fullText, {bool unlockSending = true}) {
@@ -582,15 +802,19 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     _scrollToBottom();
 
     try {
-      // Modo texto puro directo a Gemini 2.5 Flash (sin inyectar datasets V4 ni contexto de capturas)
+      // Modo texto puro directo a Gemini 2.5 Flash (+ ficha de campeón si vino del Libro de conocimientos)
+      final payload = <String, dynamic>{
+        'message': userText,
+        'history': trimmedHistory,
+        'language': _langCode,
+      };
+      if (_activeChampionContext != null) {
+        payload['champion_context'] = _activeChampionContext!.toPromptContext();
+      }
       final res = await ApiClient.post(
         '/api/v1/coach/chat',
         authenticated: true,
-        body: {
-          'message': userText,
-          'history': trimmedHistory,
-          'language': _langCode,
-        },
+        body: payload,
       );
       if (!mounted || _activeRequestId != reqId) return;
 
@@ -711,18 +935,30 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     return ValueListenableBuilder<String>(
       valueListenable: LanguageService.instance.languageNotifier,
       builder: (context, _, _) {
-        return Container(
-          decoration: const BoxDecoration(gradient: AppTheme.screenBackgroundGradient),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _buildHeader(),
-                Expanded(
-                  child: _messages.isEmpty ? _buildWelcomeState() : _buildMessageList(),
-                ),
-                if (_pendingAttachments.isNotEmpty || _isParsingImages) _buildPendingAttachmentsStrip(),
-                _buildInputBar(),
-              ],
+        return Scaffold(
+          key: _chatScaffoldKey,
+          backgroundColor: AppTheme.darkScaffold,
+          drawer: _buildConversationsDrawer(),
+          body: Container(
+            decoration: const BoxDecoration(gradient: AppTheme.screenBackgroundGradient),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _buildHeader(),
+                  if (_activeChampionContext != null && _messages.isNotEmpty)
+                    _buildCompactChampionBanner(_activeChampionContext!),
+                  Expanded(
+                    child: _messages.isEmpty
+                        ? (_activeChampionContext != null
+                            ? _buildChampionWelcomeState(_activeChampionContext!)
+                            : _buildWelcomeState())
+                        : _buildMessageList(),
+                  ),
+                  if (_pendingAttachments.isNotEmpty || _isParsingImages)
+                    _buildPendingAttachmentsStrip(),
+                  _buildInputBar(),
+                ],
+              ),
             ),
           ),
         );
@@ -730,7 +966,278 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
     );
   }
 
+  String _formatConvDate(DateTime dt) {
+    final now = DateTime.now();
+    final diff = now.difference(dt);
+    if (diff.inMinutes < 1) return _tr('Ahora', 'Now', 'Agora', 'À l\'instant');
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+    if (diff.inHours < 24 && dt.day == now.day) {
+      return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    }
+    if (diff.inDays < 7) return '${diff.inDays}d';
+    return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
+  }
+
+  Widget _buildConversationsDrawer() {
+    final dividerColor = Colors.white.withValues(alpha: 0.08);
+    return Drawer(
+      backgroundColor: AppTheme.deepDarkBg,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppTheme.deepDarkBg,
+          border: Border(
+            right: BorderSide(
+              color: AppTheme.hextechCyan.withValues(alpha: 0.22),
+              width: 1.0,
+            ),
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Header del menú lateral de conversaciones
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 12, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppTheme.hextechPurple, AppTheme.hextechCyan],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.auto_awesome, color: Colors.white, size: 17),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _tr('Conversaciones', 'Conversations', 'Conversas', 'Discussions'),
+                            style: AppTypography.display(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            '${_conversations.length} ${_tr('guardadas', 'saved', 'salvas', 'enregistrées')}',
+                            style: const TextStyle(color: Colors.white54, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: _tr('Cerrar', 'Close', 'Fechar', 'Fermer'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Botón Nueva conversación
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSending
+                        ? null
+                        : () {
+                            Navigator.of(context).pop();
+                            _startNewConversation();
+                          },
+                    icon: const Icon(Icons.add_comment_rounded, size: 18),
+                    label: Text(
+                      _tr('Nueva conversación', 'New conversation', 'Nova conversa', 'Nouvelle discussion'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.hextechCyan.withValues(alpha: 0.16),
+                      foregroundColor: AppTheme.hextechCyan,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: AppTheme.hextechCyan.withValues(alpha: 0.45)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              Divider(color: dividerColor, height: 1),
+
+              // Lista de conversaciones guardadas
+              Expanded(
+                child: _conversations.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.forum_outlined,
+                                color: Colors.white.withValues(alpha: 0.22),
+                                size: 40,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                _tr(
+                                  'Tus conversaciones con Aureon se guardarán aquí automáticamente.',
+                                  'Your Aureon conversations will be saved here automatically.',
+                                  'Suas conversas com o Aureon serão salvas aqui automaticamente.',
+                                  'Tes discussions avec Aureon seront sauvegardées ici automatiquement.',
+                                ),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white54, fontSize: 12.5, height: 1.4),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        itemCount: _conversations.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (ctx, idx) {
+                          final conv = _conversations[idx];
+                          final isSelected = conv.id == _activeConversationId;
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _isSending
+                                ? null
+                                : () {
+                                    Navigator.of(context).pop();
+                                    _selectConversation(conv);
+                                  },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppTheme.hextechCyan.withValues(alpha: 0.13)
+                                    : Colors.white.withValues(alpha: 0.03),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppTheme.hextechCyan.withValues(alpha: 0.55)
+                                      : Colors.white.withValues(alpha: 0.06),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  if (conv.isChampionChat)
+                                    ChampionAvatar(
+                                      championName: conv.championContext!.championName,
+                                      size: 36,
+                                      borderColor: AppTheme.hextechGold,
+                                      borderWidth: 1.5,
+                                    )
+                                  else
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppTheme.hextechPurple.withValues(alpha: 0.2),
+                                        border: Border.all(
+                                          color: AppTheme.hextechPurple.withValues(alpha: 0.5),
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.auto_awesome,
+                                        color: AppTheme.hextechCyan,
+                                        size: 16,
+                                      ),
+                                    ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                conv.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 13,
+                                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              _formatConvDate(conv.updatedAt),
+                                              style: const TextStyle(color: Colors.white38, fontSize: 10),
+                                            ),
+                                          ],
+                                        ),
+                                        if (conv.previewText.isNotEmpty) ...[
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            conv.previewText,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(color: Colors.white54, fontSize: 11.2),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                                    tooltip: _tr('Eliminar', 'Delete', 'Excluir', 'Supprimer'),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.white38,
+                                      size: 18,
+                                    ),
+                                    onPressed: () async {
+                                      final confirm = await HextechDialog.confirm(
+                                        context: context,
+                                        title: _tr('Eliminar conversación', 'Delete conversation', 'Excluir conversa', 'Supprimer la discussion'),
+                                        message: _tr(
+                                          '¿Deseas eliminar "${conv.title}" del historial?',
+                                          'Delete "${conv.title}" from history?',
+                                          'Deseja excluir "${conv.title}" do histórico?',
+                                          'Supprimer "${conv.title}" de l\'historique ?',
+                                        ),
+                                        cancelLabel: _tr('Cancelar', 'Cancel', 'Cancelar', 'Annuler'),
+                                        confirmLabel: _tr('Eliminar', 'Delete', 'Excluir', 'Supprimer'),
+                                        confirmColor: AppTheme.hextechCrimson,
+                                      );
+                                      if (confirm) {
+                                        await _deleteConversation(conv);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
+    final champCtx = _activeChampionContext;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       decoration: BoxDecoration(
@@ -741,24 +1248,57 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppTheme.hextechPurple, AppTheme.hextechCyan],
-              ),
+          Tooltip(
+            message: _tr('Historial de conversaciones', 'Conversation history', 'Histórico de conversas', 'Historique des discussions'),
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _chatScaffoldKey.currentState?.openDrawer();
+              },
               borderRadius: BorderRadius.circular(11),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [AppTheme.hextechPurple, AppTheme.hextechCyan],
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+                  ),
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkScaffold,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppTheme.hextechCyan.withValues(alpha: 0.75),
+                          width: 1,
+                        ),
+                      ),
+                      child: const Icon(Icons.menu_rounded, color: AppTheme.hextechCyan, size: 9),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
           ),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Aureon',
-                  style: TextStyle(
+                Text(
+                  champCtx != null ? 'Aureon · ${champCtx.championName}' : 'Aureon',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
@@ -770,20 +1310,30 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
                     Container(
                       width: 6.5,
                       height: 6.5,
-                      decoration: const BoxDecoration(
-                        color: AppTheme.hextechEmerald,
+                      decoration: BoxDecoration(
+                        color: champCtx != null ? AppTheme.hextechGold : AppTheme.hextechEmerald,
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      _tr(
-                        'Gemini 2.5 Flash • Coach IA',
-                        'Gemini 2.5 Flash • AI Coach',
-                        'Gemini 2.5 Flash • Coach IA',
-                        'Gemini 2.5 Flash • Coach IA',
+                    Expanded(
+                      child: Text(
+                        champCtx != null
+                            ? '${champCtx.roleDisplay} • ${champCtx.buildLabel}'
+                            : _tr(
+                                'Gemini 2.5 Flash • Coach IA',
+                                'Gemini 2.5 Flash • AI Coach',
+                                'Gemini 2.5 Flash • Coach IA',
+                                'Gemini 2.5 Flash • Coach IA',
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: champCtx != null ? AppTheme.hextechGold : Colors.white54,
+                          fontSize: 11,
+                          fontWeight: champCtx != null ? FontWeight.w600 : FontWeight.w400,
+                        ),
                       ),
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
                     ),
                   ],
                 ),
@@ -850,12 +1400,317 @@ class _CoachChatScreenState extends State<CoachChatScreen> {
             ),
             onPressed: _toggleAutoSpeak,
           ),
-          if (_messages.isNotEmpty)
+          if (_messages.isNotEmpty || _activeChampionContext != null)
             IconButton(
               tooltip: _tr('Nueva conversación', 'New chat', 'Nova conversa', 'Nouvelle discussion'),
               icon: const Icon(Icons.edit_square, color: Colors.white70, size: 20),
-              onPressed: _isSending ? null : _clearConversation,
+              onPressed: _isSending ? null : _startNewConversation,
             ),
+        ],
+      ),
+    );
+  }
+
+  /// Banner compacto visible cuando ya hay mensajes en una conversación dedicada a un campeón.
+  Widget _buildCompactChampionBanner(CoachChampionContext ctx) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark.withValues(alpha: 0.9),
+        border: Border(
+          bottom: BorderSide(color: AppTheme.hextechGold.withValues(alpha: 0.28)),
+        ),
+      ),
+      child: Row(
+        children: [
+          ChampionAvatar(
+            championName: ctx.championName,
+            size: 30,
+            borderColor: AppTheme.hextechGold,
+            borderWidth: 1.4,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${ctx.championName} · ${ctx.roleDisplay} (${ctx.buildLabel})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  ctx.items.take(4).join(' → '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppTheme.hextechGold.withValues(alpha: 0.88),
+                    fontSize: 10.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppTheme.hextechGold.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              _tr('Libro', 'Book', 'Livro', 'Livre'),
+              style: const TextStyle(
+                color: AppTheme.hextechGold,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pantalla inicial de una conversación dedicada a un campeón enviado desde el Libro de conocimientos.
+  Widget _buildChampionWelcomeState(CoachChampionContext ctx) {
+    final quickQuestions = [
+      _tr(
+        '¿Cómo jugar la fase de líneas y combos con ${ctx.championName}?',
+        'How should I play laning phase and combos with ${ctx.championName}?',
+        'Como jogar a fase de rotas e combos com ${ctx.championName}?',
+        'Comment jouer la phase de lane et les combos avec ${ctx.championName} ?',
+      ),
+      _tr(
+        '¿Cuándo debo cambiar los objetos o runas de esta build?',
+        'When should I swap items or runes in this build?',
+        'Quando devo trocar os itens ou runas desta build?',
+        'Quand dois-je adapter les objets ou les runes de ce build ?',
+      ),
+      _tr(
+        '¿Cómo enfrentar los matchups difíciles de ${ctx.championName} en ${ctx.roleDisplay}?',
+        'How do I handle tough matchups for ${ctx.championName} in ${ctx.roleDisplay}?',
+        'Como lidar com matchups difíceis de ${ctx.championName} em ${ctx.roleDisplay}?',
+        'Comment gérer les matchups difficiles de ${ctx.championName} en ${ctx.roleDisplay} ?',
+      ),
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Ficha del campeón cargada desde el Libro de conocimientos
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.cardDark.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppTheme.hextechGold.withValues(alpha: 0.45),
+                width: 1.3,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ChampionAvatar(
+                      championName: ctx.championName,
+                      size: 54,
+                      borderColor: AppTheme.hextechGold,
+                      borderWidth: 2,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ctx.championName,
+                            style: AppTypography.display(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${ctx.roleDisplay} · ${ctx.buildLabel}',
+                            style: const TextStyle(
+                              color: AppTheme.hextechCyan,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (ctx.damageType.isNotEmpty)
+                            Text(
+                              ctx.damageType,
+                              style: const TextStyle(color: Colors.white54, fontSize: 11),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.hextechGold.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.4)),
+                      ),
+                      child: Text(
+                        _tr('Contexto activo', 'Context ready', 'Contexto ativo', 'Contexte actif'),
+                        style: const TextStyle(
+                          color: AppTheme.hextechGold,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Runas
+                if (ctx.runes.trim().isNotEmpty) ...[
+                  Text(
+                    _tr('RUNAS', 'RUNES', 'RUNAS', 'RUNES'),
+                    style: const TextStyle(
+                      color: AppTheme.hextechGold,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: WrIconService.parseRuneNames(ctx.runes).map((r) {
+                      final p = WrIconService.instance.runeAssetPath(r);
+                      return Tooltip(
+                        message: r,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF1B2434),
+                            border: Border.all(color: AppTheme.hextechGold.withValues(alpha: 0.7)),
+                          ),
+                          child: ClipOval(
+                            child: WrIconService.buildIconWidget(
+                              p,
+                              fallback: const Icon(Icons.auto_awesome, color: AppTheme.hextechGold, size: 14),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                // Objetos Core
+                if (ctx.items.isNotEmpty) ...[
+                  Text(
+                    _tr('OBJETOS CORE', 'CORE ITEMS', 'ITENS CORE', 'OBJETS CORE'),
+                    style: const TextStyle(
+                      color: AppTheme.hextechCyan,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: ctx.items.map((item) {
+                      final p = WrIconService.instance.itemAssetPath(item);
+                      return Tooltip(
+                        message: item,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1B2434),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppTheme.hextechCyan.withValues(alpha: 0.55)),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(7),
+                            child: WrIconService.buildIconWidget(
+                              p,
+                              fallback: const Icon(Icons.shield_outlined, color: AppTheme.hextechCyan, size: 15),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+                if (ctx.antiHealItem.isNotEmpty || ctx.antiShieldItem.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '🩸 ${ctx.antiHealItem}  ·  🔰 ${ctx.antiShieldItem}',
+                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          Text(
+            _tr(
+              'Ya tengo cargadas las runas, objetos y matchups de ${ctx.championName}. ¿Qué te gustaría saber o practicar con este campeón?',
+              'I have ${ctx.championName}\'s runes, items, and matchups loaded. What would you like to ask about this champion?',
+              'Já carreguei as runas, itens e matchups de ${ctx.championName}. O que você quer saber sobre este campeão?',
+              'J\'ai chargé les runes, objets et matchups de ${ctx.championName}. Que veux-tu savoir sur ce champion ?',
+            ),
+            style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.45),
+          ),
+
+          const SizedBox(height: 14),
+
+          ...quickQuestions.map((q) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: _isSending ? null : () => _sendMessage(q),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.045),
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: AppTheme.hextechCyan.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.auto_awesome, color: AppTheme.hextechCyan, size: 15),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          q,
+                          style: const TextStyle(color: Colors.white, fontSize: 12.8, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white30, size: 12),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );

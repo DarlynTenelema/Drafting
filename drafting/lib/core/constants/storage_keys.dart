@@ -62,4 +62,9 @@ class StorageKeys {
   static String dodgeBestMs(String diffKey) => 'dodge_best_ms_$diffKey';
   static String dodgeBestStreak(String diffKey) => 'dodge_best_streak_$diffKey';
   static String dodgeBestTime(String diffKey) => 'dodge_best_time_$diffKey';
+
+  // Chat Coach Aureon (historial de conversaciones)
+  static const String coachConversationsV3 = 'aureon_coach_conversations_v3';
+  static const String coachLegacyHistoryV2 = 'aureon_coach_chat_history_v2';
+  static const String coachAutoSpeakV1 = 'aureon_auto_speak_v1';
 }

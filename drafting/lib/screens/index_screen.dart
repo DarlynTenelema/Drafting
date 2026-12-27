@@ -18,6 +18,7 @@ import '../core/services/push_notification_service.dart';
 import '../core/services/session_service.dart';
 import '../core/services/telemetry_service.dart';
 import '../core/services/update_service.dart';
+import '../features/coach/coach_champion_context.dart';
 import '../features/home/widgets/app_bottom_nav_bar.dart';
 import '../features/home/widgets/app_drawer.dart';
 import '../features/home/widgets/home_tab_view.dart';
@@ -73,6 +74,8 @@ class _IndexScreenState extends State<IndexScreen>
   double _localModelSizeMb = 0.0;
 
   final GlobalKey<EventsScreenState> _eventsKey = GlobalKey<EventsScreenState>();
+  final GlobalKey<CoachChatScreenState> _coachChatKey = GlobalKey<CoachChatScreenState>();
+  CoachChampionContext? _pendingCoachChampion;
   Map<String, dynamic>? _liveEvent;
 
   int _currentTab = 2; // 0: Libro, 1: Laboratorio, 2: Index, 3: Aureon, 4: Game
@@ -453,6 +456,20 @@ class _IndexScreenState extends State<IndexScreen>
     }
   }
 
+  Future<void> _sendChampionFromBookToCoach(CoachChampionContext champCtx) async {
+    if (!AppConfig.enableCoachChat) return;
+    _pendingCoachChampion = champCtx;
+    await _onTabSelected(3);
+    if (!mounted || !_hasPaidProAccess) return;
+    // Si CoachChatScreen ya estaba montado, abrir la nueva conversación de inmediato;
+    // si se montó por primera vez en este frame, lo recogerá vía initialChampionContext.
+    final state = _coachChatKey.currentState;
+    if (state != null) {
+      _pendingCoachChampion = null;
+      await state.startChampionConversation(champCtx);
+    }
+  }
+
   Future<void> _onTabSelected(int index) async {
     final int gameTabIndex = AppConfig.enableCoachChat ? 4 : 3;
     if (_currentTab == gameTabIndex && index != gameTabIndex) {
@@ -695,7 +712,12 @@ class _IndexScreenState extends State<IndexScreen>
               // 0: Builds, Runas, Counters & Combos (100% offline, sin anuncios)
               _buildPrioritizedTab(
                 0,
-                () => const BuildsScreen(initialRole: 'Mid'),
+                () => BuildsScreen(
+                  initialRole: 'Mid',
+                  onSendToCoach: AppConfig.enableCoachChat
+                      ? _sendChampionFromBookToCoach
+                      : null,
+                ),
               ),
               // 1: Draft Manual 5v5 (incluido en prueba gratuita y Drafting Pass PRO)
               _buildPrioritizedTab(
@@ -731,9 +753,11 @@ class _IndexScreenState extends State<IndexScreen>
                   3,
                   () => _hasPaidProAccess
                       ? CoachChatScreen(
+                          key: _coachChatKey,
                           userName: (_user.userName != null && _user.userName!.trim().isNotEmpty)
                               ? _user.userName!
                               : 'Invocador',
+                          initialChampionContext: _pendingCoachChampion,
                         )
                       : ProFeatureLockView(
                           icon: Icons.auto_awesome_rounded,
