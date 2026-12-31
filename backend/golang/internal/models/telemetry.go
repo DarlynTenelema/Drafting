@@ -42,7 +42,7 @@ type UserEngagementStats struct {
 	LastActiveDate    string    `gorm:"type:varchar(10);not null;default:''" json:"last_active_date"`
 	CurrentStreakDays int       `gorm:"not null;default:1;index:idx_user_engagement_streak" json:"current_streak_days"`
 	MaxStreakDays     int       `gorm:"not null;default:1" json:"max_streak_days"`
-	ActiveDays30d     int       `gorm:"not null;default:1" json:"active_days_30d"`
+	ActiveDays30d     int       `gorm:"column:active_days_30d;not null;default:1" json:"active_days_30d"`
 	TotalSessions     int       `gorm:"not null;default:1" json:"total_sessions"`
 	TotalEvents       int       `gorm:"not null;default:0" json:"total_events"`
 	FavoriteScreen    string    `gorm:"type:varchar(48);not null;default:''" json:"favorite_screen"`
